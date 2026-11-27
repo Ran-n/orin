@@ -5,7 +5,7 @@ members = ["crates/*/*"]
 [workspace.package]
 # The app's tagline: `orin` and Settings › About (`orin-ui-settings`) show it.
 description = "An agent-first desktop development environment by Breren"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false

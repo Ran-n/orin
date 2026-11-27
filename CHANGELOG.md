@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.826510 )
-[//]: # (+ Revised: 	2026/11/27 11:42:47.899668 )
+[//]: # (+ Revised: 	2026/11/27 11:47:17.315284 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
@@ -12,6 +12,8 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-11-27
 
 ### Added
 
