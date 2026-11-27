@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing a vX.Y.Z tag builds portable binaries and a Windows installer, each with a BLAKE3 `.b3`, and
-# attaches them to a draft GitHub release. The asset names come from `orin-asset-name`, the same
-# rule the in-app updater uses, so the two can never disagree.
+# Pushing a vX.Y.Z tag builds portable binaries (also under the older names that copies from
+# before the `-portable` names look for) and an installer for each platform, each with a BLAKE3 `.b3`, and
+# attaches them to a draft GitHub release. The asset names come from `orin-asset-name`, the
+# same rule the in-app updater uses, so the two can never disagree.
 
 on:
   push:
@@ -16,24 +17,31 @@ jobs:
   verify:
     name: Tag matches Cargo.toml
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
         run: rustup show active-toolchain
       - name: Compare versions
         run: |
-          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "orin") | .version')"
           tag="${GITHUB_REF_NAME#v}"
           if [ "$tag" != "$crate" ]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match Cargo.toml version $crate"
             exit 1
           fi
 
+  # Nothing is built for a release that the checks refuse.
+  checks:
+    name: Checks
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build / ${{ matrix.target }}
-    needs: verify
+    needs: checks
     strategy:
       fail-fast: true
       matrix:
@@ -48,6 +56,7 @@ jobs:
             target: macos-aarch64
             binary: orin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -59,7 +68,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Install Linux native dependencies
@@ -75,13 +84,34 @@ jobs:
         run: |
           # Release profile without the desktop feature: reuses the release build's dependencies
           # instead of compiling GPUI again in debug just to print a file name.
-          asset="$(cargo run --locked --release --quiet --no-default-features --bin orin-asset-name -- "$ORIN_RELEASE_TARGET")"
+          name() { cargo run --locked --release --quiet --no-default-features --bin orin-asset-name -- "$@" "$ORIN_RELEASE_TARGET"; }
+          # The portable build, plus the same file under the name older copies look for.
           mkdir dist
-          cp "target/release/${{ matrix.binary }}" "dist/$asset"
-          if [ "$RUNNER_OS" != "Windows" ]; then chmod 755 "dist/$asset"; fi
           # Pinned, so a new b3sum release can't change what checksums the updater verifies.
           cargo install b3sum --locked --version 1.8.7
-          (cd dist && b3sum "$asset" > "$asset.b3" && b3sum --check "$asset.b3")
+          for asset in "$(name)" "$(name --legacy)"; do
+            cp "target/release/${{ matrix.binary }}" "dist/$asset"
+            if [ "$RUNNER_OS" != "Windows" ]; then chmod 755 "dist/$asset"; fi
+            (cd dist && b3sum "$asset" > "$asset.b3" && b3sum --check "$asset.b3")
+          done
+      - name: Build and test the Linux and macOS installers
+        if: runner.os != 'Windows'
+        run: |
+          # Linux: a per-user setup script. macOS: a disk image holding Orin.app. Each builder prints its file's path.
+          case "$RUNNER_OS" in
+            Linux) kind=linux ;;
+            macOS) kind=macos ;;
+            *) echo "::error::No installer for $RUNNER_OS"; exit 1 ;;
+          esac
+          installer="$(bash "packaging/$kind/build-installer.sh" --binary target/release/orin --output-directory dist)"
+          bash "packaging/$kind/test-installer.sh" --installer "$installer"
+          name="$(basename "$installer")"
+          expected="$(cargo run --locked --release --quiet --no-default-features --bin orin-asset-name -- --setup "$ORIN_RELEASE_TARGET")"
+          if [ "$name" != "$expected" ]; then
+            echo "::error::The installer is named $name, not $expected"
+            exit 1
+          fi
+          (cd dist && b3sum "$name" > "$name.b3" && b3sum --check "$name.b3")
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -98,13 +128,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Installer checksum verification failed.' }
           } finally { Pop-Location }
       # Records which workflow run, at which commit, produced each file. The maintainer checks
-      # it with `gh attestation verify` before signing, so a file swapped into the draft
+      # it with `tools/verify_attestations.py` before signing, so a file swapped into the draft
       # afterwards is never signed.
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: orin-${{ matrix.target }}
           path: dist/*
@@ -114,13 +144,14 @@ jobs:
     name: Draft GitHub release
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: dist
           merge-multiple: true
@@ -141,6 +172,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dist
-          test "$(ls dist | wc -l)" -eq 8
-          gh release create "$GITHUB_REF_NAME" --draft \
-            --title "Orin ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
+          python3 tools/draft_release.py "$GITHUB_REF_NAME" --notes notes.md dist

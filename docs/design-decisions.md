@@ -1,11 +1,13 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:34.382590 )
-[//]: # (+ Revised: 	2026/11/14 21:46:04.917758 )
+[//]: # (+ Revised: 	2026/11/27 03:23:01.834722 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
 # Design Decisions
+
+[README](../README.md) · [Vision](vision.md) · [User guide](user-guide.md) · [Development guide](development.md) · **Design decisions**
 
 Architecture decision records (ADRs) for Orin. **Accepted** decisions are binding.
 **Proposed** decisions are open for discussion and need the project owner's approval before implementation depends on them.
@@ -17,8 +19,12 @@ Architecture decision records (ADRs) for Orin. **Accepted** decisions are bindin
 | [003](#adr-003-one-selected-logo-and-mascot) | One selected logo and mascot | Accepted |
 | [004](#adr-004-agent-integration-model) | Agent integration model | Accepted: structured protocols |
 | [005](#adr-005-the-code-viewer-is-also-an-editor) | The Code Viewer is also an editor | Accepted |
-| [006](#adr-006-four-side-by-side-columns) | Four side-by-side, movable columns in a compact, personal style | Accepted |
+| [006](#adr-006-four-side-by-side-columns) | Four side-by-side, movable columns in a compact, personal style | Superseded by ADR-011 |
 | [007](#adr-007-settings-page-and-agent-accounts) | A Settings page, Gruvbox Dark by default, and agent sign-ins instead of an Orin account | Accepted |
+| [008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start) | VS Code-style first run and agents ready from the start | Accepted |
+| [009](#adr-009-self-updating-portable-binaries) | Self-updating portable binaries | Accepted |
+| [010](#adr-010-the-crates-grouped-by-layer) | The crates grouped by layer under `crates/` | Accepted: built |
+| [011](#adr-011-three-selectable-layouts) | Three layouts chosen in Settings (Supervisor by default, Workbench, Mission control), with reorderable regions | Accepted: built |
 
 ## ADR-001: Rust + GPUI Desktop Application
 
@@ -39,13 +45,14 @@ and is the UI foundation of the Zed editor. Web and mobile applications are out 
 
 - Application code is written in Rust only.
 - The Rust toolchain and GPUI version are pinned when application work begins.
-- Behavior is verified on all three desktop platforms.
-- Responsiveness and resource use are goals to measure, not claims; no numeric budgets have been set.
+- CI builds and tests all three desktop platforms; behavior is verified on Windows so far (status table, row 7).
+- Responsiveness and resource use are goals to measure, not claims; no numeric budgets were set then. They have since
+  been measured and set: see row 8 of the status table.
 
 ### References
 
 - [GPUI](https://gpui.rs/)
-- [Upstream GPUI documentation](https://github.com/zed-industries/zed/blob/main/crates/gpui/README.md)
+- [Upstream GPUI documentation](https://github.com/zed-industries/zed/blob/main/src/gpui/README.md)
 
 ## ADR-002: Documentation Before Application Code
 
@@ -59,6 +66,7 @@ The documentation describes only what exists; planned capabilities are always ma
 ### Consequences
 
 - The repository publishes no build, run, or install commands, screenshots, or downloads until a real application exists.
+  That condition has since been met: the README and the user guide now carry them.
 - Documentation-only changes do not require a version bump or release.
 
 ## ADR-003: One Selected Logo and Mascot
@@ -206,8 +214,9 @@ VS Code-like account menu as a placeholder (no server for real sign-in), and for
 ### Decision
 
 - **Agents:** an adapter on `PATH` is used as before; otherwise Orin runs it with `npx -y <package>` pinned to the
-  adapter's current major version (`claude-agent-acp@0`, `codex-acp@2`, `gemini-cli@0`; npm reads a bare major as `^major`, and `^` is an escape character for `cmd.exe`), so new models arrive without
-  an Orin release and breaking releases don't. The first start may download, so it gets 300 s instead of 30 s.
+  adapter's current major version (`@agentclientprotocol/claude-agent-acp@0`, `@agentclientprotocol/codex-acp@2`,
+  `@google/gemini-cli@0`; npm reads a bare major as `^major`, and `^` is an escape character for `cmd.exe`), so new
+  models arrive without an Orin release and breaking releases don't. The first start may download, so it gets 300 s instead of 30 s.
 - **Models:** the session's ACP `configOptions` of category `model`, `thought_level`, and `mode` are shown as pickers
   and changed with `session/set_config_option`; older adapters' `models` list uses `session/set_model`. A choice is
   remembered per agent only after the agent reports it (a refused one is reported and not kept), and new sessions of
@@ -219,7 +228,12 @@ VS Code-like account menu as a placeholder (no server for real sign-in), and for
   *Coming later*, then each agent's sign-in and **Manage agent accounts…**. No Orin sign-in exists or is stored.
 - **Syntax highlighting:** `syntect` with its bundled Sublime/TextMate grammars. Scopes are mapped to thirteen token
   kinds that each theme colours (Gruvbox colours for the Gruvbox themes, Dark+/Light+ colours for Orin's). Parsing is
-  incremental per line and stops at the last visible line; lines over 20,000 bytes stay plain.
+  incremental per line and stops at the last visible line; lines over 20,000 bytes stay plain. Files, diffs and code
+  blocks draw a line only that far and end it in "…", since shaping a minified file's one line held up every key; the
+  editor still holds the rest, which can be reached, edited and found, but isn't shown. Highlighting runs on a
+  highlight thread, never while painting (2026-11-18): a grammar compiles on its first use, which took 0.1–0.5 s and
+  froze the window. Code draws plain, or in its previous colours clipped to each line, until the colours arrive.
+  After the first frame the open file's grammar and Markdown's are compiled ahead of use.
 - **Markdown preview:** follows VS Code's built-in preview stylesheet: 14 px text on a 22 px line, 26 px side padding,
   browser heading sizes with normal-weight h1–h3 and a rule under h1, collapsing block margins, 16 px code blocks
   highlighted by fence language, 5 px quote bars, row-ruled tables, and depth-dependent bullets.
@@ -236,8 +250,9 @@ VS Code-like account menu as a placeholder (no server for real sign-in), and for
 
 - Node.js becomes the one prerequisite for agents not installed by hand, and `npx` reaches the npm registry; Orin itself
   still sends nothing.
-- `settings.json` gains `page` (replacing `settings_page`, whose value is dropped once), `recent_projects`, and
-  `agent_options`; the schema stays at version 2 because the fields are additive with defaults.
+- The settings file (`workspace.json`) gains `page` (replacing `settings_page`, whose value is dropped once),
+  `recent_projects`, and `agent_options`; the schema stayed at version 2 because the fields are additive with defaults.
+  Later changes raised it to version 3.
 - The offline ACP fixture now offers models, effort, and mode, and refuses one model, so these paths are tested end to end.
 
 ## ADR-009: Self-Updating Portable Binaries
@@ -247,63 +262,280 @@ VS Code-like account menu as a placeholder (no server for real sign-in), and for
 ### Context
 
 Updates were open in area 9. The owner wants Orin to update itself from inside the app, checking automatically with an
-opt-out, asking GitHub first and GitLab when GitHub can't answer.
+opt-out. At first it asked GitHub and only fell back to GitLab; since releases are signed it asks both, so that one
+forge can't hide a release.
 
 ### Decision
 
 - **Releases:** pushing a `vX.Y.Z` tag builds one portable binary per target (`windows-x86_64`, `linux-x86_64`,
   `macos-aarch64`) and attaches each with a BLAKE3 `.b3` file to a draft GitHub release. Each build job records a provenance attestation for its files. The maintainer checks that
-  attestation, then signs every asset on their own machine with `orin-sign` and adds the `.sig` files; the signing
+  attestation, then signs every asset on their own machine with `orin-sign` and adds the `.minisig` files (and, during the 0.3.0 bridge, the older `.sig` files); the signing
   key lives in a password manager, is piped to `orin-sign`, and is never given to CI or a forge. The names come from
-  `update::target::asset_name` (`orin-<version>-<target>`, `.exe` on Windows), printed for the workflow by
-  `orin-asset-name`, so CI and the client can't drift apart. A tag that doesn't match `Cargo.toml` fails before building.
-  Windows also ships an Inno Setup installer (`orin-<version>-windows-x86_64-setup.exe`) with its own `.b3`.
-  It installs per user in `%LOCALAPPDATA%\Programs\Orin`, adds shortcuts and an uninstaller, and leaves settings on uninstall.
+  `update::target::asset_name` (`orin-<version>-<target>-portable`, `.exe` on Windows; also published under the older
+  `orin-<version>-<target>` name for copies from before it), printed for the workflow by
+  `orin-asset-name`, so CI and the client can't drift apart. A tag that doesn't match `Cargo.toml`, or that the CI checks
+  refuse, fails before building.
+  Each system also has an installer with its own `.b3`: an Inno Setup one for Windows (`orin-<version>-windows-x86_64-setup.exe`), a
+  self-extracting script for Linux (`…-setup.sh`) and a disk image for macOS (`…-setup.dmg`).
+  The Windows one installs per user in `%LOCALAPPDATA%\Programs\Orin`, adds shortcuts and an uninstaller, and leaves settings on uninstall.
   The installed executable uses the same updater as the portable build; no elevation is needed for either installation or updates.
+  An update swaps the binary only, so at each start Orin compares the installer's registration with itself and, when it runs from the
+  registered folder, corrects the version Windows shows and drops the version an older installer put in the name (`update::registration`). The new version does this, not the
+  updater, so it also holds after an update made by a version without the step; a portable copy elsewhere changes nothing.
 - **Which build:** release builds are compiled with `ORIN_RELEASE_TARGET`. Any other build is from source and never
   checks or replaces itself, so `target/debug/orin` or a hand-made binary can't be overwritten.
-- **Check:** `releases/latest` from GitHub, then GitLab's `releases/permalink/latest` when GitHub fails (network,
-  any non-200 such as a rate limit, or unparsable JSON); 10 s to connect, 30 s in total, HTTPS only, and only
+- **Check:** `releases/latest` from GitHub and GitLab's `releases/permalink/latest`, asked at the same time. The newest
+  release either reports is the one considered (GitHub's on a tie), leaving out pre-releases unless a pre-release is running, so one on GitLab doesn't
+  hide a stable one on GitHub, and a source that fails (network, any non-200
+  such as a rate limit, or unparsable JSON) is ignored while the other answers; 10 s to connect, 30 s in total, HTTPS only, and only
   `Accept` and `User-Agent: Orin/<version>` are sent. A release is offered when it is newer, has this target's binary,
-  `.b3` and `.sig`, and is not a pre-release (unless a pre-release is running; GitHub's `releases/latest` skips releases marked
+  `.b3` and `.minisig`, and is not a pre-release (unless a pre-release is running; GitHub's `releases/latest` skips releases marked
   as pre-releases, so a pre-release build is mostly offered stable releases). The first automatic check runs 60 s after the
   window opens, then 24 h after the last successful one (1 h after a failure); a failed automatic check only updates
   Settings › Updates, while **Check now** also shows the error. Checks run on their own thread and are abandoned at quit.
-- **Signature:** a `.sig` is an Ed25519 signature (hex) over the statement `orin-release-v1`, the version, the asset
-  name and the asset's BLAKE3 hash, one per line. Two public keys are compiled into Orin (`update::signature::RELEASE_KEYS`) and either one's signature is accepted:
+- **Signature:** a `.minisig` is a [minisign](https://jedisct1.github.io/minisign/) signature file. It holds an
+  Ed25519 signature over the asset's BLAKE2b-512 hash, and a second one over that signature and the trusted comment
+  `orin-release-v2 version:<version> file:<asset> blake3:<hash>`. Two public keys are compiled into Orin (`update::signature::RELEASE_KEYS`) and either one's signature is accepted:
   the first signs releases, the second is a backup kept apart, so a lost or stolen signing key can be replaced by a
   release the backup signs.
   Signing the version and name as well as the hash means a genuine older build, or another system's, can't be served
-  as the offered one. The signature is checked before the binary is fetched.
-- **Install:** **Update and restart** reads the `.b3`, refuses it unless the `.sig` proves the release key signed that
+  as the offered one. The second signature and the comment are checked before the binary is fetched; the first
+  signature is checked against the downloaded bytes.
+- **Install:** **Update and restart** reads the `.b3`, refuses it unless the `.minisig` proves the release key signed that
   hash for this version and asset, streams the binary (at most 200 MiB, 60 s without data) into the cache's
-  `updates/` folder while hashing it, compares the hash with the `.b3` before anything is replaced, swaps it in with
-  `self-replace` (which moves a running `.exe` aside on Windows), then closes the way every quit does and starts the new
-  binary with the same `--project` and `--settings` after the final settings save. A download stops after 30 minutes.
+  `updates/` folder while hashing it, compares the hash with the `.b3` and the bytes with the signature before anything is replaced, swaps it in with
+  `self-replace` on Windows (which moves a running `.exe` aside) and a rename on Linux and macOS, then closes the way every quit does and starts the new
+  binary with the same `--project` and `--settings` after the final settings save. The new binary is also told the old
+  one's process (`--after`, hidden) and waits up to 6 s for it to end before it reads the settings, so it never starts
+  from the ones before that save. A download stops after 30 minutes.
   When an agent is mid-turn the restart waits for **Restart now**. **Cancel** or quitting mid-download stops it and
-  deletes the file; quitting waits up to 5 s for the download thread, so Orin never exits halfway through replacing
-  itself. Leftovers are deleted at a later start, once they are older than any download can run (40 minutes), so a
+  deletes the file; quitting waits for that within its 5 s limit. Once the replacing has begun quitting waits for it to end,
+  up to 30 s past the limit, so that Orin doesn't exit halfway through replacing itself. When the system session ends it is
+  waited for only within the 4 s Orin keeps of the 5 s Windows gives a program (and no longer than the settings save, which keeps its second even when copying unsaved text used the 4 s up), since the system ends a program that stops answering. **Cancel** and the install can't both win: once the replacing has begun, Cancel is dimmed. `self-replace` moves the
+  running `.exe` away before it copies the new one in and doesn't undo that, so Orin first writes a synced copy of itself beside it and puts
+  that back when the replacing fails and nothing is left. Leftovers (downloads, that copy, the files replacing works with) are deleted at a later start, once they are older than any download can run (40 minutes), so a
   second window never deletes the download another one is still making.
 - **Hosts:** asset URLs are not pinned to forge hosts. Authenticity comes from the signature and integrity from the
   signed `.b3`, and the forges move downloads between hosts (`objects.githubusercontent.com`,
   `release-assets.githubusercontent.com`), so a host list would break updates without adding a check the signature lacks.
+
+### How This Compares with Common Practice
+
+There is no single industry standard for signing releases; each ecosystem has its own, often in layers. As of
+2026-11, the comparison that led to the choices above:
+
+| Layer | Common practice | Orin |
+| --- | --- | --- |
+| Operating-system code signing | The baseline for desktop apps: Authenticode on Windows (a certificate from a certificate authority), a Developer ID certificate plus notarisation on macOS. SmartScreen and Gatekeeper check it, so users see no warning; Electron's updater relies mostly on it. | Not in place (area 9). It costs a yearly Windows certificate and the $99/year Apple Developer Program; the owner chose to leave it for now. |
+| Updater's own signature | Many updaters add an Ed25519 check with the public key built into the app: Sparkle (macOS) in its own format, Tauri's updater with minisign keys. | Same model: Ed25519, two built-in keys, minisign's file format. |
+| Release files checked by hand | Traditionally GPG (`.asc` files, Linux package lists). The current trend is Sigstore, signing tied to the CI identity instead of a stored key: npm provenance, PyPI attestations, Kubernetes, GitHub artifact attestations. | GitHub build provenance attestation, checked with `gh attestation verify`; the `.minisig` files can be checked with `minisign -V` and the keys in the README. |
+| Hardened update frameworks | TUF (The Update Framework) also guards against old metadata being replayed, frozen updates and key compromise through signed, expiring metadata and key roles. | Not used: too much machinery for a single maintainer. The signed version and asset name cover replaying an older build. |
+
+**Signature format.** Orin 0.3.0 used a format of its own: a `.sig` of 128 hex digits over a four-line statement
+(`orin-release-v1`, version, asset name, BLAKE3 hash). It was as strong, but nobody could check a `.sig` with a tool
+they already had. On 2026-11-16 the owner chose minisign's format instead, a widely used one for Ed25519 release
+signatures (Tauri's updater, Zig and others use it). What changed and what didn't:
+
+- The keys are the same two Ed25519 keys. A minisign key ID is added, derived from the key (the first 8 bytes of
+  its BLAKE3 hash), because minisign refuses a signature whose ID differs from the key's. The ID proves nothing;
+  only the signatures do.
+- The statement moved into minisign's trusted comment, which the second signature covers. So the updater can still
+  refuse a release before downloading it.
+- The first signature covers the file's own bytes, which the old format only reached through the signed BLAKE3
+  hash. The updater checks both.
+- The secret key stays one line of hex in a password manager, not a minisign key file, so only `orin-sign` signs.
+- Orin reads and writes the format with a small module of its own (`update::signature::minisign`, over
+  `ed25519-dalek`, `blake2` and `base64`), because the updater must check the comment before the download and no
+  ready-made verifier does that. A test checks what it writes with an independent verifier, the `minisign-verify`
+  crate.
+
+**The 0.3.0 bridge.** Copies of 0.3.0 only know the old `.sig`. Every release carries both files, signed by the
+same key, until 2027-05-16, so those copies can update; once updated they read `.minisig`. The app itself no longer
+accepts the old format. A test runs 0.3.0's own check, copied from its tag, against what `orin-sign` writes. Neither
+format's signature can stand in for the other's: a minisign file's first signature is over 64 bytes, shorter than
+any statement, and its second is over a signature followed by a one-line comment starting `orin-release-v2`, while a
+statement starts with `orin-release-v1` and a line break.
+
+**Alternatives not taken:**
+
+- **Keeping Orin's own format:** equally secure for updates, but it left checking by hand to `orin-sign` from a
+  checkout.
+- **Real minisign key files:** would let the `minisign` tool sign too, but its secret-key file is protected by its
+  own password scheme and would have to rest in a file while signing. One line of hex piped from a password manager
+  never does.
+- **GPG:** widely known, but heavier, with more awkward key handling and a larger parser to build into Orin, for the
+  same guarantee.
+- **SSH signatures (`ssh-keygen -Y sign`):** also Ed25519, but would put the release key next to the git-forge keys,
+  which it should stay apart from.
+- **Sigstore keyless signing in the updater:** would trust CI's identity, which is exactly what the local signature
+  guards against; the attestation already gives its benefit for checking by hand.
 
 ### Consequences
 
 - Operating-system code signing and notarisation stay open in area 9; there is no rollback yet.
 - Both release keys must be kept, in separate places: builds in the field only install what one of them signed.
   Losing one is recoverable through the other; losing both means a manual download for everyone.
-- The attestation proves a file came from the release workflow at that tag. It does not prove the workflow itself
+- The attestation proves a file came from the release workflow at that tag, because `tools/verify_attestations.py`
+  asks for that workflow, that tag and the file's own name; `gh attestation verify --repo` alone would accept any file
+  the repository ever attested. It does not prove the workflow itself
   was honest: a compromised repository can still build a bad binary, which the maintainer would sign. Reproducible
   builds checked locally would close that and are not in place.
-- The signature covers updates, not the first download from a release page, and does not stop a forge from
-  withholding a newer release. Operating-system code signing would cover the first; nothing here covers the second.
-- A release without its `.sig` files is not offered to anyone running a build that checks signatures.
-- GitLab must carry every asset, `.b3` and `.sig` of a release, because the check falls back to it; the `dbp` release flow
+- The signature covers updates, not the first download from a release page; operating-system code signing would
+  cover that and is not bought yet. Withholding a newer release now takes control of both forges, since both are asked.
+- A release without its `.minisig` files is not offered to anyone running this version or later; one without its
+  `.sig` files is not offered to 0.3.0 copies. Until the bridge ends, the signing key must not be replaced except
+  through the backup key, which 0.3.0 also trusts.
+- A forge that reports a fake higher version wins the newest-release comparison; its download then fails the
+  signature check and Settings › Updates shows the error, rather than falling back to the other forge's release.
+- GitLab must carry every asset, `.b3`, `.minisig` and `.sig` of a release, because the check asks it too; the `dbp` release flow
   attaches the GitHub assets to GitLab and Codeberg.
 - Orin's network use grows from `npx` alone to include the daily check, which can be turned off.
-- Debug builds accept `ORIN_RELEASE_TARGET`, `ORIN_UPDATE_SOURCES`, `ORIN_UPDATE_KEY` and `ORIN_UPDATE_DIR` at run time, so rendered tests
+- Debug builds accept `ORIN_RELEASE_TARGET`, `ORIN_UPDATE_SOURCES`, `ORIN_UPDATE_KEY`, `ORIN_UPDATE_DIR` and `ORIN_UPDATE_REGISTRATION` at run time, so rendered tests
   exercise the whole path against a local server; release builds ignore them.
+
+## ADR-010: The Crates Grouped by Layer
+
+**Status:** Accepted · **Date:** 2026-11-18 (replaces the 2026-11-16 decision for one flat folder of crates)
+
+### Context
+
+Orin was one crate. Its domain modules didn't depend on GPUI, but nothing enforced it, and `src/desktop/` grew into 43
+entries around one `Workspace` type whose `impl` blocks were spread over 62 files. Every file was small, so no size
+check flagged it. The first split put every crate side by side in one flat folder, with `<crate>_ui` names: Cargo
+enforced the boundaries, but the layer of a crate could only be read from its name. On 2026-11-17 the owner approved
+the Rust + gpui skeleton in `feedback_source_organization` (group folders by layer under `crates/`) and on 2026-11-18
+chose it for Orin, so the flat layout is replaced rather than kept as an exception.
+
+### Decision
+
+- **Crates live under `crates/<layer>/<name>`**, each with Cargo's standard `src/` and `tests/`. The workspace's
+  `members = ["crates/*/*"]` picks them up; no manifest needs custom paths.
+- **The layers:**
+  - `app/orin`: the app. Entry point, command-line options, logging, and the composition of the crates.
+  - `model/`: the data and the rules, one crate per domain: `agents`, `editor`, `markdown`, `project`, `settings`,
+    `syntax`, `terminal`, `update`. Packages are `orin-<domain>`. They never depend on GPUI or on a `ui/` crate.
+  - `ui/`: GPUI components. `shared` (`orin-ui-shared`) is the interface base: theme, controls, icons, the settings
+    store and the project model. `workspace` (`orin-ui-workspace`) is the shell that places the panels. Each part of the
+    window is `ui/<name>` (`orin-ui-<name>`), named as the model crate it shows where one exists: `agents`, `editor`,
+    `project`, `settings`, `terminal`, `update`.
+  - `platform/`: operating-system access. `process` (`orin-process`) uses no Orin crate.
+  - `tools/`: not part of the app. `release` (`orin-release`) holds `orin-sign` and `orin-asset-name`; it never depends
+    on GPUI or on `ui/`.
+- **Dependency direction**, enforced by the build and checked by folder in `crates/app/orin/tests/component_boundaries.rs`:
+  `app/` uses everything; `ui/` uses `model/`, `platform/` and GPUI, and inside `ui/` a part uses only the base, never
+  another part (only the shell knows them all); `model/` uses other `model/` crates and `platform/`; `platform/` uses no
+  Orin crate; `tools/` uses `model/` and `platform/`. There are no cycles.
+- **Group folders are a deliberate departure from Cargo's "flat directory" advice** (the Cargo reference puts
+  workspace members in `crates/`, and matklad's "Large Rust Workspaces" recommends a flat layout so that a crate's
+  path doesn't change when its role does). The owner's reason: the folder tells a reviewer where to look without making
+  the tree deep. Moving a crate to another layer is therefore a visible path change, and the boundaries test checks
+  its new position.
+- **UI pattern:** each component is its own GPUI entity that observes the model it shows and handles its own input,
+  GPUI's own pattern (MVVM-like), not a separate controller layer. What two components both draw (the text editor,
+  Markdown and diffs, the project model) lives in `ui/shared`.
+- **Shared test helpers** live in the crate they stand in for, behind a feature: the local release server is
+  `orin_update::testing` (`test-support`), the offline ACP agent is `orin_agents::fixture` (`agent-fixture`), run by a
+  thin binary in each package that needs it.
+
+### Alternatives Not Taken
+
+- **One flat folder of crates with `_ui` suffixes** (the 2026-11-16 decision): the same boundaries, but the layer of a
+  crate is only in its name. Replaced.
+- **Classic MVC folders** (`model/`, `view/`, `controller/`): every feature change touches all three, and GPUI views
+  handle their own input, so the controller layer would only forward calls.
+- **One crate with tidier folders:** the boundaries would again depend on discipline alone.
+
+### Consequences
+
+- Paths follow the layers, and package names follow the folders: `orin-ui` became `orin-ui-shared`, `orin-workspace`
+  became `orin-ui-workspace`, `orin-<name>-ui` became `orin-ui-<name>`, and Rust paths follow (`orin_ui_shared::`,
+  `orin_ui_agents::`). Cargo commands run from the repository root take `--workspace` (test, lint) or `-p <crate>`;
+  `cargo run -p orin` starts the app. Every crate shares the workspace version, dependency versions and lints.
+- The `desktop` feature only gates GPUI in `orin`; `cargo test-headless` builds no GPUI, so it leaves out the `ui/` crates
+  (they always need it).
+- **Done (2026-11-18):** every crate sits in its layer folder, `src/` holds no crate, and `component_boundaries.rs`
+  checks the direction from the folders, each rule with a case that fails when it is broken. `orin` keeps only the
+  entry point, the command line and logging.
+
+## ADR-011: Three Selectable Layouts
+
+**Status:** Accepted: built (Supervisor, Workbench and Mission control, 2026-11-17) · **Date:** 2026-11-16, revised 2026-11-17 · Supersedes
+[ADR-006](#adr-006-four-side-by-side-columns) and the activity bar of
+[ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)
+
+### Context
+
+ADR-006 gave Files, Code, Agents and Terminal equal standing as four movable columns, and ADR-008's activity bar
+put one icon per column on the left edge that only hid or showed it, repeating each column's own collapse button.
+The owner said the bar "makes no sense" and asked for the interface to be rethought from scratch. In use, the
+conversation (the centre of the product per the [vision](vision.md)) got about 380 px at 1280 px, the Code column
+stood empty most of the time, the Terminal column wrapped every line, and an agent waiting on the user was visible
+only from its own tab. Three layouts were drawn up
+([proposal](https://claude.ai/artifact/6BMDsZC9eFybyVkSPFuCcW)). The owner first chose one, then asked for all three,
+chosen in Settings (2026-11-17).
+
+### Decision
+
+**Settings › Layout** offers three layouts as picture cards; the choice applies at once and is remembered. All three
+are built from the same components (agent list, conversation, review with Changes and Files, documents, terminal),
+placed by one `LayoutStrategy` per layout, so a layout adds a type rather than branches through the code. Each
+layout keeps its own sizes, order and options. There is no activity bar that only toggles panels.
+
+- **Supervisor** (the default): agents on the left, grouped by what they need from the user (Needs you, Working,
+  Ready); the selected agent's conversation in the middle, taking the width the others leave; a review region with
+  the agent's **Changes** and the **Files** tree, which can widen over the conversation. It is the default because
+  it follows the vision most directly: supervising agents while reviewing their work. Opened files are a
+  **documents** region of their own beside the listings, shown while one is open (2026-11-23). The owner didn't want to
+  choose between the tree and a file (2026-11-17) and wanted the two in different windows (2026-11-19, 2026-11-23). Two
+  earlier forms drew the tree inside the file's tab and the file inside the Files tab, so the two still took each
+  other's place in one panel. Their divider moves width from one to the other; at 1000 px, where the agents, the
+  conversation, a listing and a document don't all fit, the agents step aside, or the document when the agents were
+  asked for last. The conversation is styled after
+  the owner's VS Code with Claude Code (2026-11-17): a timeline of steps with status dots, the user's messages in
+  full-width boxes with their time, the pickers and a red Stop inside the message box; tool calls fold into one
+  line per run by default (owner, 2026-11-17). Each opened file is an editor tab, the same tabs as Workbench's
+  editor, and diffs show old and new line numbers; the terminal starts as a 320 px column at the far right (the
+  owner's "terminal on the far right"), a drawer being a choice in Settings › Layout.
+- **Workbench**: the owner's everyday VS Code arrangement, the way they used to work in Vim: a file tree and the
+  editor on the left, agent chats to the right, a plain terminal at the far right. The sidebar shows Explorer, Source
+  Control or Agents, switched by Ctrl+Shift+E, G and A or the sidebar's … menu. It first had VS Code's left bar of
+  view icons; the owner disliked it and it was removed (2026-11-17), so no layout has an icon bar. An editor that splits into two groups, an
+  agent column with tool calls as IN / OUT blocks, and the terminal as a column at the right edge. Agents can be a
+  column or editor tabs, and the terminal a column or a bottom panel. The proposal's separate Classic layout was
+  merged into it (2026-11-17), since it differed only in those two options and in lacking split editors.
+- **Mission control**: an **All agents** tab with a live tile per agent, questions answerable from the tile, and a
+  tab per opened agent laid out like Supervisor. For running many agents at once. Ctrl+Shift+A shows All agents:
+  the proposal's Ctrl+0 already resets the text size, as in browsers and VS Code, so the owner chose Ctrl+Shift+A
+  (2026-11-17). All agents and an agent's tab each keep their own review (width, tab, wide), so Files opened beside
+  the grid don't narrow every agent's tab.
+
+**Every layout's regions can be reordered** (owner, 2026-11-17): drag a region's header, or Move left / Move right in
+its menu, and the terminal docks at the bottom or as a column that reorders like the others. The roles stay fixed
+(the conversation always takes the remaining width, and the shrink order at small sizes is defined per layout), so
+reordering never makes a layout unusable.
+
+The **title bar** is the same in all three: project and branch menu (recent folders, open, close), the
+command-center box, the region toggles the layout has, Accounts and Settings.
+
+### Alternatives Not Taken
+
+- **One layout only (Supervisor):** the first decision, revised the next day because each layout serves a different
+  way of working; the shared components keep the cost of three to the placement code and its tests.
+- **Classic and Workbench as two layouts:** nearly the same arrangement twice; merged into Workbench's options.
+- **Free-form docking (any panel into any edge, nested splits):** the most flexible, but far more code and tests than
+  reordering a row of regions plus a terminal dock, which covers the arrangements the owner asked for.
+
+### Consequences
+
+- Settings schema 3 replaces `columns` with `layout` (`kind` plus one section per layout, each with its region
+  order); schema 2 files are upgraded on load to Supervisor (widths reset, hidden state mapped).
+- Every rendered baseline is re-recorded and reviewed, and each layout gets its own baselines at 1280 and 1000 px.
+  The TODO items that build this run after `Workspace` is split into components, which every layout reuses, and
+  before the components moved into their crates under `crates/ui/` ([ADR-010](#adr-010-the-crates-grouped-by-layer)).
+- Shortcuts that name a region a layout doesn't have (for example Ctrl+B in Mission control) do nothing there, and
+  their title-bar buttons are hidden.
+- Accepting or discarding changes, real search in the command-center box, and several projects in one window are not
+  part of this decision (BACKLOG.md B1, B2, B4).
 
 ## Implementation Status of Open Areas
 
@@ -312,11 +544,11 @@ The first implementation settled several areas in code. They can still be revisi
 | # | Area | Settled in the current code | Still open |
 | --- | --- | --- | --- |
 | 1 | Agent integration | ACP protocol version 1 over each adapter's standard input and output (`claude-agent-acp`, `codex-acp`, `gemini --acp`), fetched with `npx` when not installed; model, effort, and mode pickers from the agent's config options; permission requests answered in the UI; turns can be cancelled; sessions stop with their process tree | Offline use without a cached adapter; resuming sessions across restarts; whether Orin should offer file-system access to agents |
-| 2 | Toolchain and GPUI | Rust 1.95.0 and GPUI 0.2.2, pinned; a single crate whose domain modules don't depend on GPUI | Component libraries, if any |
-| 3 | Workspace behavior | Four side-by-side columns that move, resize, and collapse ([ADR-006](#adr-006-four-side-by-side-columns)); a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting, and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; multiple open files; ellipsis for long names (GPUI 0.2.2 clips them) |
-| 4 | Terminal | `portable-pty` with a `vt100` screen model; the shell starts with the project; its whole process tree is stopped on close | Multiple terminals |
-| 5 | Data and settings | JSON settings (schema version 2; version 1 files are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten | Migrations for future schema versions |
-| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub (GitLab if GitHub can't be reached), which you can turn off in Settings › Updates; neither sends any personal data | A written privacy policy for releases |
+| 2 | Toolchain and GPUI | Rust 1.95.0 and GPUI 0.2.2, pinned; a Cargo workspace whose model crates don't depend on GPUI ([ADR-010](#adr-010-the-crates-grouped-by-layer)) | Component libraries, if any |
+| 3 | Workspace behavior | Three layouts chosen in Settings › Layout ([ADR-011](#adr-011-three-selectable-layouts)): Supervisor (agents, conversation, review and open documents side by side, each a region of its own) and Workbench (an Explorer, Source Control, editor tabs in up to two groups, an agent column or conversation tabs, a terminal column) and Mission control (an All agents grid of live tiles that answer permission requests, and a tab per opened agent); in each the terminal docks at the bottom or as a column, regions hide, resize and reorder, each layout keeps its own sizes and options, and all of it is remembered; a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting (in the background), and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; ellipsis for long names (GPUI 0.2.2 clips them) |
+| 4 | Terminal | `portable-pty` with a `vt100` screen model (0.18: 0.15.2 overflowed once the scrollback offset passed the screen's row count, and 0.18 bounds it to the history held, so the full 1,000-line history stays reachable with no fork or different crate; Orin also clamps the offset itself. Its `vte` 0.15 drops the text after a character split across two reads when an invalid byte follows, so `crates/model/terminal/src/screen/split_character.rs` holds a cut-off character back until the rest arrives); the shell starts with the project; its whole process tree is stopped on close (on Windows the shell joins its job just after it starts, since `portable-pty` starts it running, so a program it launches in those first moments isn't stopped with it) | Multiple terminals |
+| 5 | Data and settings | JSON settings (schema version 3; versions 1 and 2 are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten | Migrations for future schema versions |
+| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |
-| 8 | Performance | — | Budgets for startup time, idle memory and CPU, and streaming output from several agents |
-| 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows; Windows installer and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Linux and macOS rendered tests, other locales and themes, Linux/macOS installers, operating-system code signing, and rollback |
+| 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
+| 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Linux and macOS rendered tests, other locales and themes, operating-system code signing, and rollback |

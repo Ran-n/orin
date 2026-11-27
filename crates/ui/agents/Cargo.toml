@@ -1,0 +1,32 @@
+[package]
+name = "orin-ui-agents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+test-support = ["gpui/test-support", "orin-ui-shared/test-support"]
+agent-fixture = ["orin-agents/agent-fixture"]
+
+[dependencies]
+gpui.workspace = true
+orin-ui-shared.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+jiff.workspace = true
+orin-agents.workspace = true
+orin-editor.workspace = true
+orin-markdown.workspace = true
+orin-process.workspace = true
+orin-settings.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

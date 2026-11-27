@@ -1,0 +1,61 @@
+[package]
+name = "orin"
+description.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+default-run = "orin"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:orin-ui-workspace"]
+test-support = ["desktop", "orin-ui-workspace/test-support"]
+agent-fixture = ["orin-agents/agent-fixture", "orin-ui-workspace?/agent-fixture"]
+
+[[bin]]
+name = "orin"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "orin-test-agent"
+path = "src/bin/orin-test-agent.rs"
+required-features = ["agent-fixture"]
+test = false
+
+[dependencies]
+orin-agents.workspace = true
+orin-process.workspace = true
+orin-update.workspace = true
+orin-ui-workspace = { workspace = true, optional = true }
+anyhow.workspace = true
+directories.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+image = { workspace = true, features = ["ico"] }
+winresource.workspace = true
+
+[dev-dependencies]
+orin-update = { workspace = true, features = ["test-support"] }
+blake3.workspace = true
+image.workspace = true
+semver.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows.workspace = true
+windows-sys.workspace = true
+
+[lints]
+workspace = true

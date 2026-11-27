@@ -4,9 +4,12 @@
 /build/
 **/*.rs.bk
 
+# Python bytecode (tools/)
+__pycache__/
+
 # Local diagnostics and rendered-test output
 *.log
-/tests/rendered/artifacts/
+/crates/app/orin/tests/rendered/artifacts/
 /coverage/
 *.profraw
 *.profdata
@@ -15,6 +18,9 @@
 .env
 .env.*
 !.env.example
+
+# Editors' temporary copies
+*.tmp.*
 
 # Operating-system files
 .DS_Store

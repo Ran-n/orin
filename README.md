@@ -1,9 +1,8 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.694237 )
-[//]: # (+ Revised: 	2026/11/14 21:46:05.009376 )
+[//]: # (+ Revised: 	2026/11/27 11:42:47.953898 )
 [//]: # ( ---------------------------------------------------------------------- )
-
 
 <div align="center">
 
@@ -11,139 +10,176 @@
 
 # Orin
 
-**From intention to creation.**
+### From intention to creation.
 
-An agent-first development environment by **Breren**, for developers who direct AI coding agents.
+A desktop workspace for developers who direct AI coding agents.<br />
+Run Claude Code, Codex, and Gemini CLI side by side, answer what they ask, and review what they changed.
 
 [![Download Orin](https://img.shields.io/badge/Download_Orin-245A73?style=for-the-badge)](https://github.com/Ran-n/orin/releases/latest)
 
-[![GitHub releases](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)](https://github.com/Ran-n/orin/releases)
-[![GitLab releases](https://img.shields.io/badge/GitLab-181717?logo=gitlab&logoColor=white)](https://gitlab.com/Ran-n/orin/-/releases)
-[![Codeberg releases](https://img.shields.io/badge/Codeberg-2185D0?logo=codeberg&logoColor=white)](https://codeberg.org/ran-n/orin/releases)
-[![Read the vision](https://img.shields.io/badge/Read_the_vision-666666)](docs/vision.md)
+[![GitHub releases](https://img.shields.io/badge/GitHub-releases-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/Ran-n/orin/releases)
+[![GitLab releases](https://img.shields.io/badge/GitLab-releases-181717?style=flat-square&logo=gitlab&logoColor=white)](https://gitlab.com/Ran-n/orin/-/releases)
+[![Codeberg releases](https://img.shields.io/badge/Codeberg-releases-181717?style=flat-square&logo=codeberg&logoColor=white)](https://codeberg.org/ran-n/orin/releases)
 
 [![Latest release](https://img.shields.io/github/v/release/Ran-n/orin?label=version&color=245A73)](https://github.com/Ran-n/orin/releases/latest)
-[![Status: early development](https://img.shields.io/badge/status-early_development-666666)](#project-status)
-[![Desktop targets](https://img.shields.io/badge/desktop-Windows%20%7C%20Linux%20%7C%20macOS-245A73)](docs/design-decisions.md)
-[![Approved language: Rust](https://img.shields.io/badge/approved_language-Rust-666666)](docs/design-decisions.md)
+[![Windows, Linux, and macOS](https://img.shields.io/badge/runs_on-Windows%20%7C%20Linux%20%7C%20macOS-245A73)](#download-and-install)
+[![Status: early development](https://img.shields.io/badge/status-early_development-666666)](docs/design-decisions.md#implementation-status-of-open-areas)
 [![PayBack License (PBL) v2.0](https://img.shields.io/badge/license-PBL_v2.0-245A73)](LICENSE)
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="tests/rendered/baselines/windows/markdown-preview-light-1280.png" />
-  <img src="tests/rendered/baselines/windows/markdown-preview-1280.png" alt="Orin's four columns: Files, Code with a Markdown preview, Agents, and Terminal" width="900" />
-</picture>
+<img src="crates/app/orin/tests/rendered/baselines/windows/agent-report-1280.png" alt="Orin's regions side by side: the agent sessions on the left, Claude Code reporting its progress with a plan and the file it changed next to them, the change's diff in the review, and the changed Rust file open in the documents on the right" width="900" />
 
-[Why Orin?](#why-orin) · [A closer look](#a-closer-look) · [Getting started](#getting-started) · [Questions](#questions) · [Technical details](#technical-details)
+[Why Orin?](#why-orin) · [A closer look](#a-closer-look) · [A session](#a-session-in-orin) · [Download](#download-and-install) · [Getting started](#getting-started) · [Your data](#privacy-and-your-data) · [Questions](#questions) · [Run from source](#run-from-source) · [Technical details](#technical-details)
 
 </div>
 
-## Project status
+> [!NOTE]
+> Orin is in **early development**. It has been verified on Windows; the Linux and macOS downloads are built but not yet verified on those systems.
+> See [what's planned](TODO.md), [what's still undecided](docs/design-decisions.md#implementation-status-of-open-areas), and [what changed in each version](CHANGELOG.md).
 
-Orin is in **early development**. Version 0.3.0 adds signed updates, formatted agent replies with the agent's plan and tool calls in place, and agent logos.
-It opens projects, runs Claude Code, Codex,
-and Gemini CLI side by side, shows each permission request for your answer, and lets you review and edit the results.
-It has been verified on Windows; the Linux and macOS downloads are built but not yet verified on those systems.
-Open questions are tracked in the [decision register](docs/design-decisions.md#implementation-status-of-open-areas).
+---
 
 ## Why Orin?
 
-Traditional IDEs put the code editor at the centre and add the AI agent on the side.
-Orin is for developers who mostly direct agents, so it puts the agents at the centre instead.
+Most editors put the code in the middle and the AI agent in a side panel.
+If you mostly direct agents, you end up with one terminal per agent, a separate editor to review their work, and a lot of window switching.
+Orin puts the agents in the middle and arranges everything else around supervising them.
 
-- **Supervision first:** follow, compare, and review several agents' work at once.
-- **Vendor-neutral:** run Claude Code, Codex, and Gemini CLI side by side in one workspace.
-- **Uses your existing CLIs:** no Orin account, model, or subscription. It runs the agents you have already set up.
-- **Native and light:** written in Rust with GPUI, built for fast startup and low resource use.
-- **Edit when you need to:** review diffs and change files by hand without switching to another editor.
+- **Supervision first.** Follow, compare, and review several agents' work at once.
+- **Vendor-neutral.** Claude Code, Codex, and Gemini CLI run side by side in one workspace, so you pick the best agent for each task.
+- **Uses the agents you already have.** No Orin account, model, or subscription: it runs the CLIs you have installed and signed in to.
+- **You stay in charge.** When an agent wants to change a file or run a command, it waits for your answer.
+- **Review and edit in place.** See each agent's changes as diffs and fix a line by hand without opening another editor.
+- **Native and light.** Written in Rust, not on a browser runtime, for fast startup and low memory use while agents stream output.
+
+---
 
 ## A closer look
 
-Everything is on screen at once, in four resizable columns:
+The conversation sits in the middle, with your agents on one side and their work on the other. Every region can be
+moved, resized, and hidden:
 
-| Column | Purpose |
+| Region | What it's for |
 | --- | --- |
-| Files | Navigate the project's folders and files |
-| Code | Read files, edit them by hand, preview Markdown, and inspect unstaged and staged changes |
-| Agents | Hold conversations, delegate tasks, and supervise several coding agents; answer their permission requests |
-| Terminal | Run commands in your own shell |
+| **Agents** | Start agents and switch between their sessions, each with a status dot |
+| **Conversation** | Talk to the selected agent, hand it tasks, and answer its permission requests |
+| **Review** | Browse the project's files with their Git status, and see what the agents changed |
+| **Documents** | Open files beside the review, a tab each: read and edit them, preview Markdown, and inspect unstaged and staged changes; widen them over the conversation when you need room |
+| **Terminal** | A drawer (or a region of its own) with your shell, already started in the project folder |
 
 <table>
   <tr>
-    <td width="50%"><img src="tests/rendered/baselines/windows/agent-permission-1280.png" alt="An agent waiting for permission to change a file" /><br /><b>Answer permission requests</b><br />The agent waits until you allow or reject each change.</td>
-    <td width="50%"><img src="tests/rendered/baselines/windows/agent-complete-1280.png" alt="A finished agent turn listing the file it changed" /><br /><b>Review what changed</b><br />Each changed file gets a button that opens it in Code.</td>
+    <td width="50%"><img src="crates/app/orin/tests/rendered/baselines/windows/agent-permission-1280.png" alt="An agent waiting for permission to change a file" /><br /><b>Answer permission requests</b><br />The agent waits until you allow or reject each change.</td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="crates/app/orin/tests/rendered/baselines/windows/markdown-preview-light-1280.png" /><img src="crates/app/orin/tests/rendered/baselines/windows/markdown-preview-1280.png" alt="A README shown as a formatted Markdown preview in the review" /></picture><br /><b>Preview Markdown</b><br />Rendered like VS Code's preview, following your unsaved edits.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="tests/rendered/baselines/windows/agent-model-menu-1280.png" alt="The model picker of an agent session" /><br /><b>Pick the model</b><br />The agent's own model, effort, and mode lists, remembered per agent.</td>
-    <td width="50%"><img src="tests/rendered/baselines/windows/source-1280.png" alt="A Rust file open in the Code column" /><br /><b>Edit by hand</b><br />Code coloured by language, with its unstaged and staged changes.</td>
+    <td width="50%"><img src="crates/app/orin/tests/rendered/baselines/windows/agent-model-menu-1280.png" alt="The model picker of an agent session" /><br /><b>Pick the model</b><br />The agent's own model, effort, and mode lists, remembered per agent.</td>
+    <td width="50%"><img src="crates/app/orin/tests/rendered/baselines/windows/source-1280.png" alt="A Rust file open in the documents panel, beside the project's files" /><br /><b>Edit by hand</b><br />Code coloured by language, with its unstaged and staged changes.</td>
   </tr>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="tests/rendered/baselines/windows/settings-appearance-light-1280.png" /><img src="tests/rendered/baselines/windows/settings-appearance-1280.png" alt="Appearance settings with the four themes" /></picture><br /><b>Make it yours</b><br />Four themes, interface and code fonts, and text size.</td>
-    <td width="50%"><img src="tests/rendered/baselines/windows/account-menu-1280.png" alt="The Accounts menu showing each agent's sign-in" /><br /><b>See your agent accounts</b><br />Each agent's sign-in, as its own CLI reports it.</td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="crates/app/orin/tests/rendered/baselines/windows/settings-appearance-light-1280.png" /><img src="crates/app/orin/tests/rendered/baselines/windows/settings-appearance-1280.png" alt="Appearance settings with the four themes" /></picture><br /><b>Make it yours</b><br />Four themes, interface and code fonts, and text size.</td>
+    <td width="50%"><img src="crates/app/orin/tests/rendered/baselines/windows/account-menu-1280.png" alt="The Accounts menu showing each agent's sign-in" /><br /><b>See your agent accounts</b><br />Each agent's sign-in, as its own CLI reports it.</td>
   </tr>
 </table>
 
-Drag a column's title to move it, drag the dividers to resize, and hide any column you don't need.
-Settings (Ctrl+,) holds the theme (Gruvbox Dark by default, plus Gruvbox Light, Orin Dark, and Orin Light), interface and
-code fonts, and text size; Orin remembers all of it.
-It looks and works like VS Code where that helps: an activity bar, Git decorations in Files and the branch in the status
-bar, a Welcome page with your recent folders, code coloured by language, the Markdown preview's look, a per-agent model
-picker, and a terminal that is already running when the project opens.
+It looks and works like VS Code where that helps: Git decorations in Files, the branch in the status bar, a Welcome page with your recent folders, and a Markdown preview that looks like VS Code's.
 Files refresh when they change on disk, and if a file you are editing changes underneath you, Orin keeps your edits and warns you.
-See the [vision](docs/vision.md) for the full picture, including an example session.
+Orin remembers your layout, theme, fonts, open project, and each agent's model between runs.
+
+---
+
+## A session in Orin
+
+1. You open a project and start Codex on a bug fix and Claude Code on a new test suite. Each gets its own row with a status dot.
+2. You type what you want in plain words. Each agent's replies, plan, and tool calls appear in the order they happen.
+3. One agent asks to change a file. The request is pinned above the message box, and the agent waits while you keep an eye on the other.
+4. When an agent finishes, the files it changed are listed under its conversation. One click opens its diff in the review, and another opens the file beside it, where you fix a line by hand.
+5. You open the terminal with Ctrl+\`, run the tests, then send the agent its next instruction.
+
+---
 
 ## Download and install
 
-Download the file for your system from the [latest release](https://github.com/Ran-n/orin/releases/latest)
-(also on [GitLab](https://gitlab.com/Ran-n/orin/-/releases) and [Codeberg](https://codeberg.org/ran-n/orin/releases)).
-On Windows, choose the setup program to install Orin for your user, add a Start menu shortcut, and register an uninstaller.
-An optional desktop shortcut is available during setup. Portable downloads are also available.
+Get the file for your system from the [latest release](https://github.com/Ran-n/orin/releases/latest), also on [GitLab](https://gitlab.com/Ran-n/orin/-/releases) and [Codeberg](https://codeberg.org/ran-n/orin/releases).
+The Linux and macOS installers come with every release from 0.4.0; earlier releases have only the portable files for those systems.
 
-| System | File |
-| --- | --- |
-| Windows installer (64-bit) | `orin-<version>-windows-x86_64-setup.exe` |
-| Windows (64-bit) | `orin-<version>-windows-x86_64.exe` |
-| Linux (64-bit) | `orin-<version>-linux-x86_64` |
-| macOS (Apple silicon) | `orin-<version>-macos-aarch64` |
+| System | File | What it is |
+| --- | --- | --- |
+| Windows (64-bit) | `orin-<version>-windows-x86_64-setup.exe` | **The installer. Pick this one on Windows.** Installs for your user only, with no administrator password; adds a Start menu entry, an optional desktop shortcut, and an uninstaller |
+| Windows (64-bit) | `orin-<version>-windows-x86_64-portable.exe` | Portable: a single program you can run from any folder |
+| Linux (64-bit) | `orin-<version>-linux-x86_64-setup.sh` | **The installer. Pick this one on Linux.** A script that installs for your user only, with no password: the program goes in `~/.local/bin`, with a menu entry and an icon. Run `sh orin-<version>-linux-x86_64-setup.sh`; add `--uninstall` to remove Orin and keep your settings |
+| Linux (64-bit) | `orin-<version>-linux-x86_64-portable` | Portable. Both Linux files need glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40) |
+| macOS (Apple silicon) | `orin-<version>-macos-aarch64-setup.dmg` | **The installer. Pick this one on macOS.** Open the disk image and drag **Orin** into `~/Applications`, your per-user Applications folder; no administrator password |
+| macOS (Apple silicon) | `orin-<version>-macos-aarch64-portable` | Portable |
 
-Each file has a `.b3` checksum and a `.sig` signature next to it; Orin only installs an update signed with one of its release keys.
-To check a download yourself, run `b3sum --check <file>.b3`, or from a checkout of the same version
-`cargo run --no-default-features --bin orin-sign -- verify <file>`. Orin checks for a new version once a day and updates itself from
-**Settings › Updates**; you can turn that off there. The Windows installer preserves your settings on upgrades and uninstall.
+Orin checks for a new version once a day and updates itself from **Settings › Updates**, so you only download it once. You can turn the check off there.
+Your settings are kept when you update, reinstall, or uninstall.
 
 > [!NOTE]
-> The downloads aren't signed yet. On Windows, SmartScreen may say it "protected your PC": choose **More info** › **Run anyway**.
-> On Linux, make the file executable first (`chmod +x orin-*`). On macOS, run `chmod +x orin-*` and
-> `xattr -d com.apple.quarantine orin-*` in Terminal before opening it.
+> Orin isn't yet code-signed for Windows or macOS, so your system may warn you the first time.
+> **Windows:** SmartScreen may say it "protected your PC"; choose **More info** › **Run anyway**.
+> **Linux:** run the installer with `sh orin-*-setup.sh`; for the portable file, first make it executable with `chmod +x orin-*`.
+> **macOS:** after you drag Orin into `~/Applications`, run `xattr -dr com.apple.quarantine ~/Applications/Orin.app` in Terminal before opening it. For the portable file, run `chmod +x orin-*` and `xattr -d com.apple.quarantine orin-*` first.
+
+<details>
+<summary><b>Check that a download is genuine</b></summary>
+
+Every file has a `.b3` checksum and a `.minisig` signature next to it. Orin itself refuses any update that isn't signed with one of its release keys. To check a download by hand:
+
+- **It arrived intact:** `b3sum --check <file>.b3` (with [b3sum](https://github.com/BLAKE3-team/BLAKE3)).
+- **The release workflow built it from that version's tag:** `gh attestation verify <file> --repo Ran-n/orin --signer-workflow Ran-n/orin/.github/workflows/release.yml --source-ref refs/tags/v<version>`.
+- **The release key signed it:** with the `.minisig` file in the same folder, `minisign -Vm <file> -P RWT8DghQIR807kO8U/rCuCOEWjgRBu/o7PjvN3RtSLTvZIER4p45UPvY` (with [minisign](https://jedisct1.github.io/minisign/)). It also prints the version and file name the signature was made for; check they are the ones you downloaded.
+
+Releases are signed with the key above. If that key is ever lost, they are signed with the backup key, `RWQDWSbcmy6LuOjJax65HX9Ga+u6+ow+fuzk3S14apyURauKnl/OrkR6`. <!-- gitleaks:allow: the public minisign backup key, published on purpose so downloads can be checked -->
+The `.sig` files are an older format, kept so that Orin 0.3.0 can still update itself.
+
+</details>
+
+---
 
 ## Getting started
 
 1. [Download Orin](#download-and-install), or [run it from source](#run-from-source).
-2. Install [Node.js](https://nodejs.org/) and sign in to the agents you use, such as Claude Code and Codex. Orin fetches
-   their ACP adapters for you (see the [user guide](docs/user-guide.md#set-up-agents)).
+2. Install [Node.js](https://nodejs.org/) and sign in to the agents you use, such as Claude Code and Codex. Orin fetches what it needs to talk to them (see [Set up agents](docs/user-guide.md#set-up-agents)).
 3. On the Welcome page, choose **Open Folder…** or a recent folder.
-4. Start an agent, pick its model, give it an intention, and answer its permission requests as they appear.
-5. Review its changes in the **Code** column, edit by hand if needed, and run commands in the **Terminal** column.
+4. Start an agent, pick its model, tell it what you want, and answer its permission requests as they appear.
+5. Review its changes in the review region, edit a file by hand in the documents beside it if needed, and run commands in the terminal (Ctrl+`).
 
-The [user guide](docs/user-guide.md) covers every column, setting, and keyboard shortcut.
+The [user guide](docs/user-guide.md) covers every region, setting, and keyboard shortcut.
+
+---
 
 ## Privacy and your data
 
-- Orin works on local project folders and runs your agents' ACP adapters. It has no account and no telemetry. Its network use is `npx` fetching a missing adapter, and a daily update check against GitHub (GitLab if GitHub can't be reached), which you can turn off in **Settings › Updates**. Neither sends any personal data.
-- What an agent sends to its vendor's service is governed by that agent and its vendor, not by Orin.
-- When an agent asks permission to change files or run a command, nothing proceeds until you answer. Which actions ask first is set by each agent's own permission settings.
-- Orin saves its window layout, appearance, open project, recent folders, each agent's chosen model, view choices, and update choices in a local settings file. It does not store your conversations or credentials.
+- **No account, no telemetry.** Orin works on folders on your computer and runs the agents you already use.
+- **What goes over the network:** `npx` fetching a missing agent adapter, and a daily update check against GitHub and GitLab, which you can turn off in **Settings › Updates**. Neither sends any personal data.
+- **Your agents are still your agents'.** What an agent sends to its vendor's service is governed by that agent and its vendor, not by Orin.
+- **Nothing happens behind your back.** When an agent asks permission to change files or run a command, nothing proceeds until you answer. Which actions ask first is set by each agent's own permission settings.
+- **What Orin saves:** its window layout, appearance, open project, recent folders, each agent's chosen model, view choices, and update choices, in a settings file on your computer. It does not store your conversations or credentials.
+
+---
 
 ## Questions
 
 <details>
-<summary>Which platforms will it support?</summary>
+<summary><b>Is it free?</b></summary>
 
-Windows, Linux, and macOS desktop. Web and mobile are out of scope.
+Yes, for people. The [PayBack License (PBL) v2.0](LICENSE) permits free personal and non-commercial use.
+Commercial use is subject to its revenue-sharing terms.
 
 </details>
 
 <details>
-<summary>Which coding agents will it support?</summary>
+<summary><b>Do I need an Orin account or API key?</b></summary>
+
+No. Orin has no account of its own. It runs the agents you have already installed and signed in to.
+The Accounts menu shows whether each agent is signed in, and **Settings › Accounts** can start an agent's own login for you in the terminal.
+An Orin sign-in (for syncing settings) appears in the menu as a placeholder; it may come later.
+Each agent's own vendor terms and data handling still apply.
+
+</details>
+
+<details>
+<summary><b>Which coding agents does it support?</b></summary>
 
 Claude Code, Codex, and Gemini CLI, through the [Agent Client Protocol](https://agentclientprotocol.com/) (ACP).
 Orin fetches the ACP adapters for Claude Code and Codex with `npx` (Node.js needed); Gemini CLI supports ACP directly.
@@ -152,17 +188,14 @@ Each agent's own model list appears in a picker, so you can choose any model you
 </details>
 
 <details>
-<summary>Do I need an Orin account or API key?</summary>
+<summary><b>Which computers does it run on?</b></summary>
 
-No. Orin has no account of its own. It runs the agents you have already installed and signed in to.
-The Accounts menu shows whether each agent is signed in, and Settings › Accounts can start its own login for you in the
-terminal. An Orin sign-in (for syncing settings) appears in the menu as a placeholder; it may come later.
-Each agent's own vendor terms and data handling still apply.
+Windows, Linux, and macOS desktops. It has been verified on Windows; the Linux and macOS builds are not yet verified. Web and mobile are out of scope.
 
 </details>
 
 <details>
-<summary>Does it replace my editor?</summary>
+<summary><b>Does it replace my editor?</b></summary>
 
 Orin includes an editor for the changes you make by hand while reviewing agents' work.
 It is not meant to replace a full IDE's language tooling.
@@ -170,15 +203,32 @@ It is not meant to replace a full IDE's language tooling.
 </details>
 
 <details>
-<summary>Is it free?</summary>
+<summary><b>How do I update it?</b></summary>
 
-The [PayBack License (PBL) v2.0](LICENSE) permits free personal and non-commercial use.
-Commercial use is subject to its revenue-sharing terms.
+When a new version is out, a banner says so. **Update and restart** downloads it, checks it is signed with Orin's release key, and reopens your project in the new version.
+If an agent is in the middle of its work, Orin waits and offers **Restart now** instead of cutting it off.
+A copy you built from source doesn't update itself: use `git pull` and build again.
 
 </details>
 
 <details>
-<summary>How do I report a problem or suggest a feature?</summary>
+<summary><b>An agent's button is greyed out. What now?</b></summary>
+
+That agent's command-line tool or Node.js wasn't found. Choose **Set up agents** in the empty conversation: it opens **Settings › Accounts**, where each agent shows whether it is installed and signed in, **Install guide** opens its vendor's instructions, and **Add tool folder…** points Orin at a tool installed somewhere unusual.
+More fixes are in [Troubleshooting](docs/user-guide.md#troubleshooting).
+
+</details>
+
+<details>
+<summary><b>What does the name mean?</b></summary>
+
+Orin is built from two Galician words: *orixe* (origin) and *intelixencia* (intelligence). Your intention starts the work, and the agents carry it out.
+The mascot is a germinating *landra* (acorn): a small beginning that holds a whole oak. More in the [vision](docs/vision.md#name--etymology).
+
+</details>
+
+<details>
+<summary><b>How do I report a problem or suggest a feature?</b></summary>
 
 Open an issue on [GitHub](https://github.com/Ran-n/orin/issues), [GitLab](https://gitlab.com/Ran-n/orin/-/issues),
 or [Codeberg](https://codeberg.org/ran-n/orin/issues), following [Reporting Bugs](CONTRIBUTING.md#reporting-bugs)
@@ -186,39 +236,73 @@ or [Suggesting Features](CONTRIBUTING.md#suggesting-features).
 
 </details>
 
+---
+
 ## Run from source
 
 You need [Git](https://git-scm.com/) and [Rust](https://www.rust-lang.org/tools/install) (the repository pins the exact toolchain).
 Linux also needs the native libraries listed in the [development guide](docs/development.md#prerequisites).
 
 ```sh
-git clone git@github.com:Ran-n/orin.git
+git clone https://github.com/Ran-n/orin.git
 cd orin
-cargo run --release
+cargo run -p orin --release
 ```
 
-To open a project directly, run `cargo run --release -- --project PATH`.
-Mirror URLs, tests, and the full build guide are in the [development guide](docs/development.md).
+**Open a project directly:**
 
-Run `cargo test --all-features` for the test suite and `cargo coverage` for the domain coverage gate
-(requires `cargo-llvm-cov`; setup is in the development guide).
+```sh
+cargo run -p orin --release -- --project PATH
+```
+
+**Test it:**
+
+```sh
+cargo test --workspace --all-features   # the test suite
+cargo coverage                          # the coverage gate (needs cargo-llvm-cov)
+```
+
+Mirror URLs, the installer build, and the release steps are in the [development guide](docs/development.md).
+
+---
+
+## Contributing
+
+Bug reports, ideas, and changes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a bug, propose a feature, and send a change, and the commit style to follow.
+Contributors are recorded in [CONTRIBUTORS](CONTRIBUTORS), which is also the license's revenue-share record.
+
+---
 
 ## Technical details
 
-| Document | Contents |
+| Document | What's in it |
 | --- | --- |
-| [Product vision](docs/vision.md) | Problem, differentiators, scope, philosophy, and etymology |
-| [User guide](docs/user-guide.md) | Agent set-up, the workspace, settings, shortcuts, command-line options, and your data |
+| [Product vision](docs/vision.md) | The problem, what sets Orin apart, scope, philosophy, and the name |
+| [User guide](docs/user-guide.md) | Agent set-up, the workspace, settings, shortcuts, command-line options, your data, and troubleshooting |
 | [Development guide](docs/development.md) | Prerequisites, build and run, tests, repository layout, engineering standards, and releases |
-| [Design decisions](docs/design-decisions.md) | Architecture decision records and open decisions |
+| [Design decisions](docs/design-decisions.md) | Why it's built this way, and the decisions still open |
 | [Contributing](CONTRIBUTING.md) | Bug reports, feature proposals, changes, and commit style |
-| [Changelog](CHANGELOG.md) | Change history |
-| [Contributors](CONTRIBUTORS) | Authoritative ownership and revenue-share record |
+| [Changelog](CHANGELOG.md) | What changed in each version |
+| [Backlog](TODO.md) | What's planned, in priority order |
+| [Contributors](CONTRIBUTORS) | The ownership and revenue-share record |
 
-**Built with:** Rust and [GPUI](https://gpui.rs/). Icons from [Lucide](https://lucide.dev/) (ISC license) and agent logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT license); see [assets/icons/LICENSE](assets/icons/LICENSE).
+**Built with** Rust and [GPUI](https://gpui.rs/).
+
+**Credits:** icons from [Lucide](https://lucide.dev/) (ISC license) and agent logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT license); see [assets/icons/LICENSE](assets/icons/LICENSE).
 The default colours are the [Gruvbox](https://github.com/morhetz/gruvbox) palette by Pavel Pertsev (MIT license).
+
+---
 
 ## License
 
-[PayBack License (PBL) v2.0](LICENSE).
-Personal and non-commercial use is free; commercial use is subject to the license's revenue-sharing terms.
+[PayBack License (PBL) v2.0](LICENSE): free for personal and non-commercial use; commercial use is subject to the license's revenue-sharing terms.
+
+---
+
+<div align="center">
+
+<a href="https://breren.com"><img src="assets/branding/breren-logo.svg" alt="Breren logo: a hillfort seen from above" width="56" /></a>
+
+Made by **[Breren](https://breren.com)**
+
+</div>

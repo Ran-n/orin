@@ -1,0 +1,39 @@
+[package]
+name = "orin-agents"
+description = "Agent sessions over the Agent Client Protocol: providers, accounts, options, and permissions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# The offline ACP subprocess the tests talk to instead of a real agent.
+agent-fixture = []
+
+[[bin]]
+name = "orin-acp-fixture"
+path = "src/bin/orin-acp-fixture.rs"
+required-features = ["agent-fixture"]
+test = false
+
+[dependencies]
+orin-process.workspace = true
+anyhow.workspace = true
+directories.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys.workspace = true
+
+[lints]
+workspace = true

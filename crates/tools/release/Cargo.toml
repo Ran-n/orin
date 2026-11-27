@@ -1,0 +1,28 @@
+[package]
+name = "orin-release"
+description = "Release tools: signing assets and naming them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "orin-sign"
+path = "src/bin/orin-sign/main.rs"
+
+[[bin]]
+name = "orin-asset-name"
+path = "src/bin/orin-asset-name.rs"
+
+[dependencies]
+orin-update.workspace = true
+rpassword.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+minisign-verify.workspace = true
+
+[lints]
+workspace = true

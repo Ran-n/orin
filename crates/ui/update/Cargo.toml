@@ -1,0 +1,28 @@
+[package]
+name = "orin-ui-update"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+test-support = ["gpui/test-support", "orin-ui-shared/test-support", "orin-update/test-support"]
+
+[dependencies]
+gpui.workspace = true
+orin-ui-shared.workspace = true
+tracing.workspace = true
+jiff.workspace = true
+orin-settings.workspace = true
+orin-process.workspace = true
+orin-update.workspace = true
+semver.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

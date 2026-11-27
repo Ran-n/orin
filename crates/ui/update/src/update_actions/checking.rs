@@ -1,0 +1,232 @@
+// -----------------------------------------------------------------------------
+//+ Authors: 	Ran# <ran.hash@proton.me>
+//+ Created: 	2026/11/16 12:25:45.960230
+//+ Revised: 	2026/11/27 02:29:55.959167
+// -----------------------------------------------------------------------------
+
+//! Checking for a newer release: on a timer, on request, and what the answer changes.
+
+use super::{AutomaticChecks, CHECK_INTERVAL, RETRY_INTERVAL, UpdateBar, clock, now};
+use crate::{
+    events::{Event, EventSender},
+    shared::SharedAccess,
+};
+use gpui::{App, Context};
+use orin_process::outcome;
+use orin_update::{
+    check::{UpdateStatus, check},
+    source::{Timeouts, sources},
+    target::{current_version, release_target},
+};
+use semver::Version;
+use std::time::Duration;
+
+const CHECK_THREAD: &str = "orin-update";
+const CHECK_NOT_STARTED: &str = "Orin couldn't start checking for updates. Try again.";
+
+/// Why a check runs: asked for by hand with Check now, or on the timer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckKind {
+    /// Always checks, and reports a failure in the error banner.
+    Manual,
+    /// Checks quietly; a failure only tries again later.
+    Automatic,
+}
+
+/// [`Event::UpdateChecked`](crate::events::Event::UpdateChecked) carries whether the check was
+/// asked for by hand.
+impl From<bool> for CheckKind {
+    fn from(manual: bool) -> Self {
+        if manual {
+            Self::Manual
+        } else {
+            Self::Automatic
+        }
+    }
+}
+
+/// The answer of one check, as the window hands it back to the bar.
+#[derive(Clone, Debug)]
+pub struct CheckedUpdate {
+    pub kind: CheckKind,
+    pub status: UpdateStatus,
+    /// When the answer was found, in seconds since the Unix epoch.
+    pub at: u64,
+}
+
+impl CheckedUpdate {
+    fn failed(&self) -> bool {
+        matches!(self.status, UpdateStatus::Failed(_))
+    }
+
+    /// How long until the next automatic check: sooner after a failed one.
+    fn next_interval(&self) -> Duration {
+        if self.failed() {
+            RETRY_INTERVAL
+        } else {
+            CHECK_INTERVAL
+        }
+    }
+}
+
+/// Ask the release sources and send the answer to the window. A check that panics is answered too,
+/// so the bar is never left waiting for it.
+fn run_check(sender: &EventSender, kind: CheckKind, target: &str, skipped: Option<&Version>) {
+    let status = answered(|| {
+        let (sources, _) = sources(Timeouts::default());
+        check(&sources, &current_version(), Some(target), skipped)
+    });
+    let checked = Event::UpdateChecked {
+        manual: kind == CheckKind::Manual,
+        status,
+        at: now(),
+    };
+    if sender.send(checked).is_err() {
+        tracing::debug!(target: "orin::update", "window closed before the update check finished");
+    }
+}
+
+/// The check's answer, or a failure saying it stopped when the check panicked.
+fn answered(work: impl FnOnce() -> UpdateStatus) -> UpdateStatus {
+    outcome("update check", work).unwrap_or_else(|panicked| {
+        UpdateStatus::Failed(vec![("update check", panicked.to_string())])
+    })
+}
+
+impl UpdateBar {
+    fn automatic_checks(&self, cx: &App) -> bool {
+        self.settings(cx).updates.check_automatically
+            && self.state.automatic_checks == AutomaticChecks::AsSet
+            && release_target().is_some()
+    }
+
+    /// Arm the next automatic check `delay` from now, replacing any earlier timer.
+    pub fn schedule_update_check(&mut self, delay: Duration, cx: &mut Context<Self>) {
+        self.state.timer = None;
+        if !self.automatic_checks(cx) {
+            return;
+        }
+        tracing::debug!(target: "orin::update", seconds = delay.as_secs(), "next update check scheduled");
+        let timer = cx.spawn(async move |view, cx| {
+            cx.background_executor().timer(delay).await;
+            let result = view.update(cx, |view, cx| view.timed_check(cx));
+            if result.is_err() {
+                tracing::debug!(target: "orin::update", "window closed before the update check");
+            }
+        });
+        self.state.timer = Some(timer);
+    }
+
+    /// The check a timer armed, unless checks were turned off meanwhile.
+    fn timed_check(&mut self, cx: &mut Context<Self>) {
+        if self.automatic_checks(cx) && !self.closing(cx) {
+            self.check_for_updates(CheckKind::Automatic, cx);
+        }
+    }
+
+    /// Ask the release sources on the `orin-update` thread; a [`CheckKind::Manual`] check (the
+    /// user pressed Check now) always checks and reports failures in the error banner.
+    pub fn check_for_updates(&mut self, kind: CheckKind, cx: &mut Context<Self>) {
+        if self.state.checking || self.closing(cx) {
+            return;
+        }
+        let Some(target) = release_target() else {
+            self.state.status = Some(UpdateStatus::SourceBuild);
+            cx.notify();
+            return;
+        };
+        self.state.checking = true;
+        let sender = self.sender.clone();
+        let skipped = self.settings(cx).updates.skipped();
+        let spawned = std::thread::Builder::new()
+            .name(CHECK_THREAD.into())
+            .spawn(move || run_check(&sender, kind, target, skipped.as_ref()));
+        if let Err(error) = spawned {
+            self.check_not_started(error, kind, cx);
+        }
+        cx.notify();
+    }
+
+    fn check_not_started(
+        &mut self,
+        error: std::io::Error,
+        kind: CheckKind,
+        cx: &mut Context<Self>,
+    ) {
+        tracing::error!(target: "orin::update", %error, "Update check thread could not start");
+        self.state.checking = false;
+        if kind == CheckKind::Manual {
+            self.fail(CHECK_NOT_STARTED, cx);
+        }
+        self.schedule_update_check(RETRY_INTERVAL, cx);
+    }
+
+    pub fn update_checked(&mut self, mut checked: CheckedUpdate, cx: &mut Context<Self>) {
+        self.state.checking = false;
+        // The final save has its copy of the settings, and nothing is offered as Orin closes.
+        if self.closing(cx) {
+            return;
+        }
+        // The version may have been skipped while the check ran.
+        let skipped = self.settings(cx).updates.skipped();
+        checked.status = checked.status.respecting(skipped.as_ref());
+        let interval = checked.next_interval();
+        self.record_check(&checked, cx);
+        // A failed check says nothing new about releases, so a known offer stays.
+        if !(checked.failed() && self.state.offered().is_some()) {
+            self.show_check_result(checked.status, checked.at);
+        }
+        self.schedule_update_check(interval, cx);
+        self.changed(cx);
+    }
+
+    /// Log the check; a failure asked for by hand is also shown, a success is remembered.
+    fn record_check(&mut self, checked: &CheckedUpdate, cx: &mut Context<Self>) {
+        let message = checked.status.message(&clock(checked.at, now()));
+        if !checked.failed() {
+            self.shared.as_mut(cx).settings.updates.last_check = Some(checked.at);
+            tracing::info!(target: "orin::update", status = %message, "Update check finished");
+            return;
+        }
+        tracing::warn!(target: "orin::update", status = %message, "Update check failed");
+        if checked.kind == CheckKind::Manual {
+            self.fail(message, cx);
+        }
+    }
+
+    fn show_check_result(&mut self, status: UpdateStatus, at: u64) {
+        // The close button hides the banner until a different version is offered.
+        let known = self.state.offered();
+        if status
+            .offered()
+            .is_some_and(|offered| Some(offered) != known)
+        {
+            self.state.dismissed = false;
+        }
+        self.state.status = Some(status);
+        self.state.checked_at = Some(at);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::answered;
+    use orin_update::check::UpdateStatus;
+
+    #[test]
+    fn regression_a_panicking_check_answers_with_a_failure() {
+        let status = answered(|| panic!("source parser broke"));
+        assert!(
+            matches!(&status, UpdateStatus::Failed(reasons) if reasons[0].1.contains("stopped")),
+            "{status:?}"
+        );
+    }
+
+    #[test]
+    fn unit_a_check_that_returns_is_its_own_answer() {
+        assert!(matches!(
+            answered(|| UpdateStatus::UpToDate),
+            UpdateStatus::UpToDate
+        ));
+    }
+}

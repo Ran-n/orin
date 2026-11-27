@@ -2,8 +2,11 @@ name: Rust checks
 
 on:
   push:
+    # A tag's push is checked by release.yml, which calls this workflow.
+    branches: ['**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -16,8 +19,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Install Linux native dependencies
@@ -30,13 +34,34 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Lint
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Lint default features
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test
-        run: cargo test --locked --no-default-features
+        run: cargo test-headless
       - name: Test native desktop code
-        run: cargo test --locked --all-features
+        run: cargo test --locked --workspace --all-features
       - name: Build native desktop
         run: cargo build --locked --bin orin
+      # The same build and test scripts a release runs, on the debug program, so a broken installer is
+      # found here instead of in the middle of a release.
+      - name: Build and test the Linux and macOS installers
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) kind=linux ;;
+            macOS) kind=macos ;;
+            *) echo "::error::No installer for $RUNNER_OS"; exit 1 ;;
+          esac
+          installer="$(bash "packaging/$kind/build-installer.sh" --binary target/debug/orin --output-directory target/installer)"
+          bash "packaging/$kind/test-installer.sh" --installer "$installer"
+      - name: Build and test the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = ./packaging/windows/build-installer.ps1 -Binary target/debug/orin.exe -OutputDirectory target/installer | Select-Object -Last 1
+          ./packaging/windows/test-installer.ps1 -Installer $installer
       - name: Install coverage tool
         if: runner.os == 'Windows'
         run: cargo install cargo-llvm-cov --version 0.9.1 --locked
@@ -47,11 +72,34 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo coverage-all
 
+  scripts:
+    name: Scripts and source files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Source files
+        run: |
+          python3 -m unittest discover -s tools
+          python3 tools/code_size_check.py
+          python3 tools/module_docs_check.py
+      - name: Shell scripts
+        run: |
+          shellcheck -x -P SCRIPTDIR packaging/*.sh packaging/*/*.sh
+          bash packaging/linux/test-install-checks.sh
+      - name: Python scripts
+        run: |
+          pipx run ruff==0.12.3 format --check tools
+          pipx run ruff==0.12.3 check tools
+
   audit:
     name: Dependency advisories
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Install dependency audit tool

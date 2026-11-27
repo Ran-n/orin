@@ -1,0 +1,121 @@
+// -----------------------------------------------------------------------------
+//+ Authors: 	Ran# <ran.hash@proton.me>
+//+ Created: 	2026/11/12 08:39:25.884327
+//+ Revised: 	2026/11/26 15:30:43.980794
+// -----------------------------------------------------------------------------
+
+//! One agent's conversation: what was said and done in the order it happened, the decisions
+//! the agent is waiting on, and the message box.
+
+mod composer;
+mod conversation;
+mod links;
+mod press;
+mod reasoning;
+pub(crate) mod rows;
+#[cfg(test)]
+mod tests;
+mod timeline;
+mod tool_block;
+mod tool_run;
+
+use super::{
+    agent_view::{AgentAction, AgentView},
+    assets::Icon,
+    controls::icon,
+    markdown_view::{LINK_OUTSIDE_PROJECT, LINK_UNOPENABLE, LinkOpener, Links},
+    theme,
+};
+use gpui::{AnyElement, Context, Div, Window, div, prelude::*, rgb};
+use links::{ReplyLink, reply_link};
+
+/// An icon beside wrapped text sits a little lower to line up with its first line.
+const ICON_OFFSET: f32 = 2.0;
+
+impl Render for AgentView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let error = self.shown_error().map(str::to_owned);
+        theme::column()
+            .size_full()
+            .child(self.conversation(cx))
+            .children(self.plan_panel())
+            // Decisions the agent is waiting on stay pinned in view, never scrolled away.
+            .children(self.sign_in_choices(cx))
+            .children(self.permission_panels(cx))
+            .children(error.map(error_strip))
+            .child(self.composer_box(cx))
+    }
+}
+
+impl AgentView {
+    /// The ways to sign in, when the agent is waiting for one to be chosen.
+    fn sign_in_choices(&self, cx: &Context<Self>) -> Option<Div> {
+        let choices = self.authentication(cx);
+        if choices.is_empty() {
+            return None;
+        }
+        let row = theme::row()
+            .flex_wrap()
+            .gap_2()
+            .px_3()
+            .pb_2()
+            .flex_shrink_0()
+            .children(choices);
+        Some(row)
+    }
+
+    /// What a link in a reply does when opened.
+    fn links(&self, cx: &Context<Self>) -> Links {
+        let view = cx.weak_entity();
+        let open: LinkOpener = std::rc::Rc::new(move |destination, _, cx| {
+            let opened = view.update(cx, |view, cx| view.open_link(destination, cx));
+            if let Err(error) = opened {
+                tracing::warn!(target: "orin::agents", %error, "link opened after the session closed");
+            }
+        });
+        Links {
+            open,
+            controls: self.controls.clone(),
+        }
+    }
+
+    /// Show `message` above the message box, for a link pressed in vain.
+    fn say(&mut self, message: &str, cx: &mut Context<Self>) {
+        self.error = Some(message.to_owned());
+        cx.notify();
+    }
+
+    /// Web links open in the browser, project files in Code; anything else says it can't.
+    pub(crate) fn open_link(&mut self, destination: &str, cx: &mut Context<Self>) {
+        match reply_link(&self.root, destination) {
+            ReplyLink::External(url) => cx.open_url(&url),
+            ReplyLink::File(path) => cx.emit(AgentAction::OpenProjectFile(path)),
+            ReplyLink::Outside => self.say(LINK_OUTSIDE_PROJECT, cx),
+            ReplyLink::Unopenable => self.say(LINK_UNOPENABLE, cx),
+            ReplyLink::Here => {}
+        }
+    }
+}
+
+/// The session's error, above the message box.
+fn error_strip(message: String) -> AnyElement {
+    let colors = theme::colors();
+    let glyph = div()
+        .pt(theme::scaled(ICON_OFFSET))
+        .child(icon(Icon::Error, colors.error));
+    theme::row()
+        .flex_shrink_0()
+        .items_start()
+        .mx_3()
+        .mb_2()
+        .px_2()
+        .py_1()
+        .gap_2()
+        .rounded(theme::scaled(theme::RADIUS))
+        .bg(rgb(colors.error_surface))
+        .text_size(theme::scaled(theme::SMALL_TEXT))
+        .text_color(rgb(colors.error))
+        .child(glyph)
+        .child(div().flex_1().min_w_0().whitespace_normal().child(message))
+        .into_any_element()
+}

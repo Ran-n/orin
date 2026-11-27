@@ -2,7 +2,10 @@
 param(
     [string]$Binary,
     [string]$OutputDirectory,
-    [string]$Compiler
+    [string]$Compiler,
+    # Only for the installer test: an identity apart from a real installation's.
+    [string]$AppId,
+    [string]$AppName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,7 +13,8 @@ $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (!$Binary) { $Binary = Join-Path $projectRoot 'target/release/orin.exe' }
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'dist' }
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
-$OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
+# .NET resolves a relative path against the process's folder, which "cd" doesn't change.
+$OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 
 if (!$Compiler) {
     $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
@@ -32,7 +36,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Cargo package version.' }
     $version = ($manifest.packages | Where-Object name -EQ 'orin').version
     if (!$version) { throw 'The orin package version is missing.' }
-    & $Compiler "/DAppVersion=$version" "/DAppBinary=$Binary" "/DDistDir=$OutputDirectory" (Join-Path $PSScriptRoot 'orin.iss')
+    $defines = @("/DAppVersion=$version", "/DAppBinary=$Binary", "/DDistDir=$OutputDirectory")
+    if ($AppId) { $defines += "/DAppId={{$AppId}" }
+    if ($AppName) { $defines += "/DAppName=$AppName" }
+    & $Compiler @defines (Join-Path $PSScriptRoot 'orin.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
     $installer = Join-Path $OutputDirectory "orin-$version-windows-x86_64-setup.exe"
     if (!(Test-Path -LiteralPath $installer)) { throw 'The installer was not produced.' }

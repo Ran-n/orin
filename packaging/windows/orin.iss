@@ -7,10 +7,17 @@
 #ifndef DistDir
   #error DistDir is required
 #endif
+; The installer test passes its own AppId and AppName, so it can run beside a real installation.
+#ifndef AppId
+  #define AppId "{{A79D4647-CB82-4B48-90B2-18D32F8A43C5}"
+#endif
+#ifndef AppName
+  #define AppName "Orin"
+#endif
 
 [Setup]
-AppId={{A79D4647-CB82-4B48-90B2-18D32F8A43C5}
-AppName=Orin
+AppId={#AppId}
+AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Breren
 AppPublisherURL=https://github.com/Ran-n/orin
@@ -25,6 +32,7 @@ OutputBaseFilename=orin-{#AppVersion}-windows-x86_64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\orin.exe
 CloseApplications=yes
 RestartApplications=no
@@ -36,8 +44,15 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#AppBinary}"; DestDir: "{app}"; DestName: "orin.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Orin"; Filename: "{app}\orin.exe"
-Name: "{userdesktop}\Orin"; Filename: "{app}\orin.exe"; Tasks: desktopicon
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\orin.exe"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\orin.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\orin.exe"; Description: "{cm:LaunchProgram,Orin}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\orin.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+; What an update that was stopped half-way, or one another window kept a file of, leaves beside the program.
+[UninstallDelete]
+Type: files; Name: "{app}\orin.orin-update-backup-*.exe"
+Type: files; Name: "{app}\.orin.*.__relocated__.exe"
+Type: files; Name: "{app}\.orin.*.__temp__.exe"
+Type: files; Name: "{app}\.orin.*.__selfdelete__.exe"

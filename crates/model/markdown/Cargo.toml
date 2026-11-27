@@ -1,0 +1,19 @@
+[package]
+name = "orin-markdown"
+description = "Markdown parsing into the blocks Orin's preview and agent replies draw"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+pulldown-cmark.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

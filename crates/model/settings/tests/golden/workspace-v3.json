@@ -1,0 +1,168 @@
+{
+  "schema_version": 3,
+  "project": null,
+  "selected_file": "src/main.rs",
+  "viewer_mode": "staged",
+  "markdown_preview": true,
+  "editor_cursor": 17,
+  "selected_provider": "gemini",
+  "active_session": 2,
+  "layout": {
+    "kind": "supervisor",
+    "supervisor": {
+      "order": [
+        "agents",
+        "terminal",
+        "conversation",
+        "review",
+        "documents"
+      ],
+      "agents": {
+        "width": 260.0,
+        "visible": true
+      },
+      "review": {
+        "width": 420.0,
+        "visible": true
+      },
+      "documents": {
+        "width": 520.0,
+        "visible": false
+      },
+      "review_wide": false,
+      "review_tab": "changes",
+      "terminal_dock": "column",
+      "terminal_column": {
+        "width": 320.0,
+        "visible": true
+      }
+    },
+    "workbench": {
+      "order": [
+        "sidebar",
+        "editor",
+        "agents",
+        "terminal"
+      ],
+      "sidebar": {
+        "width": 240.0,
+        "visible": true
+      },
+      "view": "explorer",
+      "agents": {
+        "width": 420.0,
+        "visible": true
+      },
+      "agents_as": "column",
+      "terminal": {
+        "width": 280.0,
+        "visible": true
+      },
+      "terminal_dock": "column",
+      "groups": {
+        "split": null,
+        "tabs": [
+          [],
+          []
+        ],
+        "second": {
+          "selected_file": null,
+          "viewer_mode": "file",
+          "editor_cursor": 0
+        },
+        "focused": 0
+      }
+    },
+    "mission": {
+      "order": [
+        "tiles",
+        "conversation",
+        "review",
+        "documents",
+        "terminal"
+      ],
+      "agent_review": {
+        "review": {
+          "width": 360.0,
+          "visible": true
+        },
+        "documents": {
+          "width": 480.0,
+          "visible": true
+        },
+        "review_wide": false,
+        "review_tab": "files"
+      },
+      "grid_review": {
+        "review": {
+          "width": 360.0,
+          "visible": false
+        },
+        "documents": {
+          "width": 480.0,
+          "visible": false
+        },
+        "review_wide": false,
+        "review_tab": "files"
+      },
+      "terminal_dock": "bottom",
+      "terminal_column": {
+        "width": 280.0,
+        "visible": true
+      }
+    },
+    "terminal_open": true,
+    "terminal_height": 300.0
+  },
+  "appearance": {
+    "theme": "gruvbox_light",
+    "text_size": 15.0,
+    "interface_font": "Inter",
+    "code_font": "JetBrains Mono"
+  },
+  "page": {
+    "settings": "accounts"
+  },
+  "recent_projects": [],
+  "agent_options": {
+    "claude": {
+      "model": "opus"
+    }
+  },
+  "width": 1440.0,
+  "height": 900.0,
+  "position": [
+    50.0,
+    -12.0
+  ],
+  "position_scale": 1.25,
+  "maximized": true,
+  "expanded_folders": [
+    "src",
+    "docs"
+  ],
+  "scroll_lines": [
+    {
+      "path": "src/main.rs",
+      "line": 120
+    }
+  ],
+  "tree_row": 4,
+  "updates": {
+    "check_automatically": false,
+    "last_check": 1795000000,
+    "skipped_version": "0.3.0"
+  },
+  "find": {
+    "query": "fn main",
+    "case": true
+  },
+  "keymap": {
+    "overrides": {
+      "show_all_agents": [
+        "ctrl-alt-a"
+      ],
+      "toggle_terminal": []
+    }
+  }
+}

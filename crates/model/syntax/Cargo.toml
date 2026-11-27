@@ -1,0 +1,16 @@
+[package]
+name = "orin-syntax"
+description = "Syntax highlighting tokens for the code editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+syntect.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

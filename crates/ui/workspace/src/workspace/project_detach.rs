@@ -1,0 +1,125 @@
+// -----------------------------------------------------------------------------
+//+ Authors: 	Ran# <ran.hash@proton.me>
+//+ Created: 	2026/11/16 12:25:44.635478
+//+ Revised: 	2026/11/26 22:50:39.372633
+// -----------------------------------------------------------------------------
+
+//! Taking the project out of the window, and stopping what belonged to it.
+
+use crate::{
+    code_view::CodeView, project_model::ProjectModel, shared::SharedAccess, workspace::Workspace,
+};
+use gpui::{App, Context, Point};
+use orin_agents::AgentSession;
+use orin_process::outcome;
+use orin_project::ProjectWatch;
+use orin_settings::Page;
+use orin_terminal::Session;
+use std::{
+    io,
+    sync::{Arc, Mutex},
+};
+
+const AGENT_STOP_FAILED: &str = "An agent could not stop cleanly.";
+const SHELL_STOP_FAILED: &str = "The terminal could not stop cleanly.";
+
+/// The thread that cleans up a left folder when no worker can.
+const CLEANUP_THREAD: &str = "orin-project-stop";
+
+/// Stops what belonged to the folder being left; run on a worker.
+pub(crate) type Cleanup = Box<dyn FnOnce() -> io::Result<()> + Send>;
+
+/// Run `cleanup`; a panic in it is an error like any other, since the window waits for an answer.
+pub(crate) fn run_cleanup(cleanup: Cleanup) -> io::Result<()> {
+    outcome("project cleanup", cleanup)
+        .map_err(io::Error::other)
+        .flatten()
+}
+
+/// What a closed project leaves running, to be stopped off the UI thread.
+struct Detached {
+    agents: Vec<Arc<Mutex<AgentSession>>>,
+    shell: Option<Arc<Mutex<Session>>>,
+    watch: Option<ProjectWatch>,
+}
+
+impl Detached {
+    fn stop(self) -> io::Result<()> {
+        drop(self.watch);
+        let mut errors = stop_agents(self.agents);
+        errors.extend(self.shell.and_then(stop_shell));
+        if errors.is_empty() {
+            return Ok(());
+        }
+        Err(io::Error::other(errors.join(" ")))
+    }
+}
+
+/// Stops each agent, returning a message for every one that would not stop.
+fn stop_agents(agents: Vec<Arc<Mutex<AgentSession>>>) -> Vec<&'static str> {
+    let mut errors = Vec::new();
+    for session in agents {
+        let mut session = session.lock().unwrap_or_else(|poison| poison.into_inner());
+        if let Err(error) = session.stop() {
+            tracing::error!(%error, "Agent could not stop while closing its project");
+            errors.push(AGENT_STOP_FAILED);
+        }
+    }
+    errors
+}
+
+/// Stops the shell, returning its message when it would not stop.
+fn stop_shell(shell: Arc<Mutex<Session>>) -> Option<&'static str> {
+    let mut session = shell.lock().unwrap_or_else(|poison| poison.into_inner());
+    match session.stop() {
+        Ok(()) => None,
+        Err(error) => {
+            tracing::error!(%error, "Shell could not stop while closing its project");
+            Some(SHELL_STOP_FAILED)
+        }
+    }
+}
+
+impl Workspace {
+    /// Run `work`, which owns a left folder's sessions, on a worker, which a quit waits for. A
+    /// full queue would drop it, and stop them, on the UI thread: it gets a thread of its own, and
+    /// runs here only when none can be started, since the window waits to hear the folder closed.
+    /// A quit doesn't wait for that thread: what it hasn't stopped by then ends with Orin, as a
+    /// worker's job cut off at the quit deadline does.
+    pub(crate) fn submit_cleanup(&self, work: impl FnOnce() + Send + 'static, cx: &App) {
+        self.run_off_the_ui_thread(CLEANUP_THREAD, work, cx);
+    }
+
+    /// Take the project out of the window, and return what stops its sessions.
+    pub(crate) fn detach_project(&mut self, cx: &mut Context<Self>) -> Cleanup {
+        let watch = self.project_model.update(cx, ProjectModel::forget);
+        let detached = Detached {
+            agents: self.agent_list.update(cx, |list, cx| {
+                // What follows the list (the changes, the tiles, the tabs) sees its agents go.
+                cx.notify();
+                list.detach()
+            }),
+            shell: self.terminal.update(cx, |terminal, _| terminal.detach()),
+            watch,
+        };
+        self.forget_project(cx);
+        self.changed(cx);
+        Box::new(move || detached.stop())
+    }
+
+    /// Back to the state of a window with no folder open, on the Welcome page.
+    fn forget_project(&mut self, cx: &mut Context<Self>) {
+        for code in self.code_views().map(gpui::Entity::clone) {
+            code.update(cx, CodeView::forget);
+        }
+        self.sync_project_folder(cx);
+        self.settle_settings_page(cx);
+        self.page_scrolls.welcome.set_offset(Point::default());
+        let mut shared = self.shared.as_mut(cx);
+        let settings = &mut shared.settings;
+        settings.project = None;
+        settings.forget_folder();
+        settings.active_session = 0;
+        settings.page = Some(Page::Welcome);
+    }
+}

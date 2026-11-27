@@ -1,0 +1,39 @@
+[package]
+name = "orin-process"
+description = "Process ownership, launching, and the worker pool shared by Orin's sessions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# A worker pool whose queue is full, for the UI tests of what a refusal does, and what a test
+# logged.
+test-support = ["dep:tracing-subscriber"]
+
+[dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+directories.workspace = true
+portable-pty.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+
+[dev-dependencies]
+futures.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows.workspace = true
+
+[lints]
+workspace = true

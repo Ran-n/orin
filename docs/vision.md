@@ -1,11 +1,13 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:34.514712 )
-[//]: # (+ Revised: 	2026/11/12 09:16:15.002288 )
+[//]: # (+ Revised: 	2026/11/23 16:00:50.978950 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
 # Orin — Vision
+
+[README](../README.md) · **Vision** · [User guide](user-guide.md) · [Development guide](development.md) · [Design decisions](design-decisions.md)
 
 Orin is an **agent-first development environment** by **Breren**: a native desktop workspace for developers
 who mostly direct AI coding agents rather than write code by hand.
@@ -30,8 +32,8 @@ The developer directs the work, reviews the results, and manages the project.
 | Workspace area | Purpose |
 | --- | --- |
 | **Agent Workspace** | The centre of the application: hold conversations, delegate tasks, and supervise several agents at once |
-| **Project Explorer** | Navigate the project's folders and files |
-| **Code Viewer** | Inspect files, changes, and diffs, and edit files directly whenever a manual change is needed |
+| **Review: Files** | Navigate the project's folders and files |
+| **Documents** | Inspect files, changes, and diffs, and edit files directly whenever a manual change is needed |
 | **Terminal** | Run commands and interact with the development environment |
 
 ## What Sets Orin Apart
@@ -43,16 +45,17 @@ The developer directs the work, reviews the results, and manages the project.
 - **Uses the CLIs you already have.** Orin runs the agent CLIs the developer has already installed and signed in to.
   It adds no account, model, or subscription of its own.
 - **Native and light.** Orin is written in Rust with GPUI rather than a browser runtime, prioritizing fast startup
-  and low memory and CPU use while agents stream output.
+  and low memory and CPU use while agents stream output, held to written budgets that tests check before
+  every release ([design decisions](design-decisions.md#implementation-status-of-open-areas), row 8).
 
 ## An Example Session
 
-This illustrates the intended experience. It does not describe current behavior.
+This is the experience Orin is built around. Each step works today; [Using Orin](user-guide.md#using-orin) describes them in detail.
 
 1. The developer opens a project and starts Codex on a bug fix and Claude Code on a new test suite.
 2. Both agents appear in the Agent Workspace, each showing its status and recent activity.
 3. One agent stops to ask a question. The developer answers it without losing sight of the other.
-4. When an agent finishes, the developer opens its changes in the Code Viewer, reviews the diff, and fixes a line by hand.
+4. When an agent finishes, the developer opens its changes in the review, reviews the diff, and fixes a line by hand.
 5. The developer runs the test command in the Terminal, then sends the agent its next instruction.
 
 ## Scope
@@ -88,5 +91,5 @@ The [logo and mascot](../assets/branding/orin-mascot.png) is a germinating **lan
 
 ## Status
 
-Orin is in early development and runs from source. See the [user guide](user-guide.md) for what is currently available,
+Orin is in early development, with [downloads](../README.md#download-and-install) for Windows, Linux, and macOS. See the [user guide](user-guide.md#current-availability) for what is currently available,
 and [design decisions](design-decisions.md) for the approved technical direction and the decisions still open.

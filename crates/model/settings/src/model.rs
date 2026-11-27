@@ -1,0 +1,54 @@
+// -----------------------------------------------------------------------------
+//+ Authors: 	Ran# <ran.hash@proton.me>
+//+ Created: 	2026/11/11 15:12:36.872262
+//+ Revised: 	2026/11/25 19:50:55.028412
+// -----------------------------------------------------------------------------
+//! Stable schema for workspace choices that survive restarts.
+
+mod agents;
+mod appearance;
+mod arrangement;
+mod document;
+mod editor_groups;
+mod find;
+mod keymap;
+mod layout;
+mod lenient;
+mod migrate;
+mod mission;
+mod newest;
+mod pages;
+mod region;
+mod review_pane;
+mod savable;
+mod scrolled;
+mod supervisor;
+mod updates;
+mod validate;
+mod viewer;
+mod workbench;
+mod workspace;
+
+pub use agents::AGENT_IDS;
+pub use appearance::{Appearance, Theme};
+pub use arrangement::{Arrangement, DocumentsState, OpenPanels, Squeeze, TerminalState};
+pub use document::{DocumentMut, DocumentState};
+pub use find::{FindSettings, MAX_FIND_QUERY};
+pub use keymap::{Keymap, MAX_KEY_TEXT, MAX_KEYMAP_OVERRIDES, MAX_KEYS_PER_ACTION};
+pub use layout::{Layout, LayoutKind, MAX_TERMINAL_HEIGHT, MIN_TERMINAL_HEIGHT, TERMINAL_HEIGHT};
+pub use mission::MissionLayout;
+pub use pages::{Page, SettingsSection};
+pub use region::{Region, RegionId, ReviewTab, TerminalDock, WidthLimits};
+pub use review_pane::ReviewPane;
+pub use scrolled::{MAX_SCROLLED_FILES, ScrolledFile};
+pub use supervisor::SupervisorLayout;
+pub use updates::Updates;
+pub use validate::MAX_TOOL_DIRECTORIES;
+pub use viewer::ViewerMode;
+pub use workbench::{AgentsPlacement, EditorGroups, SidebarView, SplitDirection, WorkbenchLayout};
+pub use workspace::{
+    MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, MAX_AGENTS, MAX_EXPANDED_FOLDERS,
+    MAX_RECENT_PROJECTS, WorkspaceSettings,
+};
+
+pub const SCHEMA_VERSION: u32 = 3;

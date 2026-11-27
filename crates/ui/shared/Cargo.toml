@@ -1,0 +1,42 @@
+[package]
+name = "orin-ui-shared"
+description = "Orin's shared interface base: theme, controls, icons, the settings store and background messages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+test-support = ["gpui/test-support"]
+
+[dependencies]
+orin-agents.workspace = true
+orin-editor.workspace = true
+orin-markdown.workspace = true
+orin-process.workspace = true
+orin-project.workspace = true
+orin-settings.workspace = true
+orin-syntax.workspace = true
+orin-terminal.workspace = true
+orin-update.workspace = true
+anyhow.workspace = true
+gpui.workspace = true
+image.workspace = true
+semver.workspace = true
+serde.workspace = true
+tracing.workspace = true
+unicode-segmentation.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+orin-process = { workspace = true, features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

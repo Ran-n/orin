@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.961358 )
-[//]: # (+ Revised: 	2026/11/12 09:16:13.147042 )
+[//]: # (+ Revised: 	2026/11/26 15:46:42.835406 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
@@ -15,6 +15,7 @@ Thank you for your interest in contributing.
 - [Reporting Bugs](#reporting-bugs)
 - [Suggesting Features](#suggesting-features)
 - [Submitting Changes](#submitting-changes)
+- [Code Style](#code-style)
 - [Commit Style](#commit-style)
 - [License](#license)
 
@@ -62,6 +63,24 @@ Proposals that contradict an accepted [design decision](docs/design-decisions.md
 
 Keep each pull request focused on one concern, and include tests with any code change.
 Do not include credentials, private configuration, or unrelated generated files.
+
+---
+
+## Code Style
+
+Run `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` and
+`cargo clippy --workspace --all-targets -- -D warnings` (default features) before a pull request; CI runs both and
+fails on any warning. Clippy enforces these limits (`clippy.toml`):
+
+- A function has at most 40 code lines, at most 4 parameters, and no `bool` parameters: use a two-variant enum named
+  for what it means, or a parameter object.
+- A struct has at most 3 bools; nesting is at most 3 blocks deep inside a method (clippy counts the `impl`, so a free function gets one more; `clippy.toml`).
+- A module with children is `foo.rs` beside a `foo/` folder, never `foo/mod.rs`.
+- A source file over 200 lines is reviewed for a split; over 500 it fails CI (`tools/code_size_check.py`).
+
+When a limit truly doesn't fit, write the exception beside the code with its reason:
+`#[expect(clippy::too_many_lines, reason = "one flat match over every command")]`. `#[allow]` is refused.
+See the [development guide](docs/development.md#lints-and-file-length) for the per-package commands.
 
 ---
 

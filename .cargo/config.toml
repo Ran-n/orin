@@ -1,5 +1,12 @@
 [alias]
-# Measured on Windows; the domain suite includes the offline ACP subprocess fixture.
-coverage = "llvm-cov --locked --no-default-features --features agent-fixture --fail-under-lines 92 --show-missing-lines"
+# Every crate that needs no window: the interface crates (`orin-ui-shared` and the components under `crates/ui/`) always build GPUI.
+test-headless = ["test", "--locked", "--workspace", "--exclude", "orin-ui-shared", "--exclude", "orin-ui-agents", "--exclude", "orin-ui-editor", "--exclude", "orin-ui-project", "--exclude", "orin-ui-settings", "--exclude", "orin-ui-terminal", "--exclude", "orin-ui-update", "--exclude", "orin-ui-workspace", "--no-default-features"]
+# Domain gate: counts only the model, platform and tools crates (`crates/model`, `crates/platform`, `crates/tools`).
+# The UI crates are left out of the run, and the app is built without its window; the report leaves both out, so a UI
+# crate compiled into another binary can't count. Measured on Windows; the domain suite includes the offline ACP subprocess fixture. Test stand-ins built
+# into the crates (the ACP fixture, `orin_update::testing`: a `fixture.rs` or `testing.rs` and the folder beside it) are
+# left out, as the `tests/` folders are. Tests kill processes on purpose, and one killed while it writes its profile
+# leaves a broken one: `--failure-mode all` skips it (counting less) instead of failing the whole report.
+coverage = ["llvm-cov", "--locked", "--workspace", "--exclude", "orin-ui-shared", "--exclude", "orin-ui-agents", "--exclude", "orin-ui-editor", "--exclude", "orin-ui-project", "--exclude", "orin-ui-settings", "--exclude", "orin-ui-terminal", "--exclude", "orin-ui-update", "--exclude", "orin-ui-workspace", "--no-default-features", "--features", "orin-agents/agent-fixture", "--ignore-filename-regex", '(fixture|testing)(\.rs|[\\/])|orin-(acp-fixture|test-agent)\.rs|crates[\\/](app|ui)[\\/]', "--failure-mode", "all", "--fail-under-lines", "96", "--show-missing-lines"]
 # Includes the desktop code and CLI entrypoint; interactive rendered tests run separately.
-coverage-all = "llvm-cov --locked --all-features --fail-under-lines 48 --show-missing-lines"
+coverage-all = ["llvm-cov", "--locked", "--workspace", "--all-features", "--ignore-filename-regex", '(fixture|testing)(\.rs|[\\/])|orin-(acp-fixture|test-agent)\.rs', "--failure-mode", "all", "--fail-under-lines", "87", "--show-missing-lines"]

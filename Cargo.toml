@@ -1,94 +1,108 @@
-[package]
-name = "orin"
+[workspace]
+resolver = "3"
+members = ["crates/*/*"]
+
+[workspace.package]
+# The app's tagline: `orin` and Settings › About (`orin-ui-settings`) show it.
+description = "An agent-first desktop development environment by Breren"
 version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
-default-run = "orin"
-description = "An agent-first desktop development environment by Breren"
 license-file = "LICENSE"
 repository = "https://github.com/Ran-n/orin"
 
-[features]
-default = ["desktop"]
-desktop = ["dep:gpui", "dep:image", "dep:pulldown-cmark", "dep:syntect"]
-test-support = ["desktop", "gpui/test-support"]
-agent-fixture = []
+[workspace.dependencies]
+# Orin's own crates.
+orin-agents = { path = "crates/model/agents" }
+orin-ui-agents = { path = "crates/ui/agents" }
+orin-editor = { path = "crates/model/editor" }
+orin-ui-editor = { path = "crates/ui/editor" }
+orin-markdown = { path = "crates/model/markdown" }
+orin-process = { path = "crates/platform/process" }
+orin-project = { path = "crates/model/project" }
+orin-ui-project = { path = "crates/ui/project" }
+orin-settings = { path = "crates/model/settings" }
+orin-ui-settings = { path = "crates/ui/settings" }
+orin-syntax = { path = "crates/model/syntax" }
+orin-terminal = { path = "crates/model/terminal" }
+orin-ui-terminal = { path = "crates/ui/terminal" }
+orin-ui-shared = { path = "crates/ui/shared" }
+orin-update = { path = "crates/model/update" }
+orin-ui-update = { path = "crates/ui/update" }
+orin-ui-workspace = { path = "crates/ui/workspace" }
 
-[[bin]]
-name = "orin"
-path = "src/main.rs"
-required-features = ["desktop"]
-
-[[bin]]
-name = "orin-asset-name"
-path = "src/bin/orin-asset-name.rs"
-test = false
-
-[[bin]]
-name = "orin-sign"
-path = "src/bin/orin-sign.rs"
-test = false
-
-[[bin]]
-name = "orin-acp-fixture"
-path = "tests/agents/fixture.rs"
-required-features = ["agent-fixture"]
-test = false
-
-[dependencies]
 anyhow = "1"
+async-channel = "2"
+base64 = "0.23"
+blake2 = "0.11"
 blake3 = "1"
 directories = "6"
-gpui = { version = "=0.2.2", optional = true }
-image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
-jiff = "0.2"
+futures = "0.3"
+ed25519-dalek = "3"
+getrandom = "0.4"
+gpui = "=0.2.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+jiff = "1"
+# Below 0.2.190, which dropped Linux `ENOATTR`: GPUI's `xattr` 0.2.3 needs it and won't build.
+libc = ">=0.2, <0.2.190"
+minisign-verify = "0.3.0"
+notify = "9"
 portable-pty = "=0.9.0"
+proptest = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
+rpassword = "7"
 self-replace = "1"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 tempfile = "3"
 thiserror = "2"
-ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-vt100 = "0.15"
 unicode-segmentation = "1"
-notify = "8.2"
-pulldown-cmark = { version = "0.13", default-features = false, optional = true }
-syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"], optional = true }
-ed25519-dalek = "2"
-getrandom = "0.3"
-
-[target.'cfg(unix)'.dependencies]
-# Below 0.2.191, which dropped Linux `ENOATTR`: GPUI's `xattr` 0.2.3 needs it and won't build.
-libc = ">=0.2, <0.2.191"
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_System_Pipes", "Win32_System_Console", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp"] }
-
-[build-dependencies]
-image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "json", "socks-proxy"] }
+vt100 = "0.18"
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_Xps", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_System_Pipes", "Win32_System_Console", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus"] }
 winresource = "0.1"
 
-[dev-dependencies]
-proptest = "1"
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
 
-[target.'cfg(windows)'.dev-dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_Xps", "Win32_UI_HiDpi", "Win32_System_LibraryLoader"] }
-image = { version = "0.25", default-features = false, features = ["png"] }
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+# The clean-code limits; their numbers are in clippy.toml. CI runs clippy with `-D warnings`, so each fails it.
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+mod_module_files = "warn"
+# An exception is `#[expect(..., reason = "...")]`: `#[allow]` and any lint attribute without a reason are refused.
+# Not `cognitive_complexity`: Clippy itself disowns it.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# Releases are built only by `release.yml`, where build time matters less than the result: fat LTO and one codegen
+# unit let LLVM inline across the whole crate graph. `panic = "abort"` is deliberately not set: GPUI and the worker
+# threads rely on unwinding to report a failed thread, and an abort would end the window with no log line.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+debug = false
+
+# An optimised build with symbols, for profiling: `cargo build --profile profiling --bin orin`.
+[profile.profiling]
+inherits = "release"
+strip = "none"
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
 
 [profile.test.package."*"]
 debug = false
-
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-
-[lints.clippy]
-dbg_macro = "deny"
-todo = "deny"
-

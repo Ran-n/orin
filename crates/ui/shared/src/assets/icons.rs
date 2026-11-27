@@ -1,0 +1,168 @@
+// -----------------------------------------------------------------------------
+//+ Authors: 	Ran# <ran.hash@proton.me>
+//+ Created: 	2026/11/16 12:25:39.951891
+//+ Revised: 	2026/11/18 09:50:16.647635
+// -----------------------------------------------------------------------------
+
+//! The interface icons and the files they are drawn from.
+
+/// Interface icons from Lucide (ISC license, see `assets/icons/LICENSE`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Icon {
+    Account,
+    Agents,
+    Claude,
+    OpenAi,
+    Gemini,
+    ArchiveFile,
+    AssetsFolder,
+    BuildFile,
+    Check,
+    Checked,
+    ChevronDown,
+    ChevronRight,
+    Close,
+    Code,
+    Collapse,
+    ConfigFile,
+    ConfigFolder,
+    DataFile,
+    DocsFolder,
+    EditSource,
+    Error,
+    Expand,
+    File,
+    Files,
+    Folder,
+    GitBranch,
+    GitFolder,
+    Guide,
+    History,
+    ImageFile,
+    Info,
+    KeyFile,
+    Keyboard,
+    LargerText,
+    License,
+    LockFile,
+    OpenFolder,
+    OutputFolder,
+    People,
+    Plus,
+    Preview,
+    Redo,
+    Refresh,
+    Reload,
+    ResetLayout,
+    Save,
+    ScriptFile,
+    Search,
+    Send,
+    Settings,
+    SmallerText,
+    SourceFolder,
+    Start,
+    Stop,
+    Terminal,
+    TestsFolder,
+    TextFile,
+    Unchecked,
+    Undo,
+    More,
+    Pending,
+    Working,
+    Grip,
+    Maximize,
+    PanelLeft,
+    PanelRight,
+    SplitRight,
+    SplitDown,
+}
+
+macro_rules! icons {
+    ($($icon:ident => $file:literal),* $(,)?) => {
+        impl Icon {
+            pub const ALL: &[Icon] = &[$(Icon::$icon),*];
+
+            /// The asset path GPUI's `svg()` element loads through [`Assets`].
+            pub fn path(self) -> &'static str {
+                match self { $(Icon::$icon => concat!("icons/", $file)),* }
+            }
+
+            pub(super) fn bytes(self) -> &'static [u8] {
+                match self { $(Icon::$icon => include_bytes!(concat!("../../../../../assets/icons/", $file))),* }
+            }
+        }
+    };
+}
+
+icons! {
+    Account => "circle-user-round.svg",
+    Agents => "bot.svg",
+    Claude => "claude.svg",
+    OpenAi => "openai.svg",
+    Gemini => "gemini.svg",
+    ArchiveFile => "file-archive.svg",
+    AssetsFolder => "folder-heart.svg",
+    BuildFile => "hammer.svg",
+    Check => "check.svg",
+    Checked => "square-check.svg",
+    ChevronDown => "chevron-down.svg",
+    ChevronRight => "chevron-right.svg",
+    Close => "x.svg",
+    Code => "file-code.svg",
+    Collapse => "chevrons-left.svg",
+    ConfigFile => "file-cog.svg",
+    ConfigFolder => "folder-cog.svg",
+    DataFile => "file-json.svg",
+    DocsFolder => "folder-pen.svg",
+    EditSource => "pencil.svg",
+    Error => "circle-alert.svg",
+    Expand => "chevrons-right.svg",
+    File => "file.svg",
+    Files => "folder-tree.svg",
+    Folder => "folder.svg",
+    GitBranch => "git-branch.svg",
+    GitFolder => "folder-git-2.svg",
+    Guide => "book-open.svg",
+    History => "history.svg",
+    ImageFile => "file-image.svg",
+    Info => "info.svg",
+    KeyFile => "file-key.svg",
+    Keyboard => "keyboard.svg",
+    LargerText => "a-arrow-up.svg",
+    License => "scale.svg",
+    LockFile => "file-lock.svg",
+    OpenFolder => "folder-open.svg",
+    OutputFolder => "folder-archive.svg",
+    People => "users.svg",
+    Plus => "plus.svg",
+    Preview => "eye.svg",
+    Redo => "redo-2.svg",
+    Refresh => "refresh-cw.svg",
+    Reload => "rotate-ccw.svg",
+    ResetLayout => "columns-3.svg",
+    Save => "save.svg",
+    ScriptFile => "file-terminal.svg",
+    Search => "search.svg",
+    Send => "send-horizontal.svg",
+    Settings => "settings.svg",
+    SmallerText => "a-arrow-down.svg",
+    SourceFolder => "folder-code.svg",
+    Start => "play.svg",
+    Stop => "square.svg",
+    Terminal => "square-terminal.svg",
+    TestsFolder => "folder-check.svg",
+    TextFile => "file-text.svg",
+    Unchecked => "square.svg",
+    Undo => "undo-2.svg",
+    More => "ellipsis.svg",
+    Pending => "circle.svg",
+    Working => "loader.svg",
+    Grip => "grip-vertical.svg",
+    Maximize => "maximize-2.svg",
+    PanelLeft => "panel-left.svg",
+    PanelRight => "panel-right.svg",
+    SplitRight => "columns-2.svg",
+    SplitDown => "rows-2.svg",
+}

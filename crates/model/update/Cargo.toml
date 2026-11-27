@@ -1,0 +1,39 @@
+[package]
+name = "orin-update"
+description = "Signed self-updates: release checks, downloads, signature proof, and install"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# Local release server and registry stand-ins for tests, here and in the desktop's rendered tests.
+test-support = []
+
+[dependencies]
+base64.workspace = true
+blake2.workspace = true
+blake3.workspace = true
+directories.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+semver.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+self-replace.workspace = true
+windows-sys.workspace = true
+
+[dev-dependencies]
+orin-update = { path = ".", features = ["test-support"] }
+minisign-verify.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,26 @@
+[package]
+name = "orin-settings"
+description = "Workspace settings: the model, validation, migration, and the settings file"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+orin-project.workspace = true
+directories.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
