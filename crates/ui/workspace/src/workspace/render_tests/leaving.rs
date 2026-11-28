@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/25 16:26:14.956458
-//+ Revised: 	2026/11/25 19:51:12.448669
+//+ Revised: 	2026/11/28 18:15:10.538304
 // -----------------------------------------------------------------------------
 
 //! Quitting while a file is being saved, which waits for the save and then quits; and the
@@ -45,13 +45,17 @@ fn quitting(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestConte
     (view, cx, folders)
 }
 
-/// Quit the application, as macOS does from the Dock, after a change to the settings.
+/// Quit the application, as macOS does from the Dock, after a change to the settings. `cx`
+/// is freed by the quit and must not be used afterwards.
 fn quit_past_the_window(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |workspace, cx| {
         Workspace::stop_when_the_app_quits(cx);
         workspace.edit_settings(cx, |settings| settings.markdown_preview = true);
     });
-    cx.quit();
+    // Quit through a copy of the application's context: GPUI frees the window's context in the
+    // first step of a quit, and quitting through it read freed memory (a crash on Linux CI).
+    let app = cx.cx.clone();
+    app.quit();
 }
 
 fn saved_settings(store: &Path) -> Option<String> {

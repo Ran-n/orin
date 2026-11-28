@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.826510 )
-[//]: # (+ Revised: 	2026/11/27 11:47:17.315284 )
+[//]: # (+ Revised: 	2026/11/28 18:11:20.749454 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
@@ -12,6 +12,15 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed stopping an agent or terminal on macOS failing with "Cannot stop session process" when its last processes exited at that moment
+- Fixed a change an agent reported through another spelling of the open folder (a link, `..`, a Windows short name such as `RUNNER~1`) being called outside the folder instead of opening
+
+### Changed
+
+- Changed the quit tests to quit through the application's own context, so they no longer read freed memory and crash on Linux
 
 ## [0.4.0] - 2026-11-27
 

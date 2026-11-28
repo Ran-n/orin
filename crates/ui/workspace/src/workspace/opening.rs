@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/23 16:59:37.642337
-//+ Revised: 	2026/11/24 07:51:51.389842
+//+ Revised: 	2026/11/28 18:11:08.195425
 // -----------------------------------------------------------------------------
 
 //! Opening files and diffs: every way of opening one goes through here, so the conversation
@@ -16,15 +16,19 @@ use std::path::{Path, PathBuf};
 const OUTSIDE_FOLDER: &str = "That file isn't in the open folder.";
 
 /// A path an agent reported, relative to the open folder `root`: agents name files either way.
+/// One named through another spelling of the folder (a link, `..`, a Windows short name) is
+/// found by its canonical path.
 fn project_path(root: &Path, reported: &Path) -> Option<PathBuf> {
     if reported.is_relative() {
         return Some(reported.to_path_buf());
     }
+    inside(root, reported).or_else(|| inside(root, &reported.canonicalize().ok()?))
+}
+
+/// `path` relative to `root`, compared as written.
+fn inside(root: &Path, path: &Path) -> Option<PathBuf> {
     let native = orin_process::launch::native_path;
-    let inside = native(reported)
-        .strip_prefix(native(root))
-        .ok()?
-        .to_path_buf();
+    let inside = native(path).strip_prefix(native(root)).ok()?.to_path_buf();
     Some(inside)
 }
 
@@ -105,5 +109,23 @@ mod tests {
         let relative = project_path(&root, Path::new("README.md"));
         assert_eq!(relative, Some(PathBuf::from("README.md")));
         assert_eq!(project_path(&root, &std::env::temp_dir()), None);
+    }
+
+    #[test]
+    fn regression_a_file_named_by_another_spelling_of_the_folder_is_found() {
+        // Windows CI reported `RUNNER~1` for a folder whose canonical name is `runneradmin`.
+        let files = tempfile::tempdir().unwrap();
+        let root = files.path().join("project");
+        std::fs::create_dir_all(files.path().join("other")).unwrap();
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("c.rs"), "").unwrap();
+        let root = root.canonicalize().unwrap();
+        let spelled = files
+            .path()
+            .join("other")
+            .join("..")
+            .join("project")
+            .join("c.rs");
+        assert_eq!(project_path(&root, &spelled), Some(PathBuf::from("c.rs")));
     }
 }

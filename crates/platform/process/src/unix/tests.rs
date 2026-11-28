@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:47.305115
-//+ Revised: 	2026/11/25 19:51:02.140709
+//+ Revised: 	2026/11/28 18:11:08.139092
 // -----------------------------------------------------------------------------
 
 //! Listing and stopping the processes of a session, with real processes.
@@ -65,6 +65,16 @@ fn integration_terminate_after_reaping_stops_survivors_without_a_group_signal() 
     }
     // With nothing left, stopping again signals nobody and succeeds.
     tree.terminate().unwrap();
+}
+
+#[test]
+fn regression_a_refused_group_signal_leaves_stopping_to_each_member() {
+    // macOS answered EPERM for a group whose last members exited after being listed.
+    let refused = io::Error::from_raw_os_error(libc::EPERM);
+    assert!(group_outcome(Err(refused)).is_ok());
+    let other = io::Error::from_raw_os_error(libc::EINVAL);
+    assert!(group_outcome(Err(other)).is_err());
+    assert!(group_outcome(Ok(())).is_ok());
 }
 
 #[test]

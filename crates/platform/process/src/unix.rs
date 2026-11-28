@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/11 17:35:20.764819
-//+ Revised: 	2026/11/26 07:06:48.894615
+//+ Revised: 	2026/11/28 18:11:08.080116
 // -----------------------------------------------------------------------------
 
 //! Owning a process tree on Linux and macOS: each starts a session of its own, and stopping it
@@ -79,14 +79,8 @@ impl ProcessTree {
         }
         // Listed before the group signal, so a process that left the group is still found.
         let members = self.live_session_processes();
-        let group = signal(-self.session);
+        let group = group_outcome(signal(-self.session));
         let live = members?;
-        let group = match group {
-            // macOS refuses (EPERM) to signal a group whose members have all exited but not yet
-            // been reaped; with no live member there is nothing left to stop.
-            Err(error) if error.raw_os_error() == Some(libc::EPERM) && live.is_empty() => Ok(()),
-            other => other,
-        };
         // Whatever the group signal did, each member is still tried by its own id.
         let each = stop_each(&live, signal);
         group.and(each).context(CANNOT_STOP)
@@ -133,6 +127,17 @@ impl ProcessTree {
 /// live process there is one of ours.
 fn survivors(session: libc::pid_t, live: &[libc::pid_t]) -> Option<&[libc::pid_t]> {
     (!live.contains(&session)).then_some(live)
+}
+
+/// What a group signal's result means for stopping the session. macOS refuses (EPERM) to
+/// signal a group whose members have all exited but are not yet reaped, and members can exit
+/// between being listed and the signal, so a refusal is no failure here: every member listed
+/// as running is still signalled by its own id, and a real refusal shows up there.
+fn group_outcome(group: io::Result<()>) -> io::Result<()> {
+    match group {
+        Err(error) if error.raw_os_error() == Some(libc::EPERM) => Ok(()),
+        other => other,
+    }
 }
 
 /// SIGKILL a process, or a group when negative; one that is already gone is not an error.
