@@ -1,13 +1,18 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 01:04:22.195678
-//+ Revised: 	2026/11/26 15:30:45.629547
+//+ Revised: 	2026/11/28 19:06:39.193604
 // -----------------------------------------------------------------------------
 
 //! The keys in force from defaults and the user's changes, clashes, and how keys are shown.
 
 use super::*;
 use orin_settings::Keymap;
+
+/// The first key `action` has by default on this platform: Ctrl on Windows and Linux, Cmd on macOS.
+fn first_default(action: &str) -> String {
+    shortcut(action).expect("an action").defaults().remove(0)
+}
 
 fn changed(action: &str, keys: &[&str]) -> Keymap {
     let mut keymap = Keymap::default();
@@ -104,15 +109,16 @@ fn an_unknown_action_or_key_is_dropped_and_the_rest_apply() {
 
 #[test]
 fn a_clash_is_found_from_either_side() {
-    let resolved = resolve(&changed("show_all_agents", &["ctrl-n"]));
+    let taken = first_default("new_agent");
+    let resolved = resolve(&changed("show_all_agents", &[&taken]));
     let names = |action, key| -> Vec<_> {
         clashes(&resolved, action, key)
             .iter()
             .map(|entry| entry.key)
             .collect()
     };
-    assert_eq!(names("show_all_agents", "ctrl-n"), ["new_agent"]);
-    assert_eq!(names("new_agent", "ctrl-n"), ["show_all_agents"]);
+    assert_eq!(names("show_all_agents", &taken), ["new_agent"]);
+    assert_eq!(names("new_agent", &taken), ["show_all_agents"]);
 }
 
 #[test]
@@ -131,16 +137,16 @@ fn keys_are_shown_as_each_platform_writes_them() {
 #[gpui::test]
 fn applying_binds_the_keys_and_tooltips_follow(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
+        // Each platform's own key and way of writing it: "Ctrl+N", or "⌘N" on macOS.
+        let shown = |key: &str| format!("Start an agent ({})", label(key));
+        let default = first_default("new_agent");
         assert_eq!(
             with_keys("Start an agent", "new_agent", cx),
-            "Start an agent (Ctrl+N)"
+            shown(&default)
         );
         apply(&changed("new_agent", &["alt-n"]), cx);
         assert_eq!(keys("new_agent", cx), ["alt-n"]);
-        assert_eq!(
-            with_keys("Start an agent", "new_agent", cx),
-            "Start an agent (Alt+N)"
-        );
+        assert_eq!(with_keys("Start an agent", "new_agent", cx), shown("alt-n"));
         let bindings = cx.key_bindings();
         let bound = bindings
             .borrow()

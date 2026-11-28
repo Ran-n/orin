@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 01:04:22.488264
-//+ Revised: 	2026/11/24 07:49:00.457246
+//+ Revised: 	2026/11/28 19:06:39.248995
 // -----------------------------------------------------------------------------
 
 //! Settings › Keyboard as a component: what a key press means while recording, recording a key
@@ -30,6 +30,11 @@ fn page(cx: &mut TestAppContext) -> (Entity<SettingsPage>, Entity<Shared>) {
 
 fn key(text: &str) -> Keystroke {
     Keystroke::parse(text).unwrap()
+}
+
+/// The keys `action` has by default on this platform: Ctrl on Windows and Linux, Cmd on macOS.
+fn defaults(action: &str) -> Vec<String> {
+    keymap::shortcut(action).expect("an action").defaults()
 }
 
 fn record(page: &Entity<SettingsPage>, action: &'static str, keys: &str, cx: &mut TestAppContext) {
@@ -94,9 +99,14 @@ fn component_a_bare_letter_is_refused_and_recording_goes_on(cx: &mut TestAppCont
 #[gpui::test]
 fn component_use_here_moves_a_taken_key(cx: &mut TestAppContext) {
     let (page, shared) = page(cx);
-    record(&page, "show_all_agents", "ctrl-n", cx);
+    let taken = &defaults("new_agent")[0];
+    record(&page, "show_all_agents", taken, cx);
     page.read_with(cx, |page, _| {
-        let clash = page.keyboard.clash.as_ref().expect("Ctrl+N is taken");
+        let clash = page
+            .keyboard
+            .clash
+            .as_ref()
+            .expect("Start an agent's key is taken");
         assert_eq!(clash.others, ["new_agent"]);
     });
     shared.read_with(cx, |shared, _| {
@@ -104,7 +114,10 @@ fn component_use_here_moves_a_taken_key(cx: &mut TestAppContext) {
     });
     page.update(cx, |page, cx| page.use_here(cx));
     cx.update(|cx| {
-        assert_eq!(keymap::keys("show_all_agents", cx), ["ctrl-n"]);
+        assert_eq!(
+            keymap::keys("show_all_agents", cx),
+            std::slice::from_ref(taken)
+        );
         assert!(
             keymap::keys("new_agent", cx).is_empty(),
             "Start an agent has no key now"
@@ -123,7 +136,7 @@ fn component_reset_puts_the_defaults_back(cx: &mut TestAppContext) {
     shared.read_with(cx, |shared, _| {
         assert!(shared.settings.keymap.overrides.is_empty())
     });
-    cx.update(|cx| assert_eq!(keymap::keys("show_files", cx), ["ctrl-shift-e"]));
+    cx.update(|cx| assert_eq!(keymap::keys("show_files", cx), defaults("show_files")));
 }
 
 #[gpui::test]
@@ -196,8 +209,9 @@ fn regression_a_key_that_edits_text_is_refused(cx: &mut TestAppContext) {
 fn regression_reset_asks_before_taking_a_key_back(cx: &mut TestAppContext) {
     // Reset gave the default back while another action kept it: two actions, one key.
     let (page, _shared) = page(cx);
+    let default = defaults("new_agent");
     record(&page, "new_agent", "ctrl-shift-n", cx);
-    record(&page, "show_all_agents", "ctrl-n", cx);
+    record(&page, "show_all_agents", &default[0], cx);
     page.update(cx, |page, cx| page.reset_shortcut("new_agent", cx));
     cx.update(|cx| assert_eq!(keymap::keys("new_agent", cx), ["ctrl-shift-n"]));
     page.read_with(cx, |page, _| {
@@ -209,7 +223,7 @@ fn regression_reset_asks_before_taking_a_key_back(cx: &mut TestAppContext) {
     });
     page.update(cx, |page, cx| page.use_here(cx));
     cx.update(|cx| {
-        assert_eq!(keymap::keys("new_agent", cx), ["ctrl-n"]);
+        assert_eq!(keymap::keys("new_agent", cx), default);
         assert!(keymap::keys("show_all_agents", cx).is_empty());
     });
 }
@@ -218,7 +232,7 @@ fn regression_reset_asks_before_taking_a_key_back(cx: &mut TestAppContext) {
 fn component_use_here_gives_every_default_back(cx: &mut TestAppContext) {
     let (page, _shared) = page(cx);
     record(&page, "larger_text", "ctrl-alt-l", cx);
-    record(&page, "show_files", "ctrl-=", cx);
+    record(&page, "show_files", &defaults("larger_text")[0], cx);
     page.update(cx, |page, cx| {
         page.reset_shortcut("larger_text", cx);
         page.use_here(cx);
