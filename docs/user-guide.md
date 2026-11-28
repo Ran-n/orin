@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:34.241299 )
-[//]: # (+ Revised: 	2026/11/27 11:42:48.006522 )
+[//]: # (+ Revised: 	2026/11/28 18:22:10.680623 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
@@ -32,7 +32,7 @@ Both install without an administrator password, and both let Orin update itself 
 | Linux and macOS | Release downloads built, not yet verified |
 | Release downloads and in-app updates | Available from 0.1.0; updates are signature-checked from 0.3.0 |
 | Windows installer | Available from 0.2.0 |
-| Linux and macOS installers | Built with each release from 0.4.0; not yet verified on those systems |
+| Linux and macOS installers | Built with each release from 0.4.1; not yet verified on those systems |
 
 ## Set Up Agents
 

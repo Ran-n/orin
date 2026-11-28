@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.694237 )
-[//]: # (+ Revised: 	2026/11/27 11:42:47.953898 )
+[//]: # (+ Revised: 	2026/11/28 18:22:10.614051 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 <div align="center">
@@ -100,7 +100,7 @@ Orin remembers your layout, theme, fonts, open project, and each agent's model b
 ## Download and install
 
 Get the file for your system from the [latest release](https://github.com/Ran-n/orin/releases/latest), also on [GitLab](https://gitlab.com/Ran-n/orin/-/releases) and [Codeberg](https://codeberg.org/ran-n/orin/releases).
-The Linux and macOS installers come with every release from 0.4.0; earlier releases have only the portable files for those systems.
+The Linux and macOS installers come with every release from 0.4.1; earlier releases have only the portable files for those systems.
 
 | System | File | What it is |
 | --- | --- | --- |

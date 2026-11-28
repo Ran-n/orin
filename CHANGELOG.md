@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/11 12:19:33.826510 )
-[//]: # (+ Revised: 	2026/11/28 18:11:20.749454 )
+[//]: # (+ Revised: 	2026/11/28 19:07:03.531675 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 
@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-28
+
+0.4.0 was tagged but never released, because its checks failed on Linux and macOS; this is the first release with its changes, listed under 0.4.0 below.
+
 ### Fixed
 
 - Fixed stopping an agent or terminal on macOS failing with "Cannot stop session process" when its last processes exited at that moment
@@ -21,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Changed the quit tests to quit through the application's own context, so they no longer read freed memory and crash on Linux
+- Changed the keyboard tests to use each platform's own default keys, so they pass on macOS
 
 ## [0.4.0] - 2026-11-27
 
