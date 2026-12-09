@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.241299
-+ Revised: 	2026/12/02 16:35:34.070089
++ Revised: 	2026/12/09 21:38:27.568967
 -->
 
 
@@ -60,7 +60,8 @@ beside the settings file and refreshed whenever a session reports its models.
 
 Without Node.js, and without an adapter of your own on your `PATH`, no engine can run Orin and its start button is
 greyed out. The empty conversation then says what Orin needs and offers **Set up agents**, which opens
-**Settings › Accounts**.
+**Settings › Accounts**. For about a second after launch the button is also greyed, with "Checking which agents are
+signed in", so Orin starts on an engine you are signed in to rather than on one it hasn't checked yet.
 
 There, under **Agent accounts**, an agent whose CLI is missing shows **Install guide** on its row, which opens the
 vendor's installation page.

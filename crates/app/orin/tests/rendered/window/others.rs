@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:37.038931
-+ Revised: 	2026/12/02 16:35:23.159930
++ Revised: 	2026/12/09 21:33:58.864766
 */
 
 //! The app's other windows, such as a chat's: found by their title among the process's windows,
@@ -69,6 +69,7 @@ impl AppWindow {
             };
             if !search.handle.0.is_null() {
                 let window = Self {
+                    live: Default::default(),
                     handle: search.handle,
                 };
                 monitor::move_to_unscaled(&window)?;

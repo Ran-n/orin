@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/02 21:57:29.233447
++ Revised: 	2026/12/09 21:38:27.599072
 -->
 
 
@@ -162,7 +162,9 @@ window.
 `.env.example` lists the optional environment variables (`crates/app/orin/tests/env_example.rs` compares it with the
 `ORIN_*` variables the code reads); Orin does not load it automatically.
 `PATH` locates Git, agent CLIs and adapters. The terminal uses `ComSpec` on Windows and `SHELL` on Unix,
-with a system shell fallback. Those variables are managed by your operating system and shell.
+with a system shell fallback. Those variables are managed by your operating system and shell. A test that sets
+`ComSpec` itself writes it with back slashes only: `cmd` reads a `/` in it as a switch, so the `FOR /F` in npm's
+`npx.cmd` fails with "The syntax of the command is incorrect." and no adapter fetched through npx starts.
 Agent discovery also searches saved tool folders, standard user installations, and Windows' current user and machine
 environment paths, so launching from Explorer does not depend on its older environment snapshot.
 Settings › Accounts provides each missing agent's installation guide and **Add tool folder…**; these folders are saved as `tool_directories`
@@ -192,6 +194,7 @@ so a test can start Orin again still signed in), else in memory.
 | `cargo test -p orin --all-features --test desktop resources -- --ignored --test-threads=1` with `ORIN_TEST_BINARY` set to the release app | Resource budgets on the release build: idle CPU and idle memory (signed out, and signed in to the Orin account against the stand-in), start-up, opening a Rust file, one streaming agent, resizing beside a long Markdown preview (see below) |
 | `cargo test -p orin --all-features --test desktop desktop_real -- --ignored --test-threads=1` with `ORIN_REAL_INPUT=1` | The gestures only real input can prove, with **your** mouse and keyboard (see below) |
 | `ORIN_LIVE_AGENT=claude cargo test -p orin-agents --all-features --test agents -- --ignored` | Handshake with a real installed adapter (`claude`, `codex`, or `gemini`); no prompt is sent |
+| `ORIN_LIVE_AGENT=claude cargo test -p orin --all-features --test desktop live_claude_code -- --ignored --test-threads=1` | The agent chat against **your** Claude Code sign-in, with real prompts (a few cents): a dropped picture described, an `@` mention read, the adapter's commands listed and `/compact` run, usage reported, and the session closed and reopened with its messages. Node.js and `claude` must be on `PATH`; the test adds their folder to the app's isolated search path. Its replies can name you (the `/compact` summary names its transcript in your home folder), so this test skips the state's name check and its window refuses every capture |
 | `ORIN_LIVE_ACCOUNT=1 cargo test -p orin --all-features --test desktop live_orin_account -- --ignored` | One throw-away account on the live account service (debug build pointed at production): create, sign out and in, delete; nothing is left behind |
 
 CI also runs `cargo fmt --all -- --check` and clippy twice with `-D warnings`: with `--all-features`, and with the

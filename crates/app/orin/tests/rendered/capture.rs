@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:22.918300
-//+ Revised: 	2026/11/26 15:30:42.455673
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:22.918300
++ Revised: 	2026/12/09 21:34:24.200067
+*/
 
 //! Captures the app's window with `PrintWindow`, which works while it is cloaked or covered.
 //! Comparing a capture with its baseline is `snapshots.rs`.
@@ -116,6 +116,7 @@ impl Drop for CaptureSurface {
 impl AppWindow {
     /// The window as it is now, with whatever the pointer is over.
     pub fn capture(&self) -> Result<RgbImage> {
+        self.refuse_if_live()?;
         let (width, height) = self.dimensions()?;
         ensure!(width > 0 && height > 0, "native client has no pixels");
         CaptureSurface::new(self.handle, width, height)?.pixels(width, height)
@@ -124,6 +125,7 @@ impl AppWindow {
     /// Wait until two captures match, after moving the pointer off every control so no hover
     /// highlight or tooltip from the last click ends up in the image.
     pub fn capture_settled(&self) -> Result<RgbImage> {
+        self.refuse_if_live()?;
         self.park_pointer()?;
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut previous = self.capture_when_sized(deadline)?;
@@ -140,6 +142,14 @@ impl AppWindow {
         }
     }
 
+    fn refuse_if_live(&self) -> Result<()> {
+        ensure!(
+            !self.live.get(),
+            "a live session's window is never captured: its text can name the tester"
+        );
+        Ok(())
+    }
+
     /// A capture once the window has a client area: Windows can briefly report it as empty
     /// while the window is resized or shown, which is not settled yet rather than a failure.
     fn capture_when_sized(&self, deadline: Instant) -> Result<RgbImage> {
@@ -150,5 +160,23 @@ impl AppWindow {
             }
             thread::sleep(Duration::from_millis(50));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AppWindow;
+    use windows::Win32::Foundation::HWND;
+
+    #[test]
+    fn unit_a_live_window_refuses_every_capture() {
+        let window = AppWindow {
+            handle: HWND::default(),
+            live: true.into(),
+        };
+        let refused = window.capture().unwrap_err().to_string();
+        assert!(refused.contains("never captured"), "{refused}");
+        let refused = window.capture_settled().unwrap_err().to_string();
+        assert!(refused.contains("never captured"), "{refused}");
     }
 }

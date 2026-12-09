@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.766174
-+ Revised: 	2026/12/02 16:35:23.132615
++ Revised: 	2026/12/09 21:33:58.831567
 */
 
 //! The app's native window: finding it and posting mouse and keyboard messages to it. The real
@@ -33,6 +33,9 @@ use windows::core::BOOL;
 
 pub struct AppWindow {
     pub handle: HWND,
+    /// Set for a live session on the tester's own agent account, whose text can name them: no
+    /// capture is taken, so none of it can reach a baseline or the README.
+    pub(crate) live: std::cell::Cell<bool>,
 }
 
 struct Search {
@@ -80,6 +83,7 @@ impl AppWindow {
             };
             if !search.handle.0.is_null() {
                 let window = Self {
+                    live: Default::default(),
                     handle: search.handle,
                 };
                 monitor::move_to_unscaled(&window)?;

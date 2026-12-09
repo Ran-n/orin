@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 09:16:12.335154
-+ Revised: 	2026/12/02 16:35:23.396351
++ Revised: 	2026/12/09 21:30:38.140537
 */
 
 //! Agent sign-in status, as each agent's own CLI reports it.
@@ -43,6 +43,18 @@ pub enum SignIn {
     NoCli,
     /// The status could not be determined; the detail says why.
     Unknown(String),
+}
+
+impl SignIn {
+    /// The state's name, without its detail (which can hold the account's email), for the log.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::SignedIn(_) => "signed_in",
+            Self::SignedOut => "signed_out",
+            Self::NoCli => "no_cli",
+            Self::Unknown(_) => "unknown",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -147,7 +159,7 @@ pub fn check(provider: Provider, environment: &Environment) -> Account {
         target: "orin::accounts",
         provider = provider.label(),
         installed = cli.is_some(),
-        state = ?std::mem::discriminant(&sign_in),
+        state = sign_in.name(),
         "agent account checked"
     );
     Account {

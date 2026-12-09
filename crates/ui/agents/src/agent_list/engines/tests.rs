@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.374556
-+ Revised: 	2026/12/02 16:35:27.677916
++ Revised: 	2026/12/09 21:36:36.033147
 */
 
 //! Which engine an Orin session starts on, why Orin can't start, and what its sessions are called.
 
 use super::*;
+use crate::agent_list::launch::CHECKING_SIGN_INS;
 use crate::agent_list::test_lists::{list_with, models, ready, sign_in};
 use gpui::{Entity, TestAppContext};
 
@@ -59,6 +60,34 @@ fn unit_orin_says_why_it_cannot_start(cx: &mut TestAppContext) {
         assert_eq!(list.orin_block(cx), None);
         list.set_folder(None);
         assert_eq!(list.orin_block(cx).as_deref(), Some("Open a project first"));
+    });
+}
+
+#[gpui::test]
+fn regression_nothing_starts_while_the_sign_ins_are_checked(cx: &mut TestAppContext) {
+    // A fresh settings file remembers Codex: a start before the check answered took it while
+    // only Claude Code was signed in.
+    let list = list_with(&[Provider::Claude, Provider::Codex], cx);
+    list.update(cx, |list, cx| {
+        list.accounts = None;
+        list.accounts_checking = true;
+        assert_eq!(list.orin_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
+        assert_eq!(list.chat_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
+        list.accounts_checking = false;
+        sign_in(list, &[Provider::Claude]);
+        assert_eq!(list.orin_block(cx), None);
+        assert_eq!(list.orin_engine(cx), Some(Provider::Claude));
+    });
+}
+
+#[gpui::test]
+fn unit_the_test_agent_starts_while_the_sign_ins_are_checked(cx: &mut TestAppContext) {
+    let list = list_with(&[], cx);
+    list.update(cx, |list, cx| {
+        list.set_test_agent("fixture".into(), vec![Provider::Claude]);
+        list.accounts = None;
+        list.accounts_checking = true;
+        assert_eq!(list.orin_block(cx), None);
     });
 }
 

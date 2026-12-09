@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 15:40:35.702642
-//+ Revised: 	2026/11/18 16:01:24.492221
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 15:40:35.702642
++ Revised: 	2026/12/09 21:30:38.172527
+*/
 
 //! The log line each account check writes. Kept in its own test binary: a callsite first hit by
 //! another test's thread, before this subscriber exists, would stay silent here.
@@ -59,4 +59,5 @@ fn integration_each_check_is_logged_with_its_agent_and_whether_its_cli_is_instal
     assert!(logged.contains("agent account checked"), "{logged}");
     assert!(logged.contains("Gemini CLI"), "{logged}");
     assert!(logged.contains("installed=false"), "{logged}");
+    assert!(logged.contains("state=\"no_cli\""), "{logged}");
 }

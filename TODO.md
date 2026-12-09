@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/02 22:03:00.293382
++ Revised: 	2026/12/09 21:38:38.027897
 -->
 
 # TODO
@@ -12,17 +12,15 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **8** | **7** |
+| **6** | **7** |
 
 Next item number: 102
 
 ## Index
 
-- [36. Ship installers for Linux and macOS](#36-ship-installers-for-linux-and-macos)
 - [38. Run the rendered UI tests on Linux and macOS](#38-run-the-rendered-ui-tests-on-linux-and-macos)
 - [60. Run the account service on the owner's home server](#60-run-the-account-service-on-the-owners-home-server)
 - [89. Rerun the idle budgets and the real-input tests on a quiet machine](#89-rerun-the-idle-budgets-and-the-real-input-tests-on-a-quiet-machine)
-- [90. Check the agent chat against a real Claude Code session](#90-check-the-agent-chat-against-a-real-claude-code-session)
 - [99. Find why the Git status stayed stale after an outside merge](#99-find-why-the-git-status-stayed-stale-after-an-outside-merge)
 - [100. Find why the chat-window test fails one run in three](#100-find-why-the-chat-window-test-fails-one-run-in-three)
 - [101. Find why a quit with blocked workers outlived the test driver's limit](#101-find-why-a-quit-with-blocked-workers-outlived-the-test-drivers-limit)
@@ -91,65 +89,6 @@ Next item number: 102
 ```
 
 ---
-
-## 36. Ship installers for Linux and macOS
-
-**Why:** `feedback_build_matrix.md` wants a portable build **and** an installer for every supported platform. Orin
-supports Windows, Linux and macOS (`TARGETS` in `crates/model/update/src/target.rs`), but only Windows has an installer
-(`packaging/windows/`); Linux and macOS ship the portable binary alone.
-**Goal:** the Linux and macOS releases each carry an installer that installs per user, without a password, that the
-in-app updater can replace, with its own test script run by CI.
-
-### Behaviour
-- Installs into a user-writable folder, never needing `sudo` or an administrator password.
-- The installed program is the portable binary renamed to `orin`, so the updater replaces it in place.
-- Adds the system's app entry (Linux: a `.desktop` file and icon under `~/.local/share`; macOS: `Orin.app` in
-  `~/Applications`), and an uninstall path that leaves the user's settings.
-- Asset names `orin-<version>-linux-x86_64-setup.<ext>` and `orin-<version>-macos-aarch64-setup.<ext>`, each with
-  `.b3` and `.minisig`.
-
-### Out of scope
-- Code-signing or notarising for macOS (no certificate); the README's Gatekeeper note stays.
-
-### Implementation
-1. Ask the owner with AskUserQuestion which format each system gets (the rule leaves it open: Linux a per-user
-   install script, `.deb` or AppImage; macOS a `.dmg` with the `.app`, or a `.pkg` set to install for the user
-   only). Recommend the forms that keep the per-user, updater-can-replace rule: a self-extracting per-user
-   install script for Linux and a `.dmg` holding `Orin.app` for macOS.
-2. `packaging/linux/build-installer.sh` and `packaging/macos/build-installer.sh`: read the version from
-   `Cargo.toml`, take binary and output folder as options, fail when the file wasn't produced, print its path.
-3. `packaging/linux/test-installer.sh` and `packaging/macos/test-installer.sh`: the checks the rule lists (refuse
-   when a real install exists, install into a scratch folder, check entry, icon and `orin --version`, reinstall,
-   uninstall leaves nothing, clean up, never delete outside the build folder).
-4. `.github/workflows/release.yml`: build and test the installer on the Linux and macOS runners; raise the expected
-   file count.
-5. `crates/model/update/src/registration/`: the installed copy's version record, where the format has one.
-
-### Tests
-- The two test scripts above, run in CI on every tag.
-- `crates/model/update/` tests for any registration code the format needs.
-
-### Docs
-- `README.md` download table (installer marked as the pick on each system), `docs/user-guide.md`,
-  `docs/development.md` "Releases". Changelog: "Linux and macOS now have installers."
-
-### Progress (2026-11-18)
-- The owner chose a self-extracting per-user script for Linux (`orin-<version>-linux-x86_64-setup.sh`, into
-  `~/.local/bin`, a `.desktop` entry and icon under `~/.local/share`, `--uninstall` keeps settings, refuses root) and a
-  `.dmg` holding `Orin.app` for macOS (`orin-<version>-macos-aarch64-setup.dmg`, dragged into `~/Applications`).
-- Built: `packaging/unix-common.sh`, `packaging/{linux,macos}/{build,test}-installer.sh`, `packaging/linux/install.sh`,
-  the release workflow's build-and-test step on both runners with `.b3`, the publish count 14 → 18, README, user guide
-  and development guide. The Linux build and test pass locally (Git Bash and `dash`); shellcheck is clean.
-- Step 5 done (2026-11-21): `crates/model/update/src/bundle.rs` rewrites the `.app`'s `Info.plist` version at start-up
-  after an in-app update (`orin-ui-update` `tidy_after_updates`), with tests.
-- Left: the first tag build (the macOS scripts and `hdiutil`/`iconutil` are untested off a Mac). Set the scripts'
-  executable bit (`git update-index --chmod=+x packaging/**/*.sh`) when committing.
-- On hold (owner, 2026-11-22): only GitHub's Linux and macOS runners can prove this, and they need the work pushed;
-  the owner wants it left for their next `dbp`, so finish it in that run (the tag build is the first Done-when).
-
-### Done when
-- [ ] A tag build produces and tests both installers; the release carries them with `.b3` and `.minisig`.
-- [x] README, user guide and development guide list them.
 
 ## 38. Run the rendered UI tests on Linux and macOS
 
@@ -296,55 +235,6 @@ threads lifted to normal priority before the process ends, `orin_process::exit`)
 
 ---
 
-## 90. Check the agent chat against a real Claude Code session
-
-**Why:** the image, slash-command, mention, context-meter and reopen features were proven against the ACP test
-fixture only. Their checks against a real Claude Code
-session weren't done: a pasted screenshot described correctly, the adapter's own slash commands listed and `/compact`
-run, and a file mentioned with `@` read by the agent.
-**Goal:** each of those works with the real Claude Code adapter, or the difference is fixed.
-
-**Progress (2026-12-02):** not started: it needs a signed-in Claude Code session that the owner drives, and Claude's
-shells can't sign in for them. The features it checks were finished and proven against the fixture the same day.
-
-### Behaviour
-- Orin runs from a debug build in a scratch project folder with demo files only, never the user's own projects, and
-  never the user's installed Orin under `AppData\Local\Programs\Orin`.
-- One Claude Code agent is started from the Agents column with the owner's existing sign-in; nothing is changed in
-  that sign-in.
-- Paste a screenshot of the demo project's README and ask what it shows: the answer describes it.
-- Type `/`: the menu lists the adapter's commands; pick `/compact` and send: the adapter compacts and says so.
-- Type `@README.md`, pick it and ask for the file's first heading: the answer quotes it.
-- After a few messages, the context meter beside Send shows the session's use once it passes the threshold, with
-  its tooltip; if the adapter sends no `usage_update`, the user guide says the meter needs one.
-- Close the session and reopen it with Ctrl+Shift+T: it comes back with its messages.
-
-### Out of scope
-- Any agent other than Claude Code.
-
-### Implementation
-1. Build `cargo build -p orin`; create the scratch project in the session scratchpad.
-2. Run the three checks above through the UI test driver (`--test-driver`, hidden window) or by hand, recording the
-   agent's answers.
-3. A failed check is a bug: find the cause in `crates/model/agents` or `crates/ui/agents`, fix it, and add a
-   `regression` test against the fixture that reproduces the adapter's behaviour.
-
-### Tests
-- The checks above; each fix adds a `regression` test beside the item's existing tests.
-
-### Docs
-- `docs/user-guide.md` only if a check changes what the guide says. Changelog only for a fix.
-
-### Done when
-- [ ] A real Claude Code session describes a pasted screenshot correctly (answer noted in the reply).
-- [ ] A real Claude Code session lists its commands and `/compact` runs.
-- [ ] A real Claude Code session reads a file mentioned with `@`.
-- [ ] A real Claude Code session shows its context meter, or the guide says it can't.
-- [ ] A real Claude Code session closed and reopened shows its messages.
-- [ ] The scratch project and every process started for the check are gone.
-
----
-
 ## 99. Find why the Git status stayed stale after an outside merge
 
 **Why:** on 2026-12-02, in one full rendered-suite run, `merge_conflicts_are_sent_to_a_new_agent`
@@ -411,6 +301,8 @@ to 10 s for the folder to go (`gone_soon` in `chat_flow.rs`). A driver request w
 sent. With both changes, this test and `new_chat_opens_a_chat_with_orin_in_its_own_window` passed 10 runs in a row
 on the busy machine (45–61 s a run). The two shapes above did not come back. Left: catch either one again, now that the
 error names the request, and find its cause.
+
+**Progress (2026-12-09):** the no-answer shape came back once, in the live Claude Code run above, on a machine kept at 85–100% by other projects: `{"command":"state","id":1932}` had no answer within 15 s, about three minutes into the run, with nothing logged meanwhile (the last line was a failed model probe, 3 min before). Earlier requests were answered every 100 ms, so the UI thread stalled rather than started slowly. A stack sampler for the UI thread (dbghelp `StackWalk64` once a second, symbols from the PDBs beside `orin.exe` and in `deps/`) was written for the next catch; it was not yet running then. The full-suite run of that day under the same load also failed `ctrl_enter_sends_when_chosen_in_settings`, `mission_control_shows_every_agent_as_a_tile_and_answers_from_it`, `review_accept_stages_and_reject_undoes_a_changed_file`, `review_changes_belong_to_the_selected_agent` and `editor_native_input_saves_undoes_and_preserves_external_conflicts`; the run was stopped for low memory before their logs were printed, so rerun them alone first.
 
 ### Behaviour
 - A chat window that has opened is in the driver's `chat_windows` state once its agent is ready.

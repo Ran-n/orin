@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.631944
-+ Revised: 	2026/12/02 21:37:46.996007
++ Revised: 	2026/12/09 21:33:58.802532
 */
 
 //! One running Orin under test: starting it, sending it commands, reading its state and quitting it.
@@ -112,8 +112,17 @@ impl AppDriver {
     /// can end up in a baseline or the README.
     pub fn state(&mut self) -> Result<Value> {
         let state = self.request(json!({"command": "state"}))?["state"].take();
-        privacy::assert_nothing_personal(&state)?;
+        if !self.window.live.get() {
+            privacy::assert_nothing_personal(&state)?;
+        }
         Ok(state)
+    }
+
+    /// For a live session on the tester's own agent account, whose replies can name them (Claude
+    /// Code's `/compact` summary names its transcript in their home folder): the state is no
+    /// longer checked for their name, and the window refuses every capture instead.
+    pub fn go_live(&mut self) {
+        self.window.live.set(true);
     }
 
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {

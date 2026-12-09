@@ -1,19 +1,23 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:18:35.471132
-+ Revised: 	2026/12/02 16:35:22.585053
++ Revised: 	2026/12/09 21:29:55.734592
 */
 
 //! Starts the app under test on a made-up project in a scratch folder. The folder itself, and the
 //! check that nothing in it names the user, are `privacy.rs`.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use std::{
     fs::{self, File},
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
 };
+
+mod project;
+
+pub use project::create_fixture;
 
 /// Names the Orin executable every rendered test starts, instead of the debug build `cargo test` builds.
 pub const TEST_BINARY_ENV: &str = "ORIN_TEST_BINARY";
@@ -37,6 +41,8 @@ pub struct LaunchOptions {
     pub executable: Option<PathBuf>,
     /// Start with `--chat`, which opens a chat window as Orin starts.
     pub chat_at_start: bool,
+    /// Folders added to the end of the app's search path, such as Node.js's for a live agent.
+    pub extra_path: Vec<PathBuf>,
 }
 
 pub fn launch(scratch: &Path, options: &LaunchOptions) -> Result<Child> {
@@ -51,7 +57,7 @@ pub fn launch(scratch: &Path, options: &LaunchOptions) -> Result<Child> {
     if options.chat_at_start {
         command.arg("--chat");
     }
-    isolate(&mut command, scratch)?;
+    isolate(&mut command, scratch, &options.extra_path)?;
     if let Some(program) = &options.agent_program {
         command.env("ORIN_TEST_AGENT", program);
     }
@@ -94,14 +100,14 @@ fn from_repository_root(path: &Path, root: &Path) -> PathBuf {
 }
 
 /// Keep the app's shell, agents, updater and log inside `scratch`, away from the real machine.
-fn isolate(command: &mut Command, scratch: &Path) -> Result<()> {
+fn isolate(command: &mut Command, scratch: &Path, extra_path: &[PathBuf]) -> Result<()> {
     let system =
         PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot is required on Windows")?);
-    command.env("ComSpec", system.join("System32/cmd.exe"));
+    command.env("ComSpec", command_shell(&system));
     // The shell starts with the project; a fixed prompt keeps its temporary path out of captures.
     command.env("PROMPT", "$G");
     let agents = fake_codex(scratch)?;
-    command.env("PATH", search_path(agents, &system)?);
+    command.env("PATH", search_path(agents, &system, extra_path)?);
     command.env_remove("ORIN_TEST_AGENT");
     command.env_remove("ORIN_ACP_FIXTURE_MODE");
     // The updater only sees what a test asks for, and never writes to the real cache.
@@ -130,6 +136,13 @@ fn isolate(command: &mut Command, scratch: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The shell batch files start their own commands with. Back slashes only: `cmd` reads a `/` in
+/// `ComSpec` as a switch, so `npx.cmd`'s `FOR /F` then fails with "The syntax of the command is
+/// incorrect." and no agent fetched through npx starts.
+fn command_shell(system: &Path) -> PathBuf {
+    system.join("System32").join("cmd.exe")
+}
+
 /// A stand-in `codex` CLI: signed out (signed in while `codex-signed-in` sits beside it), its
 /// "login" and "logout" only print a marker, and "logout" removes that file, so the account page
 /// and its sign-in and sign-out never reach a real agent or account. Returns its folder.
@@ -150,81 +163,23 @@ fn fake_codex(scratch: &Path) -> Result<PathBuf> {
     Ok(agents)
 }
 
-/// The app's `PATH`: the stand-in agents, Windows, and the folder holding Git, nothing else.
-fn search_path(agents: PathBuf, system: &Path) -> Result<std::ffi::OsString> {
+/// The app's `PATH`: the stand-in agents, Windows, the folder holding Git and the test's
+/// `extra` folders, nothing else.
+fn search_path(agents: PathBuf, system: &Path, extra: &[PathBuf]) -> Result<std::ffi::OsString> {
     let mut paths = vec![agents, system.join("System32"), system.to_path_buf()];
     if let Some(path) = std::env::var_os("PATH")
         && let Some(git) = std::env::split_paths(&path).find(|path| path.join("git.exe").is_file())
     {
         paths.push(git);
     }
+    paths.extend(extra.iter().cloned());
     Ok(std::env::join_paths(paths)?)
-}
-
-pub fn create_fixture(scratch: &Path) -> Result<PathBuf> {
-    let fixture = scratch.join("fixture");
-    write_files(&fixture)?;
-    for args in [
-        vec!["init", "--initial-branch=main", "--quiet"],
-        vec!["add", "."],
-    ] {
-        let status = Command::new("git")
-            .current_dir(&fixture)
-            // Whatever this computer's Git does with line endings, quietly.
-            .args(["-c", "core.autocrlf=false"])
-            .args(args)
-            .status()?;
-        ensure!(status.success(), "create fixture Git index failed");
-    }
-    // Changed after staging, so the file has both a staged and an unstaged diff.
-    fs::write(
-        fixture.join("src/main.rs"),
-        "fn main() {\n    println!(\"after\");\n}\n",
-    )?;
-    Ok(fixture)
-}
-
-/// The fixture project's files as they are staged.
-fn write_files(fixture: &Path) -> Result<()> {
-    fs::create_dir_all(fixture.join("src"))?;
-    fs::write(
-        fixture.join("README.md"),
-        concat!(
-            "# Fixture\n",
-            "A native Orin UI test project with **bold**, *soft*, and `inline code`.\n\n",
-            "## Checklist\n\n",
-            "- [x] Render headings\n",
-            "- [ ] Follow [links](src/main.rs)\n\n",
-            "> Supervise, don't babysit.\n\n",
-            "| Column | Purpose |\n| --- | --- |\n| Code | Read and edit |\n\n",
-            "```rust\nfn main() {}\n```\n",
-        ),
-    )?;
-    fs::write(
-        fixture.join("src/main.rs"),
-        "fn main() {\n    println!(\"before\");\n}\n",
-    )?;
-    // Files of different kinds side by side (README, Config, Git, Code), a well-known tests
-    // folder (Git skips empty folders, so it holds a file), and ignored build output.
-    fs::write(
-        fixture.join("Cargo.toml"),
-        "[package]\nname = \"fixture\"\n",
-    )?;
-    fs::write(fixture.join(".gitignore"), "target/\n")?;
-    fs::create_dir_all(fixture.join("tests"))?;
-    fs::write(fixture.join("tests/smoke.rs"), "#[test]\nfn smoke() {}\n")?;
-    fs::create_dir_all(fixture.join("target/debug"))?;
-    fs::write(
-        fixture.join("target/debug/app.bin"),
-        [0x7f, b'E', b'L', b'F'],
-    )?;
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{from_repository_root, repository_root};
-    use std::path::Path;
+    use super::{command_shell, from_repository_root, repository_root};
+    use std::{os::windows::process::CommandExt, path::Path, process::Command};
 
     #[test]
     fn unit_relative_test_binary_is_read_from_the_repository_root() {
@@ -240,5 +195,23 @@ mod tests {
     #[test]
     fn unit_repository_root_holds_the_workspace_manifest() {
         assert!(repository_root().join("Cargo.lock").is_file());
+    }
+
+    #[test]
+    fn unit_command_shell_runs_a_batch_files_for_f_command() {
+        let system = std::env::var_os("SystemRoot").expect("SystemRoot");
+        let shell = command_shell(Path::new(&system));
+        let output = Command::new(&shell)
+            .env("ComSpec", &shell)
+            // `raw_arg`: Rust's own quoting escapes `"` in a way `cmd` doesn't read.
+            .raw_arg(r#"/D /C "for /F "delims=" %F in ('echo ran') do @echo %F""#)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "ran");
+        assert!(
+            output.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 }

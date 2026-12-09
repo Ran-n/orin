@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:45:42.007815
-+ Revised: 	2026/12/02 20:55:00.934599
++ Revised: 	2026/12/09 16:24:51.748705
 */
 
 //! Scenarios of an agent session in the window: starting one, its turn, its changes and the list.
@@ -21,6 +21,7 @@ mod history;
 mod images;
 mod last_message;
 mod list;
+mod live;
 mod long_names;
 mod mentions;
 mod meter;
@@ -52,6 +53,7 @@ pub use images::images_go_with_a_message;
 pub use last_message::the_last_message_takes_the_keyboard;
 pub use list::agent_list;
 pub(crate) use list::start_another;
+pub use live::a_live_claude_code_session_takes_every_feature;
 pub use long_names::a_long_task_and_model_end_with_an_ellipsis;
 pub use mentions::{mentions_menu_and_setting, open_file_goes_with_a_message};
 pub use meter::context_meter_beside_send;

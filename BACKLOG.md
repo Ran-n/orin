@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 17:05:10.685485
-+ Revised: 	2026/12/02 22:03:00.673550
++ Revised: 	2026/12/09 21:38:38.055046
 -->
 
 # Backlog
@@ -13,7 +13,7 @@ against the code as it is then.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **8** | **7** |
+| **6** | **7** |
 
 Next backlog number: 10
 
