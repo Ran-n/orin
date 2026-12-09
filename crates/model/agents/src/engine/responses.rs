@@ -1,17 +1,36 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:37.774619
-//+ Revised: 	2026/11/25 19:50:52.289425
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:37.774619
++ Revised: 	2026/12/02 16:35:23.700005
+*/
 
 //! What the agent's answer to each of Orin's requests does to the session.
 
 use super::*;
 use crate::{
-    AgentSnapshot, OptionOutcome, limits::id_fits, options, protocol::AUTH_REQUIRED, updates,
+    AgentSnapshot, OptionOutcome, limits::id_fits, options, protocol::AUTH_REQUIRED,
+    reopen::REOPEN_FAILED, updates,
 };
 
 const NO_SESSION_ID: &str = "The agent's adapter didn't open a session Orin can use. Update the adapter, then start a new session.";
+/// Shown at the top of a session gone on with by `session/resume`, whose messages the agent keeps.
+pub(super) const RESUMED_NOTICE: &str =
+    "Continued from an earlier session; its messages aren't shown here";
+/// JSON-RPC: the session asked for isn't there.
+const NOT_FOUND: i64 = -32002;
+
+/// Why an earlier session couldn't be opened again. The agent's own words are untrusted, so only
+/// its error code chooses what is said.
+fn reopen_refused(frame: &Value) -> anyhow::Error {
+    let reason = if frame["error"]["code"].as_i64() == Some(NOT_FOUND) {
+        "the agent no longer has it."
+    } else {
+        "the agent refused to open it."
+    };
+    tracing::warn!(target: "orin::agents", "agent refused to reopen an earlier session");
+    anyhow::anyhow!("{REOPEN_FAILED}{reason}")
+}
+
 /// Shown in a conversation that goes on in a new session, which starts with no memory of it.
 const NEW_SESSION_NOTICE: &str =
     "Signed in again. The agent started a new session and doesn't remember the conversation above.";
@@ -25,7 +44,11 @@ impl Engine {
         match request {
             Request::Initialize => self.initialized(result),
             Request::NewSession => self.session_opened(result),
-            Request::Prompt => self.turn_ended(result),
+            Request::LoadSession | Request::ResumeSession => {
+                self.reopened(&request, result);
+                Ok(())
+            }
+            Request::Prompt | Request::Handoff => self.turn_ended(result),
             Request::Authenticate => self.open_session(),
             Request::SetConfig(change) => {
                 self.option_changed(change, result);
@@ -40,7 +63,7 @@ impl Engine {
         match request {
             // A refused choice, whatever the reason, leaves a running turn as it is.
             Request::SetConfig(change) => self.option_refused(&change, &error),
-            Request::Prompt => {
+            Request::Prompt | Request::Handoff => {
                 self.prompt_refused(&error)?;
                 if needs_sign_in {
                     self.sign_in_required(&error);
@@ -48,6 +71,9 @@ impl Engine {
             }
             Request::Authenticate => self.sign_in_required(&error),
             _ if needs_sign_in => self.sign_in_required(&error),
+            Request::LoadSession | Request::ResumeSession => {
+                return Err(reopen_refused(frame));
+            }
             _ => return Err(error),
         }
         Ok(())
@@ -89,7 +115,7 @@ impl Engine {
             .context(NO_SESSION_ID)?;
         let mut state = lock(&self.state);
         if state.session_id.is_some() && !state.messages.is_empty() {
-            state.notice(NEW_SESSION_NOTICE)?;
+            state.notice(NEW_SESSION_NOTICE);
             state.plan.clear();
         }
         state.session_id = Some(id.into());
@@ -98,6 +124,25 @@ impl Engine {
         state.error = None;
         self.deadline = None;
         Ok(())
+    }
+
+    /// The earlier session is open again: ready for a message, and new from here on, so a later
+    /// sign-in opens a new session rather than replaying this one.
+    fn reopened(&mut self, request: &Request, result: &Value) {
+        self.start = Start::New;
+        let mut state = lock(&self.state);
+        state.replaying = false;
+        let offered = options::from_session(result);
+        if !offered.is_empty() {
+            state.config_options = offered;
+        }
+        if matches!(request, Request::ResumeSession) {
+            state.notice(RESUMED_NOTICE);
+        }
+        state.status = AgentStatus::Ready;
+        state.error = None;
+        self.deadline = None;
+        tracing::info!(target: "orin::agents", "an earlier agent session is open again");
     }
 
     fn turn_ended(&mut self, result: &Value) -> Result<()> {

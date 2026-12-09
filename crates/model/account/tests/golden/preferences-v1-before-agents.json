@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "theme": "light",
+  "text_size": 14.0,
+  "layout": "workbench",
+  "markdown_preview": true,
+  "selected_provider": "gemini",
+  "agent_options": {
+    "claude": {
+      "model": "opus"
+    }
+  },
+  "check_updates": false,
+  "keymaps": {
+    "windows": {
+      "show_all_agents": [
+        "ctrl-shift-y"
+      ]
+    },
+    "linux": {},
+    "macos": {
+      "show_all_agents": [
+        "cmd-shift-y"
+      ]
+    }
+  }
+}

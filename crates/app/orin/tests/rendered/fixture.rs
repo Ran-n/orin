@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:18:35.471132
-//+ Revised: 	2026/11/25 20:09:03.112737
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:18:35.471132
++ Revised: 	2026/12/02 16:35:22.585053
+*/
 
 //! Starts the app under test on a made-up project in a scratch folder. The folder itself, and the
 //! check that nothing in it names the user, are `privacy.rs`.
@@ -17,6 +17,14 @@ use std::{
 
 /// Names the Orin executable every rendered test starts, instead of the debug build `cargo test` builds.
 pub const TEST_BINARY_ENV: &str = "ORIN_TEST_BINARY";
+/// Where the app's account requests go unless a test names a stand-in: a port nothing listens on.
+pub const UNREACHABLE_SERVICE: &str = "http://127.0.0.1:9";
+/// The test driver's credential file, in the scratch folder.
+pub const CREDENTIALS: &str = "credentials.json";
+/// The scratch folder's stand-in of the cache folder's `account` folder.
+pub const CACHE: &str = "cache";
+/// The scratch folder's stand-in of the data folder's `chats` folder.
+pub const CHATS: &str = "chats";
 
 /// What a test changes about how Orin is started.
 #[derive(Clone, Debug, Default)]
@@ -27,6 +35,8 @@ pub struct LaunchOptions {
     pub env: Vec<(String, String)>,
     /// Run this copy instead of the built binary (the updater replaces the file it runs from).
     pub executable: Option<PathBuf>,
+    /// Start with `--chat`, which opens a chat window as Orin starts.
+    pub chat_at_start: bool,
 }
 
 pub fn launch(scratch: &Path, options: &LaunchOptions) -> Result<Child> {
@@ -37,6 +47,9 @@ pub fn launch(scratch: &Path, options: &LaunchOptions) -> Result<Child> {
         .arg(scratch.join("settings.json"));
     if options.open_project {
         command.arg("--project").arg(fixture);
+    }
+    if options.chat_at_start {
+        command.arg("--chat");
     }
     isolate(&mut command, scratch)?;
     if let Some(program) = &options.agent_program {
@@ -103,13 +116,23 @@ fn isolate(command: &mut Command, scratch: &Path) -> Result<()> {
     if std::env::var_os("ORIN_LOG").is_none() {
         command.env("ORIN_LOG", "orin=info,orin::exit=debug,warn");
     }
+    // No test reaches a real account service: one that wants a service names its stand-in.
+    command.env("ORIN_ACCOUNT_SERVICE", UNREACHABLE_SERVICE);
+    // A sign-in is kept in the scratch folder, never in the user's credential store, so a test
+    // that starts Orin again in the same folder finds it.
+    command.env("ORIN_TEST_CREDENTIALS", scratch.join(CREDENTIALS));
+    // And the account's picture in the scratch folder's cache, never the user's.
+    command.env("ORIN_TEST_CACHE", scratch.join(CACHE));
+    // Chats work in the scratch folder, never in the user's data folder.
+    command.env("ORIN_TEST_CHATS", scratch.join(CHATS));
     // Nor is a real installation's registration read; a test that wants one names its own.
     command.env("ORIN_UPDATE_REGISTRATION", "Software\\Orin test none");
     Ok(())
 }
 
-/// A stand-in `codex` CLI: signed out, and its "login" only prints a marker, so the account
-/// page and its sign-in flow never reach a real agent or account. Returns its folder.
+/// A stand-in `codex` CLI: signed out (signed in while `codex-signed-in` sits beside it), its
+/// "login" and "logout" only print a marker, and "logout" removes that file, so the account page
+/// and its sign-in and sign-out never reach a real agent or account. Returns its folder.
 fn fake_codex(scratch: &Path) -> Result<PathBuf> {
     let agents = scratch.join("agent-bin");
     fs::create_dir_all(&agents)?;
@@ -117,7 +140,9 @@ fn fake_codex(scratch: &Path) -> Result<PathBuf> {
         agents.join("codex.cmd"),
         concat!(
             "@echo off\r\n",
+            "if \"%1 %2\"==\"login status\" if exist \"%~dp0codex-signed-in\" (echo Logged in using ChatGPT & exit /b 0)\r\n",
             "if \"%1 %2\"==\"login status\" (echo Not logged in & exit /b 1)\r\n",
+            "if \"%1\"==\"logout\" (del \"%~dp0codex-signed-in\" & echo FAKE CODEX LOGOUT & exit /b 0)\r\n",
             "if \"%1\"==\"login\" (echo FAKE CODEX LOGIN & exit /b 0)\r\n",
             "exit /b 2\r\n",
         ),

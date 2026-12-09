@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:30.164359
-//+ Revised: 	2026/11/18 20:07:30.164359
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:30.164359
++ Revised: 	2026/12/02 16:35:22.695987
+*/
 
 //! Page objects: the rendered window's pages and regions, as a person sees them. Each finds its
 //! controls, clicks, types and waits through the [`AppDriver`], and hands back the state it waited
@@ -15,8 +15,11 @@ use super::driver::AppDriver;
 pub mod accounts;
 #[cfg(feature = "agent-fixture")]
 pub mod agents;
+#[cfg(feature = "agent-fixture")]
+pub mod chat;
 pub mod editor;
 pub mod explorer;
+pub mod orin_account;
 pub mod settings;
 pub mod title_bar;
 pub mod updates;
@@ -27,8 +30,9 @@ pub mod workspace;
 #[cfg(feature = "agent-fixture")]
 use agents::Agents;
 use {
-    accounts::Accounts, editor::Editor, explorer::Explorer, settings::Settings,
-    title_bar::TitleBar, updates::Updates, viewer::Viewer, welcome::Welcome, workspace::Workspace,
+    accounts::Accounts, editor::Editor, explorer::Explorer, orin_account::OrinAccount,
+    settings::Settings, title_bar::TitleBar, updates::Updates, viewer::Viewer, welcome::Welcome,
+    workspace::Workspace,
 };
 
 impl AppDriver {
@@ -47,6 +51,10 @@ impl AppDriver {
 
     pub fn explorer(&mut self) -> Explorer<'_> {
         Explorer { app: self }
+    }
+
+    pub fn orin_account(&mut self) -> OrinAccount<'_> {
+        OrinAccount { app: self }
     }
 
     pub fn settings(&mut self) -> Settings<'_> {

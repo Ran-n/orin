@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.808261
-//+ Revised: 	2026/11/24 07:52:03.387142
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.808261
++ Revised: 	2026/12/02 16:35:33.957968
+*/
 
 //! Building the workspace for a new window and starting what runs beside it.
 
@@ -10,12 +10,18 @@ use super::{SettingsFile, Startup, Workspace, assembly::AgentSetup};
 mod parts;
 
 use crate::{
+    agent_list::AgentList,
     driver::Driver,
+    orin_account::OrinAccount,
     shared::SharedAccess,
     theme,
     update_actions::{UpdateBar, UpdateBarEvent, next_check_delay, now},
 };
 use gpui::{App, Context, Window};
+use orin_account::preferences::Window as LayoutWindow;
+use orin_agents::ModelCache;
+#[cfg(feature = "agent-fixture")]
+use orin_agents::Provider;
 use orin_process::background::Workers;
 use orin_settings::Page;
 
@@ -28,8 +34,13 @@ impl Workspace {
     pub fn new(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let opened = startup.options.project.clone();
         let project = opened.or_else(|| startup.settings.project.clone());
+        let chat = startup.options.chat;
         let mut workspace = Self::idle(startup, window, cx);
         workspace.initialize(window, cx);
+        workspace.prepare_chats(cx);
+        if chat {
+            workspace.chat_at_start(window);
+        }
         match project {
             Some(path) => workspace.open_project(path, cx),
             // Like VS Code, a start without a folder shows the Welcome page.
@@ -54,6 +65,10 @@ impl Workspace {
         // Shortcuts work from the first frame.
         window.focus(&base.focus);
         let components = Self::build_components(&base, agents, window, cx);
+        let models = ModelCache::path_beside(startup.store.path());
+        components
+            .agent_list
+            .update(cx, |list, _| list.use_model_cache(models, startup.models));
         let settings_file = if startup.writable {
             SettingsFile::Saving
         } else {
@@ -83,6 +98,39 @@ impl Workspace {
         Self::shut_down_on_session_end(window, cx);
         Self::start_ticking(window, cx);
         self.warm_grammars(window, cx);
+        Self::connect_sync(window, cx);
+        // The account's requests at start-up, if signed in, and the look at the engines' models:
+        // after the first frame.
+        let (account, agents) = (self.orin_account.clone(), self.agent_list.clone());
+        window.on_next_frame(move |_, cx| {
+            account.update(cx, OrinAccount::check_at_start);
+            agents.update(cx, AgentList::warm_models);
+        });
+    }
+
+    /// The window coming back, which fetches the account's preferences when they are old.
+    fn connect_sync(window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_activation(window, |view, window, cx| {
+            if window.is_window_active() {
+                view.orin_account.update(cx, OrinAccount::window_focused);
+            }
+        })
+        .detach();
+    }
+
+    /// Whether a synced layout must wait, as the sync reads it: a permission request or an
+    /// unsaved edit is on screen. Kept as the window draws, without a redraw of its own.
+    pub(crate) fn note_layout_busy(&mut self, cx: &mut Context<Self>) {
+        let busy = self.editor_busy(cx) || self.agent_list.read(cx).asking_permission(cx);
+        let layout = if busy {
+            LayoutWindow::Busy
+        } else {
+            LayoutWindow::Free
+        };
+        if self.shared.read(cx).layout_window != layout {
+            self.shared
+                .update(cx, |shared, _| shared.layout_window = layout);
+        }
     }
 
     fn start_workers(&mut self, cx: &mut App) {
@@ -101,8 +149,9 @@ impl Workspace {
             .map(std::path::PathBuf::from)
             .filter(|path| path.is_absolute())
         {
+            let engines = test_engines();
             self.agent_list
-                .update(cx, |list, _| list.set_test_agent(path));
+                .update(cx, |list, _| list.set_test_agent(path, engines));
         }
         match Driver::new() {
             Ok(driver) => self.driver = Some(driver),
@@ -145,5 +194,21 @@ impl Workspace {
             }
             false
         });
+    }
+}
+
+/// The engines the test fixture speaks for, named by id in `ORIN_TEST_ENGINES` (comma-separated);
+/// Claude alone when unset.
+#[cfg(feature = "agent-fixture")]
+fn test_engines() -> Vec<Provider> {
+    let named = std::env::var("ORIN_TEST_ENGINES").unwrap_or_default();
+    let engines: Vec<Provider> = named
+        .split(',')
+        .filter_map(|id| Provider::from_id(id.trim()))
+        .collect();
+    if engines.is_empty() {
+        vec![Provider::Claude]
+    } else {
+        engines
     }
 }

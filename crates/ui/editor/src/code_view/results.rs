@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 12:23:28.702100
-//+ Revised: 	2026/11/26 22:30:44.336509
+//+ Revised: 	2026/11/29 03:04:36.954208
 // -----------------------------------------------------------------------------
 
 //! Apply the results of reading, comparing and saving the open file.
@@ -123,7 +123,7 @@ impl CodeView {
                 view.shared.as_mut(cx).settings.find = find.clone();
                 view.changed(cx);
             }
-            EditorAction::Submit => {}
+            EditorAction::Submit | EditorAction::PastedImage(_) => {}
         })
         .detach();
     }

@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:19:29.422423
-//+ Revised: 	2026/11/18 12:57:39.968844
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:19:29.422423
++ Revised: 	2026/12/02 16:35:28.046342
+*/
 
-//! The order sessions are listed in: grouped by what they need from the developer, each group
-//! in start order. Shortcuts count rows in this order, not in start order.
+//! The order the project's sessions are listed in: grouped by what they need from the developer,
+//! each group in start order. Shortcuts count rows in this order, not in start order. Chats follow
+//! under a group of their own.
 
 use super::AgentList;
 use gpui::{App, Context};
@@ -44,18 +45,19 @@ pub fn next_needing_you(statuses: &[AgentStatus], selected: Option<usize>) -> Op
 }
 
 impl AgentList {
+    /// The project's sessions' statuses, in start order; chats are listed apart.
     pub fn statuses(&self, cx: &App) -> Vec<AgentStatus> {
-        self.agents
+        self.project_sessions()
             .iter()
             .map(|tab| tab.view.read(cx).snapshot.status)
             .collect()
     }
 
-    /// How many sessions are waiting on the developer.
+    /// How many sessions, chats included, are waiting on the developer.
     pub fn needing_you(&self, cx: &App) -> usize {
-        self.statuses(cx)
+        self.agents
             .iter()
-            .filter(|status| status.group() == AgentGroup::NeedsYou)
+            .filter(|tab| tab.view.read(cx).snapshot.status.group() == AgentGroup::NeedsYou)
             .count()
     }
 

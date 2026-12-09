@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 09:16:12.029537
-//+ Revised: 	2026/11/27 00:13:36.839571
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 09:16:12.029537
++ Revised: 	2026/12/02 16:35:30.018093
+*/
 
 //! The Settings page: appearance (theme, fonts, text size), agent accounts, layout, keyboard
 //! shortcuts, about, and updates.
@@ -13,6 +13,9 @@
 //! the window gives it (the agents and the update checks own them).
 
 mod about;
+mod agents;
+#[cfg(all(test, feature = "test-support"))]
+mod agents_tests;
 mod appearance;
 #[cfg(all(test, feature = "test-support"))]
 mod closing_tests;
@@ -27,6 +30,8 @@ mod keyboard_row;
 mod keyboard_state;
 #[cfg(all(test, feature = "test-support"))]
 mod keyboard_tests;
+#[cfg(all(test, feature = "test-support"))]
+mod launch_tests;
 mod layout;
 mod layout_card;
 mod navigation;
@@ -53,6 +58,8 @@ use std::path::PathBuf;
 
 /// The sections other components draw, and where focus returns.
 pub struct PageParts {
+    /// Settings › Accounts' Orin account card, drawn by the account, above the agents'.
+    pub orin_account: AnyView,
     /// Settings › Accounts, drawn by the agents.
     pub accounts: AnyView,
     /// Settings › Updates, drawn by the update checks.
@@ -73,6 +80,7 @@ pub enum SettingsPageEvent {
 pub struct SettingsPage {
     shared: Entity<Shared>,
     controls: Controls,
+    orin_account: AnyView,
     accounts: AnyView,
     updates: AnyView,
     window_focus: FocusHandle,
@@ -87,6 +95,8 @@ pub struct SettingsPage {
     pub fonts_listing: bool,
     /// Settings › Keyboard's search, recording and questions.
     pub keyboard: KeyboardState,
+    /// Settings › Agents › Launch's fields.
+    pub launch: agents::launch_fields::LaunchFields,
     /// The section last shown, to notice the page leaving it.
     shown: Option<SettingsSection>,
     /// How far the open section is scrolled.
@@ -117,8 +127,10 @@ impl SettingsPage {
         let shown = shared.read(cx).settings.settings_section();
         Self {
             keyboard: new_keyboard_state(&shared, controls.clone(), cx),
+            launch: agents::launch_fields::LaunchFields::new(&shared, &controls, cx),
             shared,
             controls,
+            orin_account: parts.orin_account,
             accounts: parts.accounts,
             updates: parts.updates,
             window_focus: parts.window_focus,

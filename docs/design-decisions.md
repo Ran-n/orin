@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/11 12:19:34.382590 )
-[//]: # (+ Revised: 	2026/11/27 03:23:01.834722 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 12:19:34.382590
++ Revised: 	2026/12/02 16:35:34.011711
+-->
 
 
 # Design Decisions
@@ -20,11 +20,15 @@ Architecture decision records (ADRs) for Orin. **Accepted** decisions are bindin
 | [004](#adr-004-agent-integration-model) | Agent integration model | Accepted: structured protocols |
 | [005](#adr-005-the-code-viewer-is-also-an-editor) | The Code Viewer is also an editor | Accepted |
 | [006](#adr-006-four-side-by-side-columns) | Four side-by-side, movable columns in a compact, personal style | Superseded by ADR-011 |
-| [007](#adr-007-settings-page-and-agent-accounts) | A Settings page, Gruvbox Dark by default, and agent sign-ins instead of an Orin account | Accepted |
+| [007](#adr-007-settings-page-and-agent-accounts) | A Settings page, Gruvbox Dark by default, and agent sign-ins (an optional Orin account came with ADR-013) | Accepted |
 | [008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start) | VS Code-style first run and agents ready from the start | Accepted |
 | [009](#adr-009-self-updating-portable-binaries) | Self-updating portable binaries | Accepted |
 | [010](#adr-010-the-crates-grouped-by-layer) | The crates grouped by layer under `crates/` | Accepted: built |
 | [011](#adr-011-three-selectable-layouts) | Three layouts chosen in Settings (Supervisor by default, Workbench, Mission control), with reorderable regions | Accepted: built |
+| [012](#adr-012-the-conversation-works-like-the-claude-code-extension-for-vs-code) | The conversation works like the Claude Code extension for VS Code | Accepted: built |
+| [013](#adr-013-an-optional-orin-account) | An optional Orin account, never required, its sign-in in the system's credential store | Accepted: built |
+| [014](#adr-014-preferences-follow-the-account) | Preferences follow the account, merged per field | Accepted: built |
+| [015](#adr-015-orin-is-the-agent-the-clis-are-engines) | Orin is the one agent; the CLIs are engines behind its model picker | Accepted: built |
 
 ## ADR-001: Rust + GPUI Desktop Application
 
@@ -175,7 +179,7 @@ code, rows, controls, and spacing together. Order, widths, collapsed columns, th
 ### Context
 
 The owner asked for a configuration area and an account button like VS Code's, with a font chooser and a theme chooser,
-and for the Gruvbox Dark (medium) theme to be the default. Orin's vision rules out an Orin account of its own.
+and for the Gruvbox Dark theme, at hard contrast, to be the default. Orin's vision ruled out an Orin account of its own; an optional one came later ([ADR-013](#adr-013-an-optional-orin-account)).
 
 ### Decision
 
@@ -183,7 +187,9 @@ and for the Gruvbox Dark (medium) theme to be the default. Orin's vision rules o
   **Appearance** (theme cards, interface font, code font, text size), **Accounts**, **Layout** (reset the columns), and
   **Updates** (added by [ADR-009](#adr-009-self-updating-portable-binaries)).
   Choices apply at once and are saved; there is no confirm step. The open section is remembered.
-- Themes: **Gruvbox Dark** (medium contrast, the default), Gruvbox Light, Orin Dark, and Orin Light.
+- Themes: **Gruvbox Dark Hard** (hard contrast, the default), Gruvbox Light, Orin Dark, and Orin Light. The dark
+  default moved from medium to hard contrast (2026-11-29): the owner found medium too bright, and its panels in a
+  soft-scale grey and its green accent not the standard Gruvbox look.
   Settings files saved with Orin's earlier dark or light theme keep it.
 - Fonts come from the installed font list, plus "System default". GPUI 0.2.2 also lists its own fallback families
   whether or not they are installed, so those are offered only where they ship with the operating system.
@@ -191,7 +197,7 @@ and for the Gruvbox Dark (medium) theme to be the default. Orin's vision rules o
   **Settings › Accounts** shows each agent's sign-in as its own CLI reports it
   (`claude auth status --json`, `codex login status`, and for Gemini CLI only whether its Google sign-in file or an API
   key exists). **Sign in** types that agent's login into the Terminal column using the full path of the CLI it checked,
-  so the shell can't run a different copy. Orin still has no account and never reads or stores credentials.
+  so the shell can't run a different copy. Orin never reads or stores the agents' credentials; the optional Orin account ([ADR-013](#adr-013-an-optional-orin-account)) is its own.
 
 ### Consequences
 
@@ -226,6 +232,7 @@ VS Code-like account menu as a placeholder (no server for real sign-in), and for
   (native folder picker), the ten most recent folders (absolute paths, removable), and Get started links.
 - **Accounts menu:** a placeholder Orin profile ("Not signed in") with a disabled "Sign in to sync settings" marked
   *Coming later*, then each agent's sign-in and **Manage agent accounts…**. No Orin sign-in exists or is stored.
+  The placeholder was replaced by the optional Orin account ([ADR-013](#adr-013-an-optional-orin-account)).
 - **Syntax highlighting:** `syntect` with its bundled Sublime/TextMate grammars. Scopes are mapped to thirteen token
   kinds that each theme colours (Gruvbox colours for the Gruvbox themes, Dark+/Light+ colours for Orin's). Parsing is
   incremental per line and stops at the last visible line; lines over 20,000 bytes stay plain. Files, diffs and code
@@ -534,8 +541,238 @@ command-center box, the region toggles the layout has, Accounts and Settings.
   before the components moved into their crates under `crates/ui/` ([ADR-010](#adr-010-the-crates-grouped-by-layer)).
 - Shortcuts that name a region a layout doesn't have (for example Ctrl+B in Mission control) do nothing there, and
   their title-bar buttons are hidden.
-- Accepting or discarding changes, real search in the command-center box, and several projects in one window are not
-  part of this decision (BACKLOG.md B1, B2, B4).
+- Real search in the command-center box and several projects in one window are not part of this decision (BACKLOG.md
+  B2, B4). Accepting or rejecting a whole file's changes was built later (Changes' **Accept** and **Reject**), and
+  then one change at a time (**Accept** and **Reject** under each change's diff in the conversation). A change is one
+  edit call's diff, the agent's own unit; Orin doesn't split it into hunks, which match nothing the agent can be told
+  about.
+
+## ADR-012: The Conversation Works Like the Claude Code Extension for VS Code
+
+**Status:** Accepted: built · **Date:** 2026-11-29
+
+### Context
+
+The owner uses the Claude Code extension for VS Code beside Orin and asked (2026-11-28) for Orin's conversation to
+fold, look and behave the same: Orin grouped every run of tool calls into one summary line ("Read 3 files, ran 2
+commands"), had no way to send a message while the agent worked, and took no images.
+
+### Decision
+
+The extension is the reference for the conversation, rebuilt in GPUI with Orin's theme and Lucide icons; none of
+its code, styles or icons is copied (it is Anthropic's proprietary software).
+
+- **One line per tool call**: the tool in bold, its target in the code font; commands and changes show their
+  IN / OUT or diff at once, reads and searches stay folded; each IN and OUT is clipped to four lines (the
+  extension's 60 px) until clicked. Two or more finished reads in a row share one line, "Read a.rs, b.rs", as the
+  extension coalesces them. A user message past eight lines is cut with Show more.
+- **A message queue**: a message sent while the agent works waits above the message box and goes out when the agent
+  is ready, as the extension's do; Stop keeps the queue.
+- **Images in messages**: pasted, dropped or picked PNG, JPEG, GIF and WebP, for agents whose ACP
+  `promptCapabilities.image` is true, within Anthropic's API limits (5 MB each, 20 per message) and 20 MB in all.
+  A conversation takes any number of them, as the extension's does: once sent, an image's bytes move to
+  `<temp>/orin-<pid>/images/<session>/` (the user's own; 0700 on Linux and macOS) and are read back only while it is
+  on screen, so memory stays flat however many are sent. The session's folder is deleted when it closes, the
+  process's on every way out, and a start deletes the folders of Orin processes no longer running. A failed write
+  keeps that image in memory rather than refusing it.
+- **Slash commands from ACP `available_commands_update`**: the agent's list (each update replaces it, at most 200
+  kept) fills a menu opened by `/` at the start of the draft or the `/` button; a picked command is sent as ordinary
+  text, as ACP runs commands, and Enter picks rather than sends while the menu is open.
+- **`@` mentions as ACP `resource_link` blocks**: the text keeps `@path`, and each path inside the project goes after
+  it as a link (baseline content every agent accepts), not the file's text. The list is `git ls-files` (Git's ignore
+  rules unless Settings › Agents says otherwise) or a walk outside Git, read off the UI thread and capped at 50,000
+  files. The Agents choices follow the Orin account with the other preferences (ADR-014).
+- **The open file and its selection go with each message**, as the extension's `attachOpenFile` and
+  `attachSelection` (both on, Settings › Agents) send them: the file as a `resource_link`, and the selected lines as
+  an embedded `resource` (`uri` ending `#L5-10`) when the agent's `promptCapabilities.embeddedContext` is true,
+  otherwise quoted in a text block, which every agent accepts. A selection over 64 KiB goes as its line numbers only,
+  so one Select All doesn't fill the message; embedded text sent to an agent that didn't offer it is refused, never
+  dropped. A chip above the draft shows what goes; Alt+K and **Mention in agent message** write `@path#5-10` instead.
+
+### Consequences
+
+- The run summary ("Read 3 files, ran 2 commands") was removed from `orin-agents`; diffs are kept as structured
+  `ToolDiff`s, and the conversation works out an inline line diff for each when drawing it.
+- The rest of the extension's features are compared one by one and filed as their own `TODO.md` items.
+
+## ADR-013: An Optional Orin Account
+
+**Status:** Accepted: built · **Date:** 2026-11-29
+
+### Context
+
+Orin's vision ruled out an account of its own (ADR-007), and the Accounts menu showed a placeholder for one
+(ADR-008). The owner chose on 2026-11-25 to offer an optional account, so preferences and a profile can follow the
+user to another computer, and built its service (`orin-backend`, `https://api.orin.breren.com`).
+
+### Decision
+
+- **Optional, never required.** Orin works exactly as before without it: no sign-in wall, no first-run prompt, and
+  no request to the service until the user signs in. After that, one request at start-up, after the first frame and
+  off the window's thread.
+- **Username and password, no email.** Registering gives a recovery code, shown once until "I saved it" and never
+  written to disk; it is the only way back in, so losing both the password and the code loses the account.
+- **The token in the system's credential store** (Windows Credential Manager, macOS Keychain, Linux Secret Service,
+  through `keyring`'s native backends), never in `workspace.json`, which keeps only the username for the first
+  frame. Without a store the sign-in lasts for the run, and the card says so.
+- **Edited in place** in an "Orin account" card above the agents' cards in Settings › Accounts.
+- **Crates:** `orin-http` (the HTTP client the updater and the account share), `orin-credentials` (the store),
+  `orin-account` (client, rules, errors, the worker and the state machine), `orin-ui-account` (the entity and the
+  card). Requests run on a dedicated `orin-account` thread; quitting cancels a running one and never waits for the
+  network.
+- **Release builds** use the production service over HTTPS only; debug builds use `http://127.0.0.1:8090` or
+  `ORIN_ACCOUNT_SERVICE`.
+
+### Consequences
+
+- The connection passes through Cloudflare, which terminates TLS in front of the home server, so Cloudflare can read
+  it on the way (the user guide says so).
+- A profile picture and display name (TODO item 62) and preference sync (item 63) build on it.
+
+## ADR-014: Preferences Follow the Account
+
+**Status:** Accepted: built · **Date:** 2026-11-30
+
+### Context
+
+Preferences lived only in each computer's `workspace.json`, so every computer started from Orin's defaults. The
+account (ADR-013) keeps one JSON document per account under a revision; saving over an old revision gets `412` with
+the current one.
+
+### Decision
+
+- **Two lists, every setting in one.** Synced: theme, text size, the chosen layout, `markdown_preview`,
+  `selected_provider`, `agent_options`, `updates.check_automatically`, Settings › Agents (`agent_chat`, merged and
+  written per choice, so an older Orin's document without it keeps the computer's) and the changed shortcuts, kept per system
+  (`keymaps.windows|linux|macos`). Never synced: projects, paths, recent and tool folders, open files, window place
+  and size, region widths, searches, the skipped version, the two fonts (installed families differ), Settings › Agents ›
+  Launch (`agent_launch`, kept apart from `agent_chat` because its values may be secrets) and the account's
+  own bookkeeping. A unit test fails for a new setting until it is put in one list
+  (`crates/model/account/src/preferences/fields.rs`).
+- **Merge per field against the last synced document** (kept in the settings as `account.base`): a side that changed
+  a field wins over one that didn't; when both did, this computer's, the one the user just touched. Objects merge per
+  entry. The merge works on JSON values, so a field or value only a newer Orin knows is carried along untouched and
+  not applied; a higher `schema` pauses the sync.
+- **First sync:** an empty account takes this computer's preferences; otherwise the account's are applied and this
+  computer's kept (`account.before_sync`) for "Keep this computer's instead".
+- **When:** a change is sent 3 s after the last one, and at quit within the cleanup limit (a change not sent by then
+  goes at the next start); the account's arrive at start-up, when the window comes back (at most every 5 minutes)
+  and with a 412. Failures retry after 1, 5, then every 30 minutes, said in the card, never in the banner.
+- **Applied as by hand:** through the settings, with the shortcuts rebound in one shared place; a layout change waits
+  while a permission request or an unsaved edit is on screen.
+- The switch is per computer and on by default; signing out keeps the preferences and forgets the merge base.
+
+### Consequences
+
+- What leaves the computer when signed in is listed in the README's privacy section.
+- No history, no live push: two computers open at once see each other's changes when the window comes back.
+
+## ADR-015: Orin Is the Agent; the CLIs Are Engines
+
+**Status:** Accepted: built · **Date:** 2026-12-01
+
+### Context
+
++ New agent listed Claude Code, Codex and Gemini CLI as three agents, and each session's model picker showed only
+the models of the agent it was started with. The owner wants to treat Orin itself as the agent: start "Orin", pick
+any model from Claude, ChatGPT (Codex) or Gemini, whichever accounts are signed in, and not think about which CLI
+runs underneath.
+
+### Decision
+
+The owner chose on 2026-11-30 that Orin **replaces** the three entries. The CLIs become *engines* behind it, still
+listed, installed and signed in to in Settings › Agents and Settings › Accounts.
+
+- **One entry.** + New agent shows **Orin**, then **Set up agents…**; the empty conversation has one **Orin** button;
+  Ctrl+N starts Orin directly (or opens the menu to say why it can't).
+- **The engine of the last model.** A new session starts on `selected_provider`, which now means the engine of the
+  last model chosen, with that engine's remembered model in `agent_options`; with nothing usable remembered, on the
+  first installed, signed-in engine in `Provider::ALL` order. The settings keep their shape, so no migration is
+  needed and synced preferences (ADR-014) keep working.
+- **One grouped picker.** The model chip lists every engine under the name its models are known by (Claude,
+  ChatGPT, Gemini), each model with its description, the current one ticked. An engine not installed or signed in
+  shows its heading greyed, its status under it in the Settings › Accounts words ("Not signed in", "Not installed")
+  and the tooltip saying what to do. Effort and mode stay the running engine's own.
+- **A model cache.** Each engine's model option is kept in `model-cache.json` beside the settings file, written
+  atomically each time a session or a probe reports a different list; a corrupt file is logged and replaced.
+- **Probes at launch.** After the first frame, and again when sign-ins are found, Orin starts each signed-in engine
+  that has no cached list in a throwaway folder of the system's temporary folder, reads the models from its
+  `session/new` answer and ends it at once, all concurrently, each within 60 s and logged when it fails. Every quit
+  path ends them with the agent sessions.
+- **Another engine's model before the first message** starts the session again on that engine with that model, in
+  the same place and with the text typed so far; the old session stays until the new one is ready, and is kept if
+  it fails to start.
+- **Another engine's model after it carries the conversation over** (chosen with the owner on 2026-11-30, rather
+  than refusing). Orin starts that engine in the same folder, sets the model, then sends a *handoff*: a preface
+  saying it continues another assistant's conversation, then the conversation as plain text (each user message,
+  each reply's text, a line per tool call, image file paths), oldest first. The handoff's turn is context only:
+  its reply, reasoning and tool calls stay out of the conversation, and a tool it asks permission for is refused.
+  When the text passes 60 % of the new model's context window (from the engine's usage report, about four
+  characters a token, or 100 000 characters when it hasn't reported one), the oldest entries are left out for one
+  line saying how many; the latest user message is always kept. Only then does the new session take the old one's
+  place in the same tab, with the review list and queue, and the old engine ends; until then the old session goes
+  on, and a failure ends the new engine and shows the reason with Retry in the conversation. While a turn runs or a
+  permission waits, those models are greyed ("Wait until the agent finishes"). A muted, centred line
+  "Switched to GPT-5 · ChatGPT" with its time marks the switch; it is a message of the conversation (role
+  `Switch`), so whatever keeps the conversation keeps it. The engine's own memory (such as a compacted context)
+  doesn't move.
+- **Names.** Sessions are "Orin 1", "Orin 2"…. Every session is Orin, so a row or a tile shows only the model
+  ("Opus 4.5") beside its name or task, never "Orin · <model>". The title wins the space: in a narrow row the model
+  shrinks first, down to a few letters, then the title; both end with "…" where they are cut, never mid-letter
+  (`theme::ellipsized` sizes the box by an invisible copy and lays the shown text over it, since GPUI 0.2.2 measures a
+  text before its width is known).
+
+### Consequences
+
+- Orin still only drives the signed-in CLIs, never a model API (vision: "Uses the CLIs you already have"). A probe
+  is an ordinary session start: the engine may contact its own service, as it would for any session.
+- A signed-in engine costs one short adapter start the first time Orin runs; later runs read the cache.
+- Under the test driver, `ORIN_TEST_ENGINES` names the engines the fixture stands in for (Claude alone by default),
+  so the grouped picker and the probes are tested without a real agent.
+
+## ADR-016: Chats Outside a Project Get Their Own Window
+
+**Status:** Accepted: built · **Date:** 2026-12-01
+
+### Context
+
+Every session belonged to the open project and ran in its folder, so asking Orin a question that had nothing to do
+with the project meant opening one, and the agent could change its files. The owner wants plain chats beside the
+project's work, like a new window in a browser.
+
+### Decision
+
+- **New chat** (Ctrl+Shift+N, Cmd+Shift+N on macOS; also in + New agent and the account menu; `--chat` on the command
+  line) starts an Orin session that belongs to no project and opens it in a window of its own, with or without a
+  project, from Welcome too. It needs an installed engine, room among the eight sessions, and no other session
+  starting; the menu entries are greyed with the reason otherwise.
+- **One list.** A chat is an ordinary session of the agent list, after all the project's sessions, so a project
+  session's place and Ctrl+1 … Ctrl+9 are the same with chats open. The main window draws only the project's
+  sessions (tabs, tiles, columns) and lists chats under **Chats** at the end of the agents region; clicking one brings
+  its window to the front. Each session carries its place (`Workplace::Project` or `Workplace::Chat(folder)`), so
+  opening, switching or closing a project neither stops chats nor holds on their turns.
+- **A private scratch folder.** A chat's engine runs in `<data>/chats/orin-<pid>/<n>`, made (owner-only on Linux and
+  macOS) just before it starts. The folder is named before the engine has a session id, and per process, so a start
+  can delete what an Orin no longer running left without touching another running Orin's chats. Ending a chat
+  deletes its folder; a quit deletes the process's whole folder after the engines have stopped, on every quit path.
+- **Ask every time.** A chat starts in the engine's asking mode (`default`, `read-only` or `ask`) whatever mode was
+  last chosen, and its window shows no mode chip; the model and effort chips stay.
+- **The window.** Orin's logo and name, the chat's name (the first message's first 40 characters, else "Chat"), the
+  window controls, then the conversation. Title "Orin — Chat", then "Orin — " and the name. 720 × 800 the first time,
+  then the last chat window's size and place (`chat_window` in the settings, never synced). It follows the theme
+  and text size. Menus opened in it (the model chip's) are kept by the main window's workspace but drawn in the
+  window they were opened in, measured against that window's controls.
+- **Closing.** Closing the window ends the chat; while a turn runs or a message waits unsent it first asks in a strip
+  under the title bar (**Keep chatting**, **End chat**). Quitting, from any window, closes the chat windows without
+  asking, through the main window's shutdown.
+
+### Consequences
+
+- Orin is still one process with one main window; a second `orin` started from the command line is a second Orin,
+  with chats of its own, since Orin has no single-instance mechanism yet.
+- Starts are still one at a time: a chat waits for a project session that is starting, and the other way round.
+- Under the test driver, `ORIN_TEST_CHATS` names the folder chats work in, so tests never write to the user's data
+  folder.
 
 ## Implementation Status of Open Areas
 
@@ -543,12 +780,12 @@ The first implementation settled several areas in code. They can still be revisi
 
 | # | Area | Settled in the current code | Still open |
 | --- | --- | --- | --- |
-| 1 | Agent integration | ACP protocol version 1 over each adapter's standard input and output (`claude-agent-acp`, `codex-acp`, `gemini --acp`), fetched with `npx` when not installed; model, effort, and mode pickers from the agent's config options; permission requests answered in the UI; turns can be cancelled; sessions stop with their process tree | Offline use without a cached adapter; resuming sessions across restarts; whether Orin should offer file-system access to agents |
+| 1 | Agent integration | ACP protocol version 1 over each adapter's standard input and output (`claude-agent-acp`, `codex-acp`, `gemini --acp`), fetched with `npx` when not installed; model, effort, and mode pickers from the agent's config options, the model picker spanning every signed-in engine from a model cache probed at launch ([ADR-015](#adr-015-orin-is-the-agent-the-clis-are-engines)); permission requests answered in the UI; turns can be cancelled; sessions stop with their process tree; closed sessions reopen with ACP `session/load` or `session/resume`, and the sessions open when Orin closes come back with the project | Offline use without a cached adapter; whether Orin should offer file-system access to agents |
 | 2 | Toolchain and GPUI | Rust 1.95.0 and GPUI 0.2.2, pinned; a Cargo workspace whose model crates don't depend on GPUI ([ADR-010](#adr-010-the-crates-grouped-by-layer)) | Component libraries, if any |
-| 3 | Workspace behavior | Three layouts chosen in Settings › Layout ([ADR-011](#adr-011-three-selectable-layouts)): Supervisor (agents, conversation, review and open documents side by side, each a region of its own) and Workbench (an Explorer, Source Control, editor tabs in up to two groups, an agent column or conversation tabs, a terminal column) and Mission control (an All agents grid of live tiles that answer permission requests, and a tab per opened agent); in each the terminal docks at the bottom or as a column, regions hide, resize and reorder, each layout keeps its own sizes and options, and all of it is remembered; a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting (in the background), and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; ellipsis for long names (GPUI 0.2.2 clips them) |
+| 3 | Workspace behavior | Three layouts chosen in Settings › Layout ([ADR-011](#adr-011-three-selectable-layouts)): Supervisor (agents, conversation, review and open documents side by side, each a region of its own) and Workbench (an Explorer, Source Control, editor tabs in up to two groups, an agent column or conversation tabs, a terminal column) and Mission control (an All agents grid of live tiles that answer permission requests, and a tab per opened agent); in each the terminal docks at the bottom or as a column, regions hide, resize and reorder, each layout keeps its own sizes and options, and all of it is remembered; a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting (in the background), and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; ellipsis for long names outside the agent rows and tiles (GPUI 0.2.2 clips them; `theme::ellipsized` is the way round it) |
 | 4 | Terminal | `portable-pty` with a `vt100` screen model (0.18: 0.15.2 overflowed once the scrollback offset passed the screen's row count, and 0.18 bounds it to the history held, so the full 1,000-line history stays reachable with no fork or different crate; Orin also clamps the offset itself. Its `vte` 0.15 drops the text after a character split across two reads when an invalid byte follows, so `crates/model/terminal/src/screen/split_character.rs` holds a cut-off character back until the rest arrives); the shell starts with the project; its whole process tree is stopped on close (on Windows the shell joins its job just after it starts, since `portable-pty` starts it running, so a program it launches in those first moments isn't stopped with it) | Multiple terminals |
-| 5 | Data and settings | JSON settings (schema version 3; versions 1 and 2 are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten | Migrations for future schema versions |
-| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data | A written privacy policy for releases |
+| 5 | Data and settings | JSON settings (schema version 3; versions 1 and 2 are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten; the optional Orin account's username is kept there, its token in the system's credential store ([ADR-013](#adr-013-an-optional-orin-account)) | Migrations for future schema versions |
+| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |
-| 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
+| 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. Signed in to the Orin account (against the stand-in, after its start-up check) the same idle limits hold: idle private bytes 113.0 MiB (112.7 MiB signed out in the same session) and idle CPU 0.31% to 1.25% of one core against limits of 1.44% to 1.65% over three runs; measured 2026-11-30. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
 | 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Linux and macOS rendered tests, other locales and themes, operating-system code signing, and rollback |

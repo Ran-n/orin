@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:34.971358
-//+ Revised: 	2026/11/25 19:51:12.280690
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:34.971358
++ Revised: 	2026/12/02 16:35:33.898123
+*/
 
 //! What the tests of an open folder share: a folder with files in it, edits not saved yet, agent
 //! sessions, and the work the window hands to its workers.
@@ -97,7 +97,10 @@ pub(super) fn add_agent(view: &Entity<Workspace>, status: AgentStatus, cx: &mut 
     let folder = std::env::temp_dir();
     view.update(cx, |workspace, cx| {
         let started = AgentStarted {
-            generation: workspace.project_model.read(cx).generation,
+            place: crate::shell_data::Workplace::Project(crate::shell_data::ShellFolder {
+                root: "project".into(),
+                generation: workspace.project_model.read(cx).generation,
+            }),
             provider: Provider::Claude,
             result: AgentSession::spawn_command(Provider::Claude, command, &folder),
         };

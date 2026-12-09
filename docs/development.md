@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/11 12:19:34.092613 )
-[//]: # (+ Revised: 	2026/11/27 04:16:21.530778 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 12:19:34.092613
++ Revised: 	2026/12/02 21:57:29.233447
+-->
 
 
 # Development Guide
@@ -36,6 +36,7 @@ orin/
 │   │       ├── build.rs    Embeds the mascot as the Windows executable icon (title bar, taskbar, Alt+Tab)
 │   │       └── tests/      Entry point and icon tests, and the rendered UI tests (native driver, screen capture, reviewed baselines)
 │   ├── model/              Data and rules; never GPUI, never a `ui/` crate
+│   │   ├── account/        The optional Orin account: the service's client, field rules, errors and their sentences, the worker that keeps the token in the credential store, and the sign-in's state machine; its `test-support` feature has `testing::FakeService`, the stand-in service the tests share; `tests/golden/` holds the service's contract files
 │   │   ├── agents/         ACP sessions (protocol, transport, permissions, engine), session options, adapter discovery (PATH, then npx), agent sign-in status, and the offline ACP fixture agent (`agent-fixture` feature)
 │   │   ├── editor/         Text buffers, undo history, and save checkpoints
 │   │   ├── markdown/       Markdown parsing into the blocks the preview and agent replies draw
@@ -45,10 +46,13 @@ orin/
 │   │   ├── terminal/       The developer's shell in a PTY, with a VT screen model and terminal key encoding
 │   │   └── update/         Self-updating: release target and asset names, GitHub/GitLab release check, verified download, install and restart; its `test-support` feature has the local release server the tests share
 │   ├── platform/
+│   │   ├── credentials/    Secrets in the system's credential store (`keyring`'s native backends), and an in-memory store for tests and the UI test driver
+│   │   ├── http/           The HTTP client the updater and the account share: timeouts, the HTTPS rule, the proxy check and the failure sentences
 │   │   └── process/        Child-process launch and process-tree cleanup per platform, waiting for another process to end, the signals that tell Orin to end (Linux and macOS), the bounded worker pool for disk and process work, and the signal that wakes the window; its `test-support` feature has a worker pool too busy to take more, for the UI tests of a refusal, and `testing::logged`, which captures what a test logged
 │   ├── tools/
 │   │   └── release/        Release tools: `orin-sign`, which signs release assets, and `orin-asset-name`, used by the release workflow
 │   └── ui/                 GPUI components; each depends on the model and platform crates and the shared base, never on another part
+│       ├── account/        The Orin account in the window: its entity, the `orin-account` thread its requests run on, and its card in Settings › Accounts
 │       ├── shared/         The interface base every component shares: theme, controls, icons, file icons, motion, the settings store (`Shared`), the project model, the text editor widget, Markdown and diff drawing, project error wording, background messages, the window's actions, and the keymap (every bindable action, its default and current keys, and how a key is shown)
 │       ├── workspace/      The window: the shell that builds the components, places them in each layout, and draws the title bar, menus, banners, status bar and Welcome page
 │       ├── agents/         The agents in the window: the agent list and sessions, each conversation (timeline, tool runs, composer), permission and plan panels, Mission control's tiles, Settings › Accounts
@@ -165,6 +169,17 @@ Settings › Accounts provides each missing agent's installation guide and **Add
 and passed to agent, account-check, and newly started terminal processes without changing the system environment.
 `GEMINI_API_KEY` and `GOOGLE_API_KEY` are checked for presence to report Gemini sign-in; their values are not saved.
 
+**The Orin account service.** Release builds ask `https://api.orin.breren.com` (production) over HTTPS only. Debug builds
+ask the local development server `http://127.0.0.1:8090`, or the service `ORIN_ACCOUNT_SERVICE` names (plain HTTP
+allowed); release builds ignore the variable, except under the UI test driver (`--test-driver`), so the budgets can
+measure the release app signed in to a stand-in. To run against a local service, start it from the `orin-backend`
+repository with `ORIN_BACKEND_DATABASE_URL` set (`cargo run --bin orin-backend`), then `cargo run -p orin`. A debug
+build files its sign-in in the credential store under "Orin (development build)", apart from an installed Orin's
+"Orin". The rendered tests point every run at a port nothing listens on, and the account flows at the stand-in
+`orin_account::testing::FakeService` running in the test process. The UI test driver never uses the system's credential
+store: it keeps the token in the file `ORIN_TEST_CREDENTIALS` names (the rendered tests set one in each scratch folder,
+so a test can start Orin again still signed in), else in memory.
+
 ## Tests
 
 | Command | What it runs |
@@ -174,20 +189,29 @@ and passed to agent, account-check, and newly started terminal processes without
 | `cargo coverage` | Domain gate: runs the suite with the offline ACP fixture and counts only the model, platform and tools crates (`crates/model`, `crates/platform`, `crates/tools`); the UI crates are left out of the run, the app runs without its window, and the report leaves both out. Missing-line report and a 96% line floor (Windows CI) |
 | `cargo coverage-all` | Whole-app gate: every crate with `--all-features`, counting the app and UI crates, desktop code and the CLI entrypoint, with an 87% line floor (Windows CI) |
 | `cargo test -p orin --all-features --test desktop -- --ignored --test-threads=1` | Rendered UI tests on Windows (see below) |
-| `cargo test -p orin --all-features --test desktop resources -- --ignored --test-threads=1` with `ORIN_TEST_BINARY` set to the release app | Resource budgets on the release build: idle CPU, idle memory, start-up, opening a Rust file, one streaming agent, resizing beside a long Markdown preview (see below) |
+| `cargo test -p orin --all-features --test desktop resources -- --ignored --test-threads=1` with `ORIN_TEST_BINARY` set to the release app | Resource budgets on the release build: idle CPU and idle memory (signed out, and signed in to the Orin account against the stand-in), start-up, opening a Rust file, one streaming agent, resizing beside a long Markdown preview (see below) |
 | `cargo test -p orin --all-features --test desktop desktop_real -- --ignored --test-threads=1` with `ORIN_REAL_INPUT=1` | The gestures only real input can prove, with **your** mouse and keyboard (see below) |
 | `ORIN_LIVE_AGENT=claude cargo test -p orin-agents --all-features --test agents -- --ignored` | Handshake with a real installed adapter (`claude`, `codex`, or `gemini`); no prompt is sent |
+| `ORIN_LIVE_ACCOUNT=1 cargo test -p orin --all-features --test desktop live_orin_account -- --ignored` | One throw-away account on the live account service (debug build pointed at production): create, sign out and in, delete; nothing is left behind |
 
 CI also runs `cargo fmt --all -- --check` and clippy twice with `-D warnings`: with `--all-features`, and with the
 default features (`cargo clippy --locked --workspace --all-targets -- -D warnings`), so code that only tests or
 fixtures use can't sit dead in the shipped build. All must pass.
+
+The `orin-agents` integration tests wait for events, never for a time: `support::wait` polls a session for up to
+30 s and returns as soon as the state is there, and `support::ended` polls up to 15 s for a stopped adapter to be gone.
+Windows ends a job's processes after `TerminateJobObject` returns. When normal-priority work fills every core, the killed
+adapter can outlive `stop`'s five-second join limit, so `stop` leaves its exit watcher (`orin-acp-wait`) running. On 2026-12-02 that happened in 26–40 of 68 stops per run with two busy processes per core. With the
+same load at idle priority it happened in none. The stop test therefore passes when one of three sessions stops inside the
+join limit: a worker that ignores the stop holds every attempt, while starvation holds only some. The suite passes 10 runs
+in a row with one busy process per core.
 
 ### Lints and file length
 
 | Command | What it checks |
 | --- | --- |
 | `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | Every crate, tests included, against the clean-code limits below (what CI runs) |
-| `cargo clippy -p <package> --all-targets --all-features -- -D warnings` | One package: `orin`, `orin-ui-workspace`, `orin-ui-shared`, `orin-ui-agents`, `orin-ui-editor`, `orin-ui-project`, `orin-ui-settings`, `orin-ui-terminal`, `orin-ui-update`, `orin-agents`, `orin-editor`, `orin-markdown`, `orin-project`, `orin-settings`, `orin-syntax`, `orin-terminal`, `orin-update`, `orin-process`, `orin-release` |
+| `cargo clippy -p <package> --all-targets --all-features -- -D warnings` | One package: `orin`, `orin-ui-workspace`, `orin-ui-shared`, `orin-ui-agents`, `orin-ui-editor`, `orin-ui-project`, `orin-ui-settings`, `orin-ui-terminal`, `orin-ui-update`, `orin-ui-account`, `orin-account`, `orin-http`, `orin-credentials`, `orin-agents`, `orin-editor`, `orin-markdown`, `orin-project`, `orin-settings`, `orin-syntax`, `orin-terminal`, `orin-update`, `orin-process`, `orin-release` |
 | `cargo test -p <package> --all-features` | One package's unit, integration, property and golden tests |
 | `python tools/code_size_check.py` | Every `.rs`, `.py`, `.sh` and `.ps1` file under `crates/`, `packaging/` and `tools/`: over 200 lines is listed for review, over 500 fails (CI) |
 | `python tools/module_docs_check.py` | Every `.rs` file under `crates/` has a `//!` module summary (CI) |
@@ -249,8 +273,17 @@ disk, a test-driver request) wakes the window with `orin_process::wake::signal()
 once for any number of signals. The test driver's reader blocks on stdin too, so a driven idle window is measured
 without it waking. Without news it looks again after 1 second, or after 80 ms while a save, settling
 file changes or terminal input are due. An agent's response deadline is the engine's only timeout.
-A malformed agent update is logged and skipped, as is an adapter's output line that is not a message; only a reached
-conversation limit ends a session, and a message the user sends past it is refused. A message (frame) may be up to 16 MiB, and a tool call keeps up to 16 KiB of its output. Account checks have a 20-second deadline
+A malformed agent update is logged and skipped, as is an adapter's output line that is not a message. A call's diffs
+are replaced by each update that brings diffs. Claude's adapter (`@agentclientprotocol/claude-agent-acp`, its
+`dist/tool-calls/reporters/file-edit.js`) reports a Write with `oldText: null` and the whole new text, even over an
+existing file, until its PostToolUse hook sends the real hunks; so an edit with empty old text that covers the whole
+file reads as a creation only once the agent is no longer working, and an undo never removes a file Git tracks
+(`orin_project::Project::git_tracks`). A conversation
+has no length limit: its messages and tool calls are shared (`Arc`), so a snapshot copies pointers and a change copies
+only the entry it changes. Images have no cap either: once sent, each is written to a private per-session folder under the
+system's temporary folder (`crates/model/agents/src/image_store.rs`) and dropped from memory, so a conversation with 150 MB of
+images holds files, not bytes. The folder is deleted when the session closes and on every quit path, and a launch sweeps the
+folders a crash left behind (on the `orin-image-sweep` thread). A message (frame) may be up to 16 MiB, and a tool call keeps up to 16 KiB of its output. Account checks have a 20-second deadline
 and a 1 MiB limit per stream. Both supervise and stop their child processes and descendants on completion or failure.
 Undo history retains at most 10,000 records and 8 MiB of edit text (keeping the most recent edit).
 Settings saves enforce the same 1 MiB serialized-file limit as loads, preserving the last readable file on refusal.
@@ -261,7 +294,25 @@ shortcuts such as Ctrl+B go through the driver's `key` command, which hands the 
 capture it with `PrintWindow`, and compare each screen at 1280 and 1000 pixels wide with the baselines in
 `crates/app/orin/tests/rendered/baselines/windows/`. They need an interactive Windows desktop session. On a mismatch, the captured and diff images
 are written to `crates/app/orin/tests/rendered/artifacts/windows/`. After an intended visual change, re-record with `ORIN_UPDATE_BASELINES=1`,
-then **review every changed image** before committing it: a recorded baseline is only as good as its review.
+then **review every changed image** before committing it: a recorded baseline is only as good as its review. An update run
+compares each capture with its baseline first, with the same tolerance as a normal run, and writes only the images that would
+fail (or have no baseline yet), printing `UPDATED <name>` for each: run it with `-- --nocapture` and look at the images those
+lines name. A run after no visual change rewrites nothing. A change smaller than the tolerance (0.2 % of the pixels),
+such as a renamed label or a shorter status line, passes and is never rewritten, so the old text stays in the baseline:
+copy the `<name>-actual.png` of a compare run over the baseline by hand, after reviewing it. A test stops at its first
+failing image, so repeat an update run until it prints no `UPDATED` line. Captures that differ only in clock times,
+dates or temporary folder names are left alone. Before a capture, wait for every part the picture shows, not just
+the one the step changed: for Changes, its `diff_text` as well as its counts and marks (`accepted` in
+`agent_flow/changes.rs`, `first_undone` in `agent_flow/one_change.rs`). Otherwise, under load, the picture can record
+a diff that hasn't been read again yet, and a later run passes against that stale baseline. Some failures come from load, not from the change ("did not open a
+native window", "Git status unavailable"): run that test alone before looking further. ("timed out waiting on
+app_will_quit" is logged by every quit of a build with gpui's `test-support` feature, the rendered tests' build: there
+gpui's `block_with_timeout` answers "timed out" at once for a real window. Release builds don't log it, and it is not
+what failed.) Under load the shell and the first Git read start slowly,
+so `Workspace::wait_loaded` allows them 30 s. Orin used to go on running for 10–33 s after it had quit, which failed
+"native app did not shut down cleanly". The NVIDIA Direct3D driver (`nvwgf2umx.dll`) runs helper threads at
+priority 1, and ending a process has each thread run once, so any other work, even at idle priority, kept them waiting.
+`main` now lifts its threads to normal priority just before it returns (`orin_process::exit`).
 
 The window stays hidden while they run, so you can keep working: in a `--test-driver` run Orin cloaks its own window with DWM
 before it is first shown (`crates/ui/workspace/src/test_window.rs`). DWM still draws it, so captures and posted messages work, but it
@@ -269,7 +320,7 @@ never shows on the screen, in the taskbar or in Alt+Tab, and never takes the for
 scaled primary monitor the hidden window is moved to the widest one at 100% (`rendered/monitor.rs`), and with none the
 captures differ in size and fail. Run them from a fast disk (`CARGO_TARGET_DIR` on an SSD): on 2026-11-24, with the target folder
 on a hard disk that was never idle, about 54 quit runs had one process that stayed 10 s after it logged its exit, one quit of
-8.9 s and one driver timeout, and 400 runs from an SSD under deliberate disk load had none. The cause was not found. Set `$env:ORIN_SHOW_TEST_WINDOW = "1"`
+8.9 s and one driver timeout, and 400 runs from an SSD under deliberate disk load had none. The lingering process was most likely the driver's priority-1 threads described above, now lifted at the exit. Set `$env:ORIN_SHOW_TEST_WINDOW = "1"`
 to watch a run.
 
 **Real-input tests** (`desktop_real_*`) are the exception: they show the window and take over the mouse and keyboard for about
@@ -326,6 +377,14 @@ All mirrors use `main` as the default branch:
 
 Fork on your chosen host before preparing a contribution.
 
+**After moving or renaming the checkout's folder**, clean the packages whose tests name build paths with `env!`
+(`CARGO_MANIFEST_DIR`, `CARGO_BIN_EXE_*`): Cargo doesn't rebuild them for a new folder, so their tests look for files
+at the old one and fail with "The system cannot find the path specified":
+
+```sh
+cargo clean -p orin -p orin-account -p orin-agents -p orin-update -p orin-release -p orin-ui-settings
+```
+
 ## Working on Documentation
 
 1. Read the [vision](vision.md) and [design decisions](design-decisions.md) before proposing a change to intended behavior.
@@ -333,7 +392,9 @@ Fork on your chosen host before preparing a contribution.
 3. Keep the README introductory and put detail in the guides.
 4. Keep relative links and anchors working, and preview tables, collapsible sections, and images before submitting.
 
-Markdown and Rust files start with a generated metadata header (Authors, Created, Revised).
+Markdown and Rust files start with a generated metadata header (Authors, Created, Revised). Since `metadata` 0.3.0
+(2026-11-30) a Rust header is a `/* … */` block; older files still have the `// ---` form and change over when they are
+next edited. Both are correct; don't convert files that you don't otherwise change.
 Leave it in place and don't edit the timestamps by hand; the maintainer refreshes them when integrating your change.
 Copy the [LICENSE](../LICENSE) unchanged and keep the exact [CONTRIBUTORS](../CONTRIBUTORS) format.
 
@@ -359,6 +420,7 @@ Every change follows these standards.
 **Interface**
 
 - Remember every setting and UI state between runs.
+- A new setting goes in exactly one of the lists in `crates/model/account/src/preferences/fields.rs`: synced with the Orin account (and read and applied in `preferences/document.rs`), or never synced. A unit test fails until it is listed ([ADR-014](design-decisions.md#adr-014-preferences-follow-the-account)).
 - Edit in place where content has a natural in-place form. Unavailable actions are visibly disabled.
 - Keep every supported translation complete.
 

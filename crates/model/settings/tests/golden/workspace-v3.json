@@ -164,5 +164,20 @@
       ],
       "toggle_terminal": []
     }
+  },
+  "agent_chat": {
+    "mentions_leave_out_ignored": true,
+    "send_open_file": true,
+    "send_selection": true,
+    "context_from": "half",
+    "hide_history_after": "fourteen_days",
+    "after_restart": "continue",
+    "send_key": "enter",
+    "escape": "stops",
+    "on_send": "to_end",
+    "pin_prompt": "pin",
+    "conversation_view": "full",
+    "message_times": "shown",
+    "before_send": "save_files"
   }
 }

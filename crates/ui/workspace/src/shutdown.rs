@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/27 03:18:01.043247
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:33.188306
+*/
 
 //! One cleanup path for window close, shortcuts, and the native test driver.
 
@@ -184,11 +184,21 @@ impl Workspace {
     fn hand_over(&mut self, cx: &mut App) -> Cleanup {
         let download = self.update_bar.update(cx, |bar, _| bar.stop_for_shutdown());
         let workers = self.shared.as_mut(cx).workers.take();
+        let last_sync = self
+            .orin_account
+            .update(cx, |account, cx| account.last_sync(cx));
+        let history = self
+            .agent_list
+            .update(cx, |list, cx| list.history_at_close(cx));
         Cleanup {
             download,
+            account: self
+                .orin_account
+                .update(cx, |account, _| account.take_thread()),
+            last_sync,
             workers,
             watch: self.project_model.update(cx, |model, _| model.watch.take()),
-            agents: self.agent_list.read(cx).sessions(),
+            agents: self.agent_list.read(cx).sessions_for_quitting(),
             shell: self.terminal.read(cx).session().cloned(),
             receiver: std::mem::replace(&mut self.receiver, crate::events::channel().1),
             writer: self.settings_writer(),
@@ -196,6 +206,9 @@ impl Workspace {
             settings: self.settings(cx).clone(),
             writable: self.settings_file.final_save(),
             relaunch: self.relaunch_request(cx),
+            images: orin_agents::image_store::process_folder(),
+            chats: self.agent_list.read(cx).chats_of_this_run(),
+            history,
         }
     }
 

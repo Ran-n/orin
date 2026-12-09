@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/14 01:02:21.096378
-//+ Revised: 	2026/11/25 19:51:02.945814
+//+ Revised: 	2026/11/29 03:04:32.823348
 // -----------------------------------------------------------------------------
 
 //! How one tool call or plan step is shown, and what an approval request says it would touch.
@@ -76,18 +76,40 @@ const MAX_DETAIL_CHARS: usize = 400;
 
 /// `path` as it is shown: relative to the project `root` when inside it, with `/` separators.
 /// Agents report absolute paths; the project part is noise beside the file's place in it.
+/// Compared as text with `/` between the parts: an agent may spell the folder with the other
+/// separator, or without the `\\?\` prefix Orin's root carries on Windows.
 pub fn shown_path(path: &Path, root: &Path) -> String {
-    use orin_process::launch::native_path;
-    let (path, root) = (native_path(path), native_path(root));
-    let inside = (!root.as_os_str().is_empty())
-        .then(|| path.strip_prefix(&root).ok())
+    let (path, root) = (slashed(path), slashed(root));
+    let root = root.trim_end_matches('/');
+    let inside = (!root.is_empty())
+        .then(|| {
+            path.get(..root.len())
+                .filter(|head| same_folder(head, root))
+        })
         .flatten()
-        .filter(|relative| !relative.as_os_str().is_empty());
-    inside
-        .unwrap_or(&path)
-        .display()
-        .to_string()
-        .replace('\\', "/")
+        .and_then(|_| path[root.len()..].strip_prefix('/'))
+        .filter(|rest| !rest.is_empty());
+    inside.map_or_else(|| path.clone(), str::to_owned)
+}
+
+/// Whether two spellings name the same folder: Windows ignores the case of ASCII letters (an agent
+/// may write `c:` for `C:`), other systems don't.
+fn same_folder(one: &str, other: &str) -> bool {
+    if cfg!(windows) {
+        one.eq_ignore_ascii_case(other)
+    } else {
+        one == other
+    }
+}
+
+/// `path` as text with `/` separators and without Windows' verbatim prefix.
+fn slashed(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    let plain = match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_owned(),
+    };
+    plain.replace('\\', "/")
 }
 
 /// What a tool call would touch, for the person approving it: the command it runs, when the

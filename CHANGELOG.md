@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/11 12:19:33.826510 )
-[//]: # (+ Revised: 	2026/11/28 19:07:03.531675 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 12:19:33.826510
++ Revised: 	2026/12/02 19:06:03.891937
+-->
 
 
 # Changelog
@@ -12,6 +12,52 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Added slash commands: type / in the message box to pick one of the agent's commands
+- Added @-mentions: type @ in the message box to pick a project file or folder for the agent
+- Added the open file and selected lines to agent messages, Alt+K to mention them, and Mention in agent message on file menus
+- Added a message queue: Enter while the agent works queues the message above the box, and it goes out by itself when the agent is ready; each queued message can be edited or removed, and Stop keeps the queue
+- Added images to messages for agents that read them: paste a screenshot, drop image files on the message box or pick them with the paperclip (PNG, JPEG, GIF and WebP, up to 5 MB each, 20 and 20 MB per message)
+- Added an inline diff under each change an agent makes, with the changed file's path to open it
+- Added a context meter beside Send that shows how full the agent's context is
+- Added Ctrl+Shift+T to reopen the last closed agent session with its conversation
+- Added session history: list a project's past agent sessions and reopen one
+- Added restoring agent sessions when a project reopens, continuing interrupted work
+- Added renaming an agent session from its right-click menu
+- Added unread marks on agent sessions with news you haven't seen
+- Added shortcuts to move the keyboard to the agent's message box and back, and to its last message
+- Added a choice of Enter or Ctrl+Enter to send, and Escape to stop the agent
+- Added scrolling to the end on send and a pinned message above its reply
+- Added a focus view that hides tool calls and shows only messages and replies
+- Added date lines where the day changes in a conversation, and a setting to hide message times
+- Added saving open files before a message goes to an agent
+- You can create an optional Orin account and sign in from Settings › Accounts.
+- Your Orin account has a profile picture and a display name.
+- Your preferences follow your Orin account to every computer.
+- The Settings › Agents choices sync with your Orin account
+- Added: switching an Orin conversation to another agent's model carries the conversation over.
+- Added Accept and Reject for an agent's change to a file in Changes: Accept stages it in Git, Reject undoes only the agent's edits to it
+- Added Accept and Reject on each change an agent makes, in the conversation: Reject undoes that one change and keeps the agent's others
+- Added: New chat (Ctrl+Shift+N) opens a chat with Orin in its own window, without a project.
+- Added environment variables and a launch wrapper for each agent in Settings › Agents
+- Added Resolve with agent for merge conflicts
+- Added Sign out for Claude Code and Codex in Settings › Accounts
+
+### Changed
+
+- Changed: + New agent starts Orin, whose model picker lists the models of every signed-in agent, grouped as Claude, ChatGPT and Gemini
+- Changed agent rows and Mission control tiles to show only the model beside the task, the model giving way first in a narrow row and both ending with "…" instead of being cut mid-letter
+- Fixed menus near the window's foot running over the status bar: a menu now stays inside the window, opening upward or scrolling when it is long
+- Changed the default Gruvbox Dark theme to the standard Gruvbox hard-contrast palette: a darker `#1d2021` window and panels, a blue accent and the original code colours
+- Removed the conversation length limits (2 MiB of text, 1,000 messages, 1,000 tool calls) that ended a long session with "start a new session"; messages and tool calls are now shared between the window's copies instead of copied on every update, so a long conversation stays as fast as a short one
+- Changed the conversation to fold the way the Claude Code extension for VS Code does: one line per tool call, commands showing what they ran and what came back at once, finished reads in a row sharing one line, and long messages of yours cut with Show more
+- Removed the 100 MB image limit per conversation; sent images wait in a temporary folder deleted when the session closes
+- Changed rendered-test baseline updates (`ORIN_UPDATE_BASELINES=1`) to rewrite only the images whose comparison would fail, each named in an `UPDATED` line
+- Tidied Settings › Accounts into sections with one row per task, and drew settings checkboxes as checkboxes
+- Fixed the model, effort and mode buttons in the message box scrolling sideways and cutting a long model's name mid-letter: the name now ends with "…" and the button keeps its arrow
+- Fixed Orin going on running for up to half a minute after quitting on a busy computer with an NVIDIA graphics card, which also held up a restart
 
 ## [0.4.1] - 2026-11-28
 

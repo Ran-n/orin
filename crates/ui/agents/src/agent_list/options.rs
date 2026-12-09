@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.265585
-//+ Revised: 	2026/11/24 07:48:37.407546
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.265585
++ Revised: 	2026/12/02 16:35:28.015827
+*/
 
 //! An agent's choices (model, effort, mode): setting them, and remembering the ones it takes.
 
@@ -10,6 +10,7 @@ use super::{AgentList, AgentTab, OptionChoice, PendingOption, provider_id};
 use crate::shared::SharedAccess;
 use gpui::Context;
 use orin_agents::{AgentSnapshot, AgentStatus, OptionOutcome, OptionTicket};
+use std::collections::BTreeMap;
 
 /// A choice an agent confirmed: the agent's id, the option, and its value.
 type Confirmed = (&'static str, String, String);
@@ -62,12 +63,13 @@ impl AgentList {
     pub(super) fn apply_preferences(&mut self, cx: &mut Context<Self>) {
         self.remember_confirmed_options(cx);
         let remembered = &self.shared.read(cx).settings.agent_options;
+        let nothing = BTreeMap::new();
         for tab in &mut self.agents {
             let snapshot = &tab.view.read(cx).snapshot;
-            let next = remembered
+            let saved = remembered
                 .get(provider_id(tab.provider))
-                .and_then(|saved| tab.preferences.next(snapshot, saved));
-            let Some(next) = next else {
+                .unwrap_or(&nothing);
+            let Some(next) = tab.preferences.next(snapshot, saved) else {
                 continue;
             };
             let choice = OptionChoice {
@@ -75,7 +77,13 @@ impl AgentList {
                 value: &next.value,
             };
             match send_option(tab, choice) {
-                Ok(ticket) => tab.preferences.sent(ticket),
+                Ok(ticket) => {
+                    tab.preferences.sent(ticket);
+                    // The user's own choice is remembered once taken, as one made in the menu is.
+                    if tab.preferences.is_wanted(&next) {
+                        queue_pending(tab, choice, ticket);
+                    }
+                }
                 Err(error) => {
                     tracing::warn!(target: "orin::agents", %error, option = next.option, "remembered agent option was not applied");
                 }

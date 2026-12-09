@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 02:30:19.743846
-//+ Revised: 	2026/11/24 07:47:33.443679
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 02:30:19.743846
++ Revised: 	2026/12/02 16:35:25.116984
+*/
 
 //! How long the agent thought: a reasoning run's start and end, and the seconds shown.
 
@@ -76,8 +76,8 @@ fn regression_reports_about_the_session_do_not_end_reasoning() {
     updates::tool_update(&mut state, &json!({"toolCallId":"early"})).unwrap();
     updates::apply(&mut state, &thought_chunk("first ")).unwrap();
     for report in [
-        json!({"sessionUpdate":"usage_update"}),
-        json!({"sessionUpdate":"available_commands_update"}),
+        json!({"sessionUpdate":"usage_update","used":10,"size":200_000}),
+        json!({"sessionUpdate":"available_commands_update","availableCommands":[{"name":"review","description":"Review"}]}),
         json!({"sessionUpdate":"config_option_update","configOptions":[]}),
         json!({"sessionUpdate":"tool_call_update","toolCallId":"early","status":"completed"}),
     ] {

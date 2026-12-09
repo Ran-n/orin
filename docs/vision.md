@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/11 12:19:34.514712 )
-[//]: # (+ Revised: 	2026/11/23 16:00:50.978950 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 12:19:34.514712
++ Revised: 	2026/12/02 16:35:34.097906
+-->
 
 
 # Orin — Vision
@@ -40,10 +40,13 @@ The developer directs the work, reviews the results, and manages the project.
 
 - **Supervision first.** Orin is designed for watching, comparing, and reviewing several agents' work at once,
   not as an editor with a chat panel attached.
-- **Vendor-neutral.** Claude Code, Codex, and Gemini CLI work side by side in one workspace, so the developer
-  can choose the best agent for each task.
+- **Vendor-neutral.** The developer starts one agent, Orin, whose model picker spans every signed-in engine:
+  Claude (Claude Code), ChatGPT (Codex) and Gemini (Gemini CLI), so the developer still chooses the best model for
+  each task without thinking about which CLI runs it.
 - **Uses the CLIs you already have.** Orin runs the agent CLIs the developer has already installed and signed in to.
-  It adds no account, model, or subscription of its own.
+  It adds no model or subscription of its own; an Orin account is optional, never required.
+- **Chats beside the work.** A question that has nothing to do with the project opens a chat with Orin in a window of
+  its own, without a project, while the project's agents go on.
 - **Native and light.** Orin is written in Rust with GPUI rather than a browser runtime, prioritizing fast startup
   and low memory and CPU use while agents stream output, held to written budgets that tests check before
   every release ([design decisions](design-decisions.md#implementation-status-of-open-areas), row 8).
@@ -52,8 +55,9 @@ The developer directs the work, reviews the results, and manages the project.
 
 This is the experience Orin is built around. Each step works today; [Using Orin](user-guide.md#using-orin) describes them in detail.
 
-1. The developer opens a project and starts Codex on a bug fix and Claude Code on a new test suite.
-2. Both agents appear in the Agent Workspace, each showing its status and recent activity.
+1. The developer opens a project and starts two Orin sessions: one on a GPT model for a bug fix, one on a Claude
+   model for a new test suite, each chosen from the same model picker.
+2. Both sessions appear in the Agent Workspace, each showing its model, its status and recent activity.
 3. One agent stops to ask a question. The developer answers it without losing sight of the other.
 4. When an agent finishes, the developer opens its changes in the review, reviews the diff, and fixes a line by hand.
 5. The developer runs the test command in the Terminal, then sends the agent its next instruction.
@@ -66,7 +70,7 @@ That includes a working code editor for manual changes, which supports agent-dri
 **Out of scope:**
 
 - Web and mobile applications
-- Orin's own AI model, agent service, or user accounts. Orin coordinates existing agent tools.
+- Orin's own AI model or agent service. Orin coordinates existing agent tools. An Orin account is optional and never required.
 - Replacing a full IDE's feature set. Language tooling beyond what reviewing and small edits require is not a goal.
 
 ## Philosophy

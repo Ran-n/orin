@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:32:03.181613
-//+ Revised: 	2026/11/25 19:51:03.790571
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:32:03.181613
++ Revised: 	2026/12/02 16:35:28.559399
+*/
 
 //! Which session is shown after another is closed, and the ids agents are saved under.
 
-use super::{provider_id, selected_after_close};
+use super::provider_id;
+use crate::agent_list::closing::selected_after_close;
 use orin_agents::Provider;
 
 #[test]

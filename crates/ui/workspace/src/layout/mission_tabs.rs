@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:28:12.461584
-//+ Revised: 	2026/11/24 07:50:38.006897
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:28:12.461584
++ Revised: 	2026/12/02 16:35:31.980996
+*/
 
 //! Mission control's tabs: All agents first, then one tab per agent opened from its tile, its
 //! number key or + New agent, then + New agent at the right. Closing a tab leaves the agent
@@ -75,7 +75,7 @@ impl Workspace {
         let live: Vec<EntityId> = self
             .agent_list
             .read(cx)
-            .agents
+            .project_sessions()
             .iter()
             .map(|tab| tab.view.entity_id())
             .collect();

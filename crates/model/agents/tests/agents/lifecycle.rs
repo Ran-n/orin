@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 18:02:55.217337
-//+ Revised: 	2026/11/25 19:50:52.738796
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 18:02:55.217337
++ Revised: 	2026/12/02 18:01:30.642776
+*/
 
 //! Starting, signing in, running side by side, and stopping.
 
@@ -20,7 +20,6 @@ use std::{
 /// loaded machine doesn't fail what isn't on a timer.
 const PROMPT: Duration = Duration::from_secs(1);
 /// Longer than stopping takes on a loaded machine, and shorter than the join limit.
-const STOP_LIMIT: Duration = Duration::from_secs(3);
 
 #[test]
 fn integration_authentication_failure_and_explicit_recovery_are_structured() {
@@ -91,8 +90,8 @@ fn integration_drop_kills_the_adapter_and_its_descendants() {
     let parent = session.process_id();
     assert!(support::alive(parent) && support::alive(child));
     drop(session);
-    assert!(!support::alive(parent));
-    assert!(!support::alive(child));
+    assert!(support::ended(parent));
+    assert!(support::ended(child));
 }
 
 #[test]
@@ -179,13 +178,27 @@ fn integration_an_adapters_exit_fails_the_session_at_once() {
 
 #[test]
 fn integration_stopping_a_session_ends_every_thread_at_once() {
+    // A thread that ignores the stop holds every `stop` for the whole join limit; a starved
+    // machine only delays some of them, so one of three sessions stopping inside it is enough.
+    let mut took = Vec::new();
+    for _ in 0..3 {
+        let time = stop_time();
+        took.push(time);
+        if time < orin_process::WORKER_JOIN_LIMIT {
+            return;
+        }
+    }
+    panic!("every stop waited out the join limit: {took:?}");
+}
+
+/// How long stopping a fresh, ready session takes.
+fn stop_time() -> Duration {
     let directory = tempfile::tempdir().unwrap();
     let mut session = spawn("normal", directory.path());
     ready(&session);
     let stopping = Instant::now();
     session.stop().unwrap();
     let took = stopping.elapsed();
-    // A thread still running would hold `stop` for the five-second join limit.
-    assert!(took < STOP_LIMIT, "stop took {took:?}");
     assert_eq!(session.snapshot().status, AgentStatus::Stopped);
+    took
 }

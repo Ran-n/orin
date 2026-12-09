@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 17:28:11.935937
-//+ Revised: 	2026/11/26 07:06:49.144113
+//+ Revised: 	2026/11/29 18:34:13.793057
 // -----------------------------------------------------------------------------
 
 //! The lines a tile shows of what an agent did last.
@@ -11,17 +11,20 @@ use crate::{
 };
 
 fn said(state: &mut AgentSnapshot, role: MessageRole, text: &str) {
-    state.messages.push(AgentMessage::new(role, text));
+    state.messages.push(AgentMessage::new(role, text).into());
 }
 
 fn ran(state: &mut AgentSnapshot, title: &str, status: &str) {
-    state.tool_calls.push(ToolCall {
-        id: title.into(),
-        title: title.into(),
-        status: status.into(),
-        after_message: state.messages.len(),
-        ..ToolCall::default()
-    });
+    state.tool_calls.push(
+        ToolCall {
+            id: title.into(),
+            title: title.into(),
+            status: status.into(),
+            after_message: state.messages.len(),
+            ..ToolCall::default()
+        }
+        .into(),
+    );
 }
 
 /// A tool call that completed or failed.

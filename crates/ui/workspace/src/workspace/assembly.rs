@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:30.052951
-//+ Revised: 	2026/11/21 19:21:56.793722
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:30.052951
++ Revised: 	2026/12/02 16:35:33.616901
+*/
 
 //! Building the window's components and connecting them to the shell: each one redraws the
 //! window when it changes, and the few that ask the window for something are subscribed to.
@@ -18,6 +18,7 @@ use crate::{
     controls::Controls,
     events::EventSender,
     explorer::Explorer,
+    orin_account::OrinAccount,
     project_model::ProjectModel,
     settings_page::SettingsPage,
     shared::Shared,
@@ -57,6 +58,7 @@ pub(super) struct Components {
     pub changes: Entity<ChangesView>,
     pub settings_page: Entity<SettingsPage>,
     pub accounts: Entity<AccountsSection>,
+    pub orin_account: Entity<OrinAccount>,
 }
 
 impl Workspace {

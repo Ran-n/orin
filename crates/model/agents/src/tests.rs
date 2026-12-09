@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:50:00.412454
-//+ Revised: 	2026/11/27 00:32:27.756269
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:50:00.412454
++ Revised: 	2026/12/02 16:35:24.911308
+*/
 
 //! The session's state in memory, with no adapter: what each message from an agent does to it.
 
@@ -17,17 +17,20 @@ use std::{
 };
 
 mod activity;
+mod commands;
 mod engine_panic;
 mod event_queue;
+mod images;
 mod late_updates;
 mod plan_updates;
 mod refusals;
-mod run_summary;
+mod replay;
 mod session_updates;
 mod shutdown;
 mod summary;
 mod thought;
 mod tool_limits;
+mod usage;
 mod wire;
 
 fn working() -> AgentSnapshot {

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/23 17:00:38.384567
-//+ Revised: 	2026/11/23 17:00:38.384567
+//+ Revised: 	2026/11/29 18:34:13.733009
 // -----------------------------------------------------------------------------
 
 //! How much of one tool call is kept: its output, its labels, and the files it names.
@@ -18,7 +18,7 @@ fn text(text: &str) -> Value {
 fn regression_long_output_is_cut_instead_of_ending_the_conversation() {
     // One large file or screenshot, kept twice, used to be past the whole conversation's limit.
     let mut state = working();
-    let huge = "x".repeat(super::super::state::MAX_TEXT_BYTES);
+    let huge = "x".repeat(2 * 1_024 * 1_024);
     updates::tool_update(
         &mut state,
         &json!({"toolCallId":"read","rawInput":{"path":huge},"rawOutput":{"exit":0,"stdout":huge}}),
@@ -29,7 +29,8 @@ fn regression_long_output_is_cut_instead_of_ending_the_conversation() {
     let output = call.raw_output.as_ref().unwrap();
     assert_eq!(output["exit"], 0, "short fields are kept");
     assert!(output["stdout"].as_str().unwrap().ends_with(CUT_MARK));
-    assert!(call.raw_bytes <= 2 * MAX_OUTPUT_BYTES + 1_024);
+    let kept = call.raw_input.as_ref().unwrap().to_string().len() + output.to_string().len();
+    assert!(kept <= 2 * MAX_OUTPUT_BYTES + 1_024, "{kept}");
 }
 
 #[test]
@@ -105,14 +106,6 @@ fn unit_labels_are_cut_and_ids_and_paths_too_long_are_refused() {
 }
 
 #[test]
-fn unit_a_title_counts_towards_the_conversation_size() {
-    let mut state = working();
-    let before = state.text_bytes();
-    updates::tool_update(&mut state, &json!({"toolCallId":"run","title":"Run tests"})).unwrap();
-    assert_eq!(state.text_bytes(), before + "Run tests".len());
-}
-
-#[test]
 fn regression_many_calls_cannot_grow_the_changed_files_without_end() {
     // Each path used to be compared with every known one, under the state lock the window polls.
     let mut state = working();
@@ -128,4 +121,39 @@ fn regression_many_calls_cannot_grow_the_changed_files_without_end() {
     assert_eq!(state.changed_files.len(), updates::MAX_CHANGED_FILES);
     let unique: std::collections::HashSet<_> = state.changed_files.iter().collect();
     assert_eq!(unique.len(), state.changed_files.len(), "each file once");
+}
+
+#[test]
+fn unit_a_long_diff_is_cut_within_the_call_budget() {
+    let mut state = working();
+    let long = "x".repeat(crate::limits::MAX_OUTPUT_BYTES);
+    let update = json!({"toolCallId":"edit","kind":"edit","content":[
+        {"type":"diff","path":"a.rs","oldText":long,"newText":long}]});
+    updates::tool_update(&mut state, &update).unwrap();
+    let diff = &state.tool_calls[0].diffs[0];
+    assert!(diff.len() <= crate::limits::MAX_OUTPUT_BYTES + 2 * crate::limits::CUT_MARK.len());
+    assert!(diff.old_text.ends_with(crate::limits::CUT_MARK));
+    assert!(diff.new_text.ends_with(crate::limits::CUT_MARK));
+    assert!(
+        state.tool_calls[0].shortened,
+        "a cut diff is noted as shortened"
+    );
+}
+
+#[test]
+fn regression_a_diff_whose_path_is_too_long_is_left_out_rather_than_cut() {
+    // The path was cut with the mark, and clicking it opened a file that doesn't exist.
+    let mut state = working();
+    let long = format!("/{}.rs", "d".repeat(crate::limits::MAX_PATH_BYTES));
+    let update = json!({"toolCallId":"edit","kind":"edit","content":[
+        {"type":"diff","path":long,"oldText":"a","newText":"b"},
+        {"type":"diff","path":"kept.rs","oldText":"a","newText":"b"},
+        {"type":"diff","oldText":"a","newText":"b"}]});
+    updates::tool_update(&mut state, &update).unwrap();
+    let paths: Vec<_> = state.tool_calls[0]
+        .diffs
+        .iter()
+        .map(|diff| diff.path.as_str())
+        .collect();
+    assert_eq!(paths, ["kept.rs"]);
 }

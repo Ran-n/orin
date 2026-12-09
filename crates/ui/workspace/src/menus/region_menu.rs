@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:18.995576
-//+ Revised: 	2026/11/25 19:51:10.895570
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:18.995576
++ Revised: 	2026/12/02 16:35:32.984320
+*/
 
 //! A region header's … menu: for Workbench's sidebar the view it shows, then Move left and
 //! Move right, and for the terminal where it docks. The arrow keys reach every entry once it is open,
@@ -11,6 +11,7 @@
 use super::entry::{Entry, Item};
 use crate::{keymap, regions::Step, shared::SharedAccess, workspace::Workspace};
 use gpui::App;
+use orin_settings::ConversationView;
 use orin_settings::{RegionId, SidebarView, TerminalDock};
 
 /// Each sidebar view's name and the action whose key shows it.
@@ -40,7 +41,21 @@ impl Workspace {
         if id == RegionId::Terminal {
             entries.push(self.dock_entry(dock, cx));
         }
+        if id == RegionId::Conversation {
+            entries.push(Entry::Separator);
+            entries.push(self.focus_view_entry(cx));
+        }
         entries
+    }
+
+    /// The focus view, checked while on, with its keys beside it.
+    fn focus_view_entry(&self, cx: &App) -> Entry {
+        let on = self.settings(cx).agent_chat.conversation_view == ConversationView::Focus;
+        let keys = keymap::shortcut_text("toggle_focus_view", cx);
+        let item = Item::new("region-menu-focus-view", "Focus view", |view, _, cx| {
+            view.toggle_focus_view(cx)
+        });
+        Entry::Item(item.checked(on).detail(keys).enabled(!self.closing(cx)))
     }
 
     /// Moves the terminal from its `current` dock to the other one.

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/11 17:35:23.881409
-//+ Revised: 	2026/11/24 07:47:44.217832
+//+ Revised: 	2026/11/29 18:34:14.004689
 // -----------------------------------------------------------------------------
 
 //! The names saved settings depend on, and snapshots surviving a save.
@@ -64,7 +64,7 @@ proptest! {
     #[test]
     fn property_snapshot_serde_roundtrip_preserves_message_text(text in ".{0,512}", provider_index in 0usize..3) {
         let mut state = AgentSnapshot::new(Provider::ALL[provider_index]);
-        state.messages.push(orin_agents::AgentMessage::new(orin_agents::MessageRole::Agent, text));
+        state.messages.push(orin_agents::AgentMessage::new(orin_agents::MessageRole::Agent, text).into());
         let encoded = serde_json::to_vec(&state).unwrap();
         prop_assert_eq!(serde_json::from_slice::<AgentSnapshot>(&encoded).unwrap(), state);
     }

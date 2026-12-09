@@ -1,17 +1,19 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:19:29.643898
-//+ Revised: 	2026/11/25 19:51:10.224569
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:19:29.643898
++ Revised: 	2026/12/02 16:35:31.917322
+*/
 
-//! Agent shortcuts: Ctrl+N opens + New agent, Ctrl+1 … Ctrl+9 select a row as listed (opening
+//! Agent shortcuts: Ctrl+N starts Orin (or opens + New agent to say why it can't), Ctrl+Shift+N
+//! starts a chat in its own window, Ctrl+1 … Ctrl+9 select a row as listed (opening
 //! its tab where agents have tabs), Ctrl+J goes to the next agent that needs you, and
-//! Ctrl+Shift+A shows Mission control's All agents. None of them takes the keyboard from the
-//! composer.
+//! Ctrl+Shift+A shows Mission control's All agents, and Ctrl+Shift+T reopens the session closed
+//! last. None of them takes the keyboard from the composer.
 
 use super::super::{
-    NewAgent, NextAgentNeedingYou, SelectAgent1, SelectAgent2, SelectAgent3, SelectAgent4,
-    SelectAgent5, SelectAgent6, SelectAgent7, SelectAgent8, SelectAgent9, ShowAllAgents,
+    NewAgent, NewChat, NextAgentNeedingYou, ReopenClosedSession, SelectAgent1, SelectAgent2,
+    SelectAgent3, SelectAgent4, SelectAgent5, SelectAgent6, SelectAgent7, SelectAgent8,
+    SelectAgent9, ShowAllAgents,
 };
 use super::regions::NEW_AGENT_ID;
 use crate::{
@@ -34,9 +36,11 @@ fn select_key<A: Action>(root: Div, cx: &mut Context<Workspace>, position: usize
 impl Workspace {
     pub(super) fn agent_keys(root: Div, cx: &mut Context<Self>) -> Div {
         let root = root
-            .on_action(
-                cx.listener(|view, _: &NewAgent, window, cx| view.open_new_agent_menu(window, cx)),
-            )
+            .on_action(cx.listener(|view, _: &NewAgent, window, cx| view.start_orin(window, cx)))
+            .on_action(cx.listener(|view, _: &NewChat, _, cx| view.new_chat(cx)))
+            .on_action(cx.listener(|view, _: &ReopenClosedSession, _, cx| {
+                view.agent_list.update(cx, AgentList::reopen_last)
+            }))
             .on_action(cx.listener(|view, _: &NextAgentNeedingYou, window, cx| {
                 view.select_next_needing_you(window, cx)
             }))
@@ -44,7 +48,7 @@ impl Workspace {
                 view.leave_page(window, cx);
                 strategy(view.settings(cx).layout.kind).show_all_agents(view, cx);
             }));
-        Self::select_keys(root, cx)
+        Self::composer_keys(Self::select_keys(root, cx), cx)
     }
 
     fn select_keys(root: Div, cx: &mut Context<Self>) -> Div {
@@ -60,7 +64,7 @@ impl Workspace {
     }
 
     fn select_listed(&mut self, position: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if position >= self.agent_list.read(cx).agents.len() {
+        if position >= self.agent_list.read(cx).project_count() {
             return;
         }
         self.agent_list
@@ -79,7 +83,7 @@ impl Workspace {
 
     /// Show the agent a shortcut just selected, where the layout shows conversations, and put
     /// the keyboard in its message box.
-    fn show_selected_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_selected_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_page(window, cx);
         self.reveal_conversation(window, cx);
         self.focus_selected_composer(window, cx);
@@ -110,6 +114,16 @@ impl Workspace {
 
     fn focus_selected_composer(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.agent_list.read(cx).focus_selected(window, cx);
+    }
+
+    /// Start Orin at once; when it can't start, + New agent's menu shows why.
+    fn start_orin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open = self.project_model.read(cx).project.is_some();
+        if !open || self.agent_list.read(cx).orin_block(cx).is_some() {
+            return self.open_new_agent_menu(window, cx);
+        }
+        self.leave_page(window, cx);
+        self.agent_list.update(cx, AgentList::launch_orin);
     }
 
     /// Open + New agent's menu, first bringing the agents region back when it is hidden or a page

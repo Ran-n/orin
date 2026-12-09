@@ -1,12 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/26 10:09:45.113738
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:31.511732
+*/
 
 //! Isolated UI-test protocol; input is cancellable and never controls the real cursor.
 
+mod account_state;
+mod agents_state;
 mod changes_state;
+mod chats_state;
 mod commands;
 mod reader;
 mod regions_state;
@@ -36,6 +39,10 @@ pub struct Request {
     pub height: Option<f32>,
     /// A shortcut such as `ctrl-b`, for the `key` command.
     pub keys: Option<String>,
+    /// Files for the `attach` and `drop_picture` commands, handed over as a drop would, and the one
+    /// path the next picker answers for `pick`.
+    #[serde(default)]
+    pub paths: Vec<std::path::PathBuf>,
 }
 
 pub struct Driver {

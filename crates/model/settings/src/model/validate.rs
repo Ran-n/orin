@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.257037
-//+ Revised: 	2026/11/25 19:50:55.248176
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.257037
++ Revised: 	2026/12/02 16:35:26.077136
+*/
 
 //! Checks that settings read from disk are ones Orin could have written.
 
@@ -43,24 +43,38 @@ impl WorkspaceSettings {
         self.validate_agent_options()?;
         self.validate_updates()?;
         self.validate_tools()?;
+        self.validate_launch()?;
         self.validate_editing()?;
         ensure!(is_known(&self.selected_provider), "selected_provider");
         Ok(())
     }
 
-    /// Find queries, keyboard shortcuts and the editor cursor.
+    /// Find queries, keyboard shortcuts, the account's username and the editor cursor.
     fn validate_editing(&self) -> Result<(), SettingsError> {
         ensure!(
             self.find.query.chars().count() <= MAX_FIND_QUERY,
             "find query",
         );
         ensure!(self.keymap.is_valid(), "keyboard shortcuts");
+        ensure!(self.account.is_valid(), "account");
         ensure!(
             self.keyboard_search.chars().count() <= MAX_FIND_QUERY,
             "keyboard search",
         );
         let cursor_fits = self.editor_cursor <= orin_project::MAX_FILE_BYTES;
         ensure!(cursor_fits, "editor cursor");
+        Ok(())
+    }
+
+    /// Each agent's launch: as many agents as options are kept for, each with what Orin could
+    /// have written. A name that isn't a variable's is kept as typed, and left out at the start.
+    fn validate_launch(&self) -> Result<(), SettingsError> {
+        let valid = self.agent_launch.len() <= MAX_AGENTS
+            && self
+                .agent_launch
+                .iter()
+                .all(|(agent, launch)| is_option_text(agent) && launch.is_valid());
+        ensure!(valid, "agent launch");
         Ok(())
     }
 
@@ -87,6 +101,8 @@ impl WorkspaceSettings {
             .position_scale
             .is_none_or(|scale| scale.is_finite() && scale > 0.0);
         ensure!(scaled, "window position scale");
+        let chat = self.chat_window.is_none_or(|place| place.is_valid());
+        ensure!(chat, "chat window");
         Ok(())
     }
 

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:34.238913
-//+ Revised: 	2026/11/23 16:00:46.553745
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:34.238913
++ Revised: 	2026/12/02 19:11:45.220610
+*/
 
 //! Custom assertions for the rendered tests, each checking one fact about what the window shows.
 
@@ -64,6 +64,16 @@ pub fn assert_shorter_than(state: &Value, id: &str, limit: f64) -> Result<()> {
 pub fn assert_screen(app: &mut AppDriver, state: &Value, name: &str) -> Result<()> {
     let capture = app.capture_settled()?;
     pixels::assert_real_pixels(&capture)?;
+    pixels::assert_visible_controls(&capture, state)?;
+    snapshots::assert_snapshot(name, &capture)
+}
+
+/// [`assert_screen`] for a window that is mostly background by design, such as Mission control
+/// with two tiles.
+#[cfg(feature = "agent-fixture")]
+pub fn assert_sparse_screen(app: &mut AppDriver, state: &Value, name: &str) -> Result<()> {
+    let capture = app.capture_settled()?;
+    pixels::assert_drawn_rows(&capture, pixels::SPARSE_ROWS)?;
     pixels::assert_visible_controls(&capture, state)?;
     snapshots::assert_snapshot(name, &capture)
 }

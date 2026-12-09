@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:45:43.835809
-//+ Revised: 	2026/11/24 07:46:54.031326
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:45:43.835809
++ Revised: 	2026/12/02 16:35:23.787102
+*/
 
 //! A deterministic offline ACP subprocess. Never invokes a model or vendor CLI.
 //!
@@ -19,7 +19,14 @@ use std::{
 };
 
 mod behavior;
+mod edits;
+mod handoff;
+mod reopen;
 mod session;
+mod usage;
+
+pub use reopen::REPLAYED;
+pub use usage::{CONTEXT_SIZE, PER_TURN};
 
 /// How many lines the `stream-lines` mode streams in one reply.
 pub const STREAMED_LINES: usize = 2_000;
@@ -32,6 +39,8 @@ const PARAGRAPH_LINES: usize = 5;
 
 struct Fixture {
     mode: String,
+    /// The engine the fixture speaks for (`ORIN_ACP_STAND_IN`), which names its models.
+    engine: String,
     cwd: PathBuf,
     prompt: Option<Value>,
     authenticated: bool,
@@ -40,6 +49,13 @@ struct Fixture {
     model: String,
     effort: String,
     mode_choice: String,
+    /// The last line of the conversation another engine handed over, when one was.
+    handed: Option<String>,
+    /// How many edit calls the fixture has made, which numbers the next one: each turn's edit is
+    /// a call of its own, as a real agent's are.
+    edits: usize,
+    /// The context its turns have used, in tokens, which each answered turn reports.
+    context_used: u64,
 }
 /// Speak ACP on stdin/stdout as the mode in `ORIN_ACP_FIXTURE_MODE` describes, until stdin ends.
 pub fn run() -> anyhow::Result<()> {
@@ -47,6 +63,7 @@ pub fn run() -> anyhow::Result<()> {
         return stay_as_child();
     }
     let mut fixture = Fixture::new()?;
+    log_test_value()?;
     for line in io::stdin().lock().lines() {
         let line = line?;
         if let Some(path) = env::var_os("ORIN_ACP_FIXTURE_LOG") {
@@ -56,6 +73,22 @@ pub fn run() -> anyhow::Result<()> {
             )?;
         }
         fixture.frame(serde_json::from_str(&line)?)?;
+    }
+    Ok(())
+}
+
+/// Write `ORIN_TEST_VALUE` into the log when both are set, so a test sees the environment the
+/// fixture was started with.
+fn log_test_value() -> anyhow::Result<()> {
+    if let (Some(path), Ok(value)) = (
+        env::var_os("ORIN_ACP_FIXTURE_LOG"),
+        env::var("ORIN_TEST_VALUE"),
+    ) {
+        let line = serde_json::json!({ "orin_test_value": value });
+        writeln!(
+            OpenOptions::new().create(true).append(true).open(path)?,
+            "{line}"
+        )?;
     }
     Ok(())
 }
@@ -75,22 +108,29 @@ fn stay_as_child() -> anyhow::Result<()> {
 impl Fixture {
     fn new() -> anyhow::Result<Self> {
         let mode = env::var("ORIN_ACP_FIXTURE_MODE").unwrap_or_else(|_| "permission".into());
+        let engine = env::var(crate::STAND_IN_ENV).unwrap_or_else(|_| "claude".into());
         Ok(Self {
+            model: session::first_model(&engine).into(),
+            engine,
             cwd: env::current_dir()?,
             prompt: None,
             // "expired" starts signed in and loses it once, at its first message.
             authenticated: mode == "expired",
             mode,
             unsupported: 0,
-            model: "fixture-fast".into(),
             effort: "low".into(),
             mode_choice: "ask".into(),
+            handed: None,
+            edits: 0,
+            context_used: 0,
         })
     }
     fn frame(&mut self, frame: Value) -> anyhow::Result<()> {
         match frame["method"].as_str() {
             Some("initialize") => self.initialize(frame["id"].clone())?,
             Some("session/new") => self.new_session(frame["id"].clone())?,
+            Some("session/load") => self.load_session(&frame)?,
+            Some("session/resume") => self.resume_session(&frame)?,
             Some("authenticate") => self.authenticate(frame["id"].clone())?,
             Some("session/prompt") => self.prompt(frame)?,
             Some("session/set_config_option") => self.set_config_option(frame)?,
@@ -152,13 +192,26 @@ impl Fixture {
         Ok(())
     }
 
-    fn tool(&self) -> Value {
+    /// The edit it asks to make: the whole file, before and after, as a real agent reports a
+    /// rewrite; the text before is empty when the file isn't there yet.
+    fn tool(&mut self) -> Value {
         let path = self.main_path();
-        json!({"sessionUpdate":"tool_call","toolCallId":"edit-1","title":"Update src/main.rs","kind":"edit","status":"pending",
-            "locations":[{"path":path}],"content":[{"type":"diff","path":path,"oldText":"","newText":new_text()}]})
+        let old_text = std::fs::read_to_string(&path).unwrap_or_default();
+        let id = self.next_edit();
+        json!({"sessionUpdate":"tool_call","toolCallId":id,"title":"Update src/main.rs","kind":"edit","status":"pending",
+            "locations":[{"path":path}],"content":[{"type":"diff","path":path,"oldText":old_text,"newText":new_text()}]})
     }
 
+    /// End the turn; an answered one first reports the context it used, as real adapters do.
     fn complete(&mut self, reason: &str) -> anyhow::Result<()> {
+        if reason == "end_turn" && self.prompt.is_some() {
+            self.grow_context()?;
+        }
+        self.finish(reason)
+    }
+
+    /// Answer the open prompt with `reason`, and nothing else.
+    fn finish(&mut self, reason: &str) -> anyhow::Result<()> {
         if let Some(id) = self.prompt.take() {
             reply(id, json!({"stopReason":reason}))?;
         }

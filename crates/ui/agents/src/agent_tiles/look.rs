@@ -1,12 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:28:12.081938
-//+ Revised: 	2026/11/25 19:51:04.118559
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:28:12.081938
++ Revised: 	2026/12/02 16:35:28.922721
+*/
 
 //! How a tile looks: a header with the status dot, task and state; the newest lines of activity;
-//! and a footer with the provider, changed files and turn time, or the question the agent is
-//! asking with its choices, or the first line of its failure.
+//! and a footer with the model, changed files and turn time, or the question the agent is asking
+//! with its choices, or the first line of its failure. Text that doesn't fit ends with "…".
 
 use super::{AgentTile, OpenTile, Shown};
 use crate::{
@@ -34,11 +34,21 @@ impl Render for AgentTile {
             .child(header(&self.shown))
             .child(activity(&self.shown))
             .child(self.footer(cx))
+            .children(self.unread.then(corner_dot))
             .child(measured(id, Availability::Enabled, &self.controls));
         let open =
             Rc::new(|_: &mut Self, _: &mut Window, cx: &mut Context<Self>| cx.emit(OpenTile));
         ringed(pressable_once(tile, theme::colors().text, cx, open))
     }
+}
+
+/// The unread dot, in the tile's top right corner.
+fn corner_dot() -> Div {
+    div()
+        .absolute()
+        .top(px(3.))
+        .right(px(3.))
+        .child(crate::agent_list::unread::unread_dot())
 }
 
 /// The tile with the keyboard on it: its border thickens into the ring and its padding gives way.
@@ -78,8 +88,8 @@ fn header(shown: &Shown) -> Div {
         .gap_2()
         .child(status_dot(shown.status))
         .child(
-            theme::clipped(shown.title.clone())
-                .flex_1()
+            theme::ellipsized(shown.title.clone())
+                .flex_grow()
                 .text_color(rgb(colors.text)),
         )
         .child(state_pill(shown.status))
@@ -158,5 +168,5 @@ pub(super) fn text_line(text: &str, size: f32, color: u32) -> Div {
     theme::row()
         .text_size(theme::scaled(size))
         .text_color(rgb(color))
-        .child(theme::clipped(text.to_owned()))
+        .child(theme::ellipsized(text.to_owned()).flex_grow())
 }

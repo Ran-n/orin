@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.769429
-//+ Revised: 	2026/11/26 07:06:48.581582
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.769429
++ Revised: 	2026/12/02 16:35:31.668069
+*/
 
 //! What the window does with each request from the test driver.
 
@@ -52,6 +52,9 @@ impl Workspace {
             "state" => reply(json!({"id": id, "ok": true, "state": self.driver_state(window, cx)})),
             "resize" => Self::resize_for_driver(request, window),
             "key" => Self::press_for_driver(request, window, cx),
+            "attach" => self.attach_for_driver(request, cx),
+            "pick" => Self::pick_for_driver(request, cx),
+            "drop_picture" => self.drop_picture_for_driver(request, cx),
             "quit" => {
                 done(id);
                 self.quitting.discard_edits = true;
@@ -76,6 +79,46 @@ impl Workspace {
             }
             _ => refuse(request.id, "Invalid keystroke."),
         }
+    }
+
+    /// Files dropped on the selected agent's message box, without a real drag: the system's drag
+    /// and drop can't be posted to a window that isn't on screen. They are read in the
+    /// background, so a test waits for their thumbnails to be drawn.
+    fn attach_for_driver(&mut self, request: &Request, cx: &mut Context<Self>) {
+        let list = self.agent_list.read(cx);
+        let Some(view) = list
+            .selected_session(cx)
+            .map(|index| list.agents[index].view.clone())
+        else {
+            refuse(request.id, "No agent is selected.");
+            return;
+        };
+        let paths = request.paths.clone();
+        view.update(cx, |view, cx| view.attach_paths(paths, cx));
+        done(request.id);
+    }
+
+    /// The next file or folder picker answers the request's one path without opening: the
+    /// system's picker can't be drawn or answered in a window that isn't on screen.
+    fn pick_for_driver(request: &Request, cx: &mut Context<Self>) {
+        match request.paths.as_slice() {
+            [path] => {
+                crate::folders::answer_next_pick(path.clone(), cx);
+                done(request.id);
+            }
+            _ => refuse(request.id, "Name one path for the picker."),
+        }
+    }
+
+    /// A picture dropped on the account's avatar, without a real drag, as `attach` does.
+    fn drop_picture_for_driver(&mut self, request: &Request, cx: &mut Context<Self>) {
+        let Some(path) = request.paths.first().cloned() else {
+            refuse(request.id, "Name the picture to drop.");
+            return;
+        };
+        self.orin_account
+            .update(cx, |account, cx| account.take_picture(path, cx));
+        done(request.id);
     }
 
     fn resize_for_driver(request: &Request, window: &mut Window) {

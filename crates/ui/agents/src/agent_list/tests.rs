@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.413794
-//+ Revised: 	2026/11/26 15:30:44.582602
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.413794
++ Revised: 	2026/12/02 16:35:28.686104
+*/
 
 //! The agents as a component: where sessions start, stale results, and what the list asks for.
 
@@ -112,7 +112,10 @@ fn component_a_failed_start_shows_why_and_shows_no_tab(cx: &mut TestAppContext) 
         list.set_folder(Some(folder(1)));
         list.launching = true;
         let started = AgentStarted {
-            generation: 1,
+            place: crate::shell_data::Workplace::Project(crate::shell_data::ShellFolder {
+                root: "project".into(),
+                generation: 1,
+            }),
             provider: Provider::Claude,
             result: Err(anyhow::anyhow!("no node")),
         };
@@ -169,10 +172,10 @@ fn regression_a_check_that_began_before_a_sign_in_is_not_kept(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn component_the_test_agent_stands_in_for_claude_alone(cx: &mut TestAppContext) {
+fn component_the_test_agent_stands_in_for_the_engines_named_alone(cx: &mut TestAppContext) {
     let (list, _, _) = list(cx);
     list.update(cx, |list, _| {
-        list.set_test_agent(PathBuf::from("fixture"));
+        list.set_test_agent(PathBuf::from("fixture"), vec![Provider::Claude]);
         let claude = &list.providers[0].1;
         assert!(claude.available);
         assert_eq!(claude.executable.as_deref(), Some("fixture".as_ref()));

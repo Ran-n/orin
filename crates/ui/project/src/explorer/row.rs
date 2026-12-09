@@ -6,7 +6,9 @@
 
 //! One row of the project tree: a file or folder, with its Git change, or a note in their place.
 //!
-//! Doesn't own: which rows there are (`explorer.rs`).
+//! Doesn't own: which rows there are (`explorer.rs`) or what a press on one does (`row/press.rs`).
+
+mod press;
 
 use super::{Explorer, TreeRow};
 use crate::{
@@ -19,11 +21,9 @@ use crate::{
     theme,
     widgets::empty_hint,
 };
-use gpui::{
-    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, SharedString, Stateful, Window,
-    div, prelude::*, rgb,
-};
+use gpui::{AnyElement, Context, Div, MouseButton, SharedString, Stateful, div, prelude::*, rgb};
 use orin_project::{Entry, FileStatus, GitStatus};
+use press::{menu_on_press, open_on_press};
 
 /// A row's padding before its indent, and how far each level is set in.
 const ROW_PADDING: f32 = 8.0;
@@ -72,24 +72,6 @@ fn entry_icon(entry: &Entry, state: FolderState) -> AnyElement {
 /// The entry's name, in the colour its Git state and selection give it.
 fn name_cell(entry: &Entry, git: Option<&GitStatus>, selection: Selection) -> Div {
     theme::clipped(entry.name.clone()).text_color(rgb(name_color(entry, git, selection)))
-}
-
-/// A press on an entry's row: a folder opens or closes, and a file is asked to open. The rest of
-/// a double click does nothing, or a folder would close and open again.
-fn open_on_press(
-    entry: &Entry,
-    cx: &Context<Explorer>,
-) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
-    let entry = entry.clone();
-    cx.listener(move |view, event: &MouseDownEvent, window, cx| {
-        // As with any control, a press of the mouse leaves the keyboard where it is.
-        window.prevent_default();
-        if event.click_count > 1 {
-            return;
-        }
-        view.cursor = Some(entry.relative_path.clone());
-        view.open_entry(&entry, cx)
-    })
 }
 
 /// A note as tall as an entry, where a folder's entries would be.
@@ -159,9 +141,10 @@ impl Explorer {
             .child(entry_icon(entry, state))
             .child(name_cell(entry, git, selection))
             .children(self.change_mark(entry, git))
-            .child(measured(id, !self.closing(cx), &self.controls))
+            .child(measured(id.clone(), !self.closing(cx), &self.controls))
             .when(cursor.is_selected(), |row| row.child(cursor_ring()))
             .on_mouse_down(MouseButton::Left, open_on_press(entry, cx))
+            .on_mouse_down(MouseButton::Right, menu_on_press(entry, id, cx))
             .into_any_element()
     }
 

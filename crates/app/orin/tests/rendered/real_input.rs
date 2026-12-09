@@ -1,15 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 11:25:44.308486
-//+ Revised: 	2026/11/26 15:30:42.810163
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 11:25:44.308486
++ Revised: 	2026/12/02 16:35:22.977182
+*/
 
 //! The real mouse and keyboard, for the few gestures only they can prove. Opt-in: it takes over the
 //! machine's input, so it starts only when asked for, and puts everything back when it ends.
 //!
 //! Doesn't own: what a test does with it (`real_flow.rs`).
 
-mod clipboard;
+pub mod clipboard;
+mod drop_files;
 mod gestures;
 
 use super::{

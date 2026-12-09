@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:39:09.619250
-//+ Revised: 	2026/11/24 07:49:09.187265
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:39:09.619250
++ Revised: 	2026/12/02 16:35:30.555281
+*/
 
 //! Platform text services use UTF-16; file buffers use validated UTF-8 offsets.
 
@@ -72,6 +72,10 @@ impl EntityInputHandler for TextEditor {
         cx: &mut Context<Self>,
     ) {
         let range = self.input_range(range);
+        if self.is_masked() {
+            self.compose_masked(range, text, cx);
+            return;
+        }
         let start = range.start;
         if self.try_replace(range, text, cx).is_err() {
             return;
@@ -110,6 +114,17 @@ fn inserted_selection(start: usize, text: &str, selected: Range<usize>) -> Range
 }
 
 impl TextEditor {
+    /// An input method's composition in a masked field: kept beside the buffer like typed text,
+    /// drawn as bullets, and marked so the commit replaces it. The caret stays at its end: a
+    /// selection inside the composition would point into bullets the method never drew.
+    fn compose_masked(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        let start = range.start;
+        if self.try_replace(range, text, cx).is_err() {
+            return;
+        }
+        self.marked = (!text.is_empty()).then(|| start..self.caret());
+    }
+
     fn input_range(&self, range: Option<Range<usize>>) -> Range<usize> {
         let text = self.buffer().text();
         range

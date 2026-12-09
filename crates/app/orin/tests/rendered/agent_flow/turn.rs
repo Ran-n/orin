@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 17:36:23.402417
-//+ Revised: 	2026/11/18 17:02:00.639112
+//+ Revised: 	2026/11/29 03:04:28.567031
 // -----------------------------------------------------------------------------
 
 //! One agent's turn at two window sizes: start it, ask for a change, approve the permission,
@@ -12,13 +12,16 @@ use crate::rendered::driver::AppDriver;
 use anyhow::{Context, Result, ensure};
 use std::fs;
 
+/// Longer than Windows' default double-click time (500 ms).
+const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(700);
+
 pub fn run() -> Result<()> {
     for (width, height) in [(1280, 800), (1000, 680)] {
         let mut app = AppDriver::start_with_agent()?;
         app.resize(width, height)?;
         start_the_agent(&mut app)?;
         let changed = approved_change(&mut app, width)?;
-        open_the_folded_run(&mut app)?;
+        fold_and_open_calls(&mut app)?;
         review_changed_file(&mut app)?;
         cancel_turn(&mut app, &changed)?;
         report(&mut app, width)?;
@@ -41,14 +44,14 @@ fn approved_change(app: &mut AppDriver, width: u32) -> Result<String> {
         fs::read_to_string(app.fixture_file("src/main.rs"))? == original,
         "agent wrote before explicit approval"
     );
-    // While the agent waits, the one action beside the message box is Stop. Controls are
-    // reported from the last painted frame, which can trail the session status.
-    let state = app.wait_for("a busy agent shows Stop in place of Send", |state| {
-        enabled(state, "agent-cancel") == Some(true) && !has(state, "agent-send")
+    // While the agent waits, Stop joins Send (off with nothing written, as Send then queues).
+    // Controls are reported from the last painted frame, which can trail the session status.
+    let state = app.wait_for("a busy agent shows Stop beside Send", |state| {
+        enabled(state, "agent-cancel") == Some(true) && enabled(state, "agent-send") == Some(false)
     })?;
     ensure!(
-        has(&state, "tool-look-1") && has(&state, "tool-out-edit-1"),
-        "a run waiting on permission is drawn open, with the waiting call's output"
+        has(&state, "tool-look-1") && has(&state, "diff-edit-1-0"),
+        "each call has its own line, and the change waiting on permission shows its diff"
     );
     capture(app, &state, &format!("agent-permission-{width}"))?;
     approve(app)?;
@@ -123,36 +126,27 @@ fn cancel_turn(app: &mut AppDriver, previous: &str) -> Result<()> {
     Ok(())
 }
 
-/// The change turn's two calls fold into one line; one click lists them, a second shows the
-/// edit's output, and a third folds the run again.
-fn open_the_folded_run(app: &mut AppDriver) -> Result<()> {
+/// The change turn's calls are a line each, as the extension for VS Code draws them: the read is
+/// folded and opens on a click; the change shows its diff and folds on a click.
+fn fold_and_open_calls(app: &mut AppDriver) -> Result<()> {
     let state = app.state()?;
-    let run = control_starting(&state, "tool-run-").context("the change turn's run line")?;
     ensure!(
-        !has(&state, "tool-look-1") && !has(&state, "tool-out-edit-1"),
-        "a finished run is folded to one line"
+        has(&state, "tool-look-1") && has(&state, "tool-edit-1"),
+        "each call has a line of its own"
     );
-    ensure!(has(&state, "thought-1"), "the reasoning is one line");
-    app.click(&run)?;
-    app.wait_for("the run lists its calls", |state| {
-        has(state, "tool-look-1") && has(state, "tool-edit-1") && !has(state, "tool-out-edit-1")
-    })?;
+    ensure!(
+        has(&state, "diff-edit-1-0") && has(&state, "thought-1"),
+        "the change shows its diff and the reasoning is one line"
+    );
     app.click("tool-edit-1")?;
-    app.wait_for("the call shows its output", |state| {
-        has(state, "tool-out-edit-1")
+    app.wait_for("the change folds", |state| !has(state, "diff-edit-1-0"))?;
+    // Past the double-click time: the second press of a double click does nothing.
+    std::thread::sleep(DOUBLE_CLICK);
+    app.click("tool-edit-1")?;
+    app.wait_for("the change opens again", |state| {
+        has(state, "diff-edit-1-0")
     })?;
-    app.click(&run)?;
-    app.wait_for("the run folds again", |state| !has(state, "tool-edit-1"))?;
     Ok(())
-}
-
-fn control_starting(state: &serde_json::Value, prefix: &str) -> Option<String> {
-    state["controls"]
-        .as_array()?
-        .iter()
-        .filter_map(|control| control["id"].as_str())
-        .find(|id| id.starts_with(prefix))
-        .map(str::to_owned)
 }
 
 /// A turn with a plan, a tool call between two parts of the reply, and a Markdown reply.

@@ -1,17 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:52:05.186137
-//+ Revised: 	2026/11/25 19:50:52.234371
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:52:05.186137
++ Revised: 	2026/12/02 16:35:23.666787
+*/
 
 //! What the adapter sends: answers to Orin's requests, updates, and requests of its own.
 
 use super::*;
 use crate::{
-    AuthMethod,
+    AuthMethod, Reopen,
     limits::{id_fits, label},
     permissions,
-    state::LimitReached,
+    reopen::REOPEN_FAILED,
     updates,
 };
 
@@ -19,6 +19,7 @@ use crate::{
 const MAX_AUTH_METHODS: usize = 16;
 /// JSON-RPC: the method isn't one this client implements.
 const METHOD_NOT_FOUND: i64 = -32601;
+const NO_LONGER_OFFERED: &str = "the agent no longer offers to open earlier sessions.";
 const INVALID_PERMISSION: &str =
     "The adapter supplied an invalid permission request; Orin cancelled it.";
 
@@ -40,10 +41,25 @@ impl Engine {
     /// A notification or request from the agent.
     fn call(&mut self, method: &str, frame: &Value) -> Result<()> {
         match method {
+            "session/update"
+                if self.handing_off() && updates::is_conversation(&frame["params"]) =>
+            {
+                Ok(())
+            }
             "session/update" => updates::apply_or_skip(&mut lock(&self.state), &frame["params"]),
+            "session/request_permission" if self.handing_off() => self.refuse_during_handoff(frame),
             "session/request_permission" => self.permission(frame),
             _ => self.unsupported(frame),
         }
+    }
+
+    /// The handoff only gives the conversation: nobody is there to approve a tool it asks for.
+    fn refuse_during_handoff(&mut self, frame: &Value) -> Result<()> {
+        let id = frame
+            .get("id")
+            .context("Permission request has no request id.")?;
+        tracing::info!(target: "orin::agents", "a tool asked for during the handoff was cancelled");
+        self.send(protocol::permission_response(id.clone(), None))
     }
 
     /// Requests get an error back; notifications nobody handles are dropped.
@@ -80,14 +96,50 @@ impl Engine {
             .take(MAX_AUTH_METHODS)
             .map(auth_method)
             .collect::<Result<Vec<_>>>()?;
-        lock(&self.state).auth_methods = methods;
+        let capabilities = &result["agentCapabilities"]["promptCapabilities"];
+        let images = capabilities["image"] == true;
+        let embedded = capabilities["embeddedContext"] == true;
+        let reopen = Reopen::announced(&result["agentCapabilities"]);
+        let mut state = lock(&self.state);
+        state.auth_methods = methods;
+        state.prompt_images = images;
+        state.prompt_embedded = embedded;
+        state.reopen = reopen;
+        drop(state);
+        tracing::debug!(target: "orin::agents", images, embedded, ?reopen, "agent capabilities read");
         self.open_session()
     }
 
+    /// Open the session: a new one, or the earlier one this engine was started to open again.
     pub(super) fn open_session(&mut self) -> Result<()> {
-        let id = self.allocate(Request::NewSession);
         self.deadline = Some(Instant::now() + NEW_SESSION_TIMEOUT);
-        self.send(protocol::new_session(&self.cwd, id))
+        match self.start.clone() {
+            Start::New => {
+                let id = self.allocate(Request::NewSession);
+                self.send(protocol::new_session(&self.cwd, id))
+            }
+            Start::Load(session) => self.open_again(session, Reopen::Load),
+            Start::Resume(session) => self.open_again(session, Reopen::Resume),
+        }
+    }
+
+    /// Ask for the earlier `session` with `session/load` or `session/resume`. The updates a load
+    /// replays carry its id, so the state takes it now; they build the conversation until the
+    /// load is answered.
+    fn open_again(&mut self, session: String, way: Reopen) -> Result<()> {
+        let mut state = lock(&self.state);
+        ensure!(state.reopen == way, "{REOPEN_FAILED}{NO_LONGER_OFFERED}");
+        state.session_id = Some(session.clone());
+        state.replaying = way == Reopen::Load;
+        drop(state);
+        tracing::info!(target: "orin::agents", ?way, "reopening an earlier agent session");
+        if way == Reopen::Load {
+            let id = self.allocate(Request::LoadSession);
+            self.send(protocol::load_session(&self.cwd, &session, id))
+        } else {
+            let id = self.allocate(Request::ResumeSession);
+            self.send(protocol::resume_session(&self.cwd, &session, id))
+        }
     }
 
     fn permission(&mut self, frame: &Value) -> Result<()> {
@@ -103,22 +155,13 @@ impl Engine {
         match received {
             Some(Ok(())) => return Ok(()),
             Some(Err(error)) => {
-                lock(&self.state).error = Some(refusal(&error));
-                tracing::warn!("cancelled an ACP permission request that can't be shown");
+                lock(&self.state).error = Some(INVALID_PERMISSION.into());
+                tracing::warn!(target: "orin::agents", %error, "cancelled an ACP permission request that can't be shown");
             }
             None => {}
         }
         self.send(protocol::permission_response(id.clone(), None))
     }
-}
-
-/// Why a permission request was cancelled, for the user: a limit of the conversation is no fault
-/// of the adapter's.
-fn refusal(error: &anyhow::Error) -> String {
-    if error.is::<LimitReached>() {
-        return error.to_string();
-    }
-    INVALID_PERMISSION.into()
 }
 
 fn auth_method(method: &Value) -> Result<AuthMethod> {

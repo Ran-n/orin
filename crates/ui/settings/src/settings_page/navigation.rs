@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/15 21:40:55.760091
-//+ Revised: 	2026/11/18 20:53:03.526423
+//+ Revised: 	2026/11/30 05:42:02.376712
 // -----------------------------------------------------------------------------
 
 //! The list of sections down the left side of the Settings page.
@@ -76,6 +76,7 @@ fn section_icon(section: SettingsSection) -> Icon {
     match section {
         SettingsSection::Appearance => Icon::Preview,
         SettingsSection::Accounts => Icon::Account,
+        SettingsSection::Agents => Icon::Agents,
         SettingsSection::Layout => Icon::ResetLayout,
         SettingsSection::Keyboard => Icon::Keyboard,
         SettingsSection::About => Icon::Info,

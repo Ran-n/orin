@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:52.307999
-//+ Revised: 	2026/11/25 19:51:07.007086
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:52.307999
++ Revised: 	2026/12/02 16:35:30.613671
+*/
 
 //! Enter, Tab and deletion. In a file, Enter keeps the indentation (one more level after an
 //! opener), Tab indents a multi-line selection, Shift+Tab outdents, and Backspace between an empty
@@ -18,11 +18,21 @@ use orin_editor::{
     delete_pair, indent_lines, indent_unit, line_ending, new_line_indent, outdent_lines, word_left,
     word_right,
 };
+use orin_settings::SendKey;
 
 impl TextEditor {
+    /// Whether Enter, with the modifiers of `press`, submits the prompt: plain Enter by default,
+    /// Ctrl+Enter (Cmd+Enter on macOS) once the owner chooses it.
+    fn submits(&self, press: &Press) -> bool {
+        match self.send_key {
+            SendKey::Enter => !press.shift,
+            SendKey::CtrlEnter => press.command && !press.shift,
+        }
+    }
+
     pub(super) fn edit(&mut self, press: Press, cx: &mut Context<Self>) -> bool {
         match press.key {
-            "enter" if !self.is_file() && !press.shift => cx.emit(EditorAction::Submit),
+            "enter" if !self.is_file() && self.submits(&press) => cx.emit(EditorAction::Submit),
             "enter" => self.new_line(cx),
             "tab" if press.shift && self.is_file() => self.outdent(cx),
             "tab" if !press.shift && self.is_file() => self.tab(cx),

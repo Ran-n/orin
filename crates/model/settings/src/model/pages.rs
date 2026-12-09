@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:48.127633
-//+ Revised: 	2026/11/24 07:47:57.252602
+//+ Revised: 	2026/11/30 05:42:02.038129
 // -----------------------------------------------------------------------------
 
 //! The pages shown in place of the regions, and the sections of Settings.
@@ -24,6 +24,8 @@ pub enum SettingsSection {
     #[default]
     Appearance,
     Accounts,
+    /// How Orin writes to agents, such as which files `@` offers.
+    Agents,
     Layout,
     /// The keyboard shortcuts, each changeable.
     Keyboard,
@@ -33,9 +35,10 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Appearance,
         Self::Accounts,
+        Self::Agents,
         Self::Layout,
         Self::Keyboard,
         Self::About,
@@ -46,6 +49,7 @@ impl SettingsSection {
         match self {
             Self::Appearance => "appearance",
             Self::Accounts => "accounts",
+            Self::Agents => "agents",
             Self::Layout => "layout",
             Self::Keyboard => "keyboard",
             Self::About => "about",
@@ -57,6 +61,7 @@ impl SettingsSection {
         match self {
             Self::Appearance => "Appearance",
             Self::Accounts => "Accounts",
+            Self::Agents => "Agents",
             Self::Layout => "Layout",
             Self::Keyboard => "Keyboard",
             Self::About => "About",

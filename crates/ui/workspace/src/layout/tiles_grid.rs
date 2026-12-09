@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:05.061861
-//+ Revised: 	2026/11/24 07:50:41.883973
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:05.061861
++ Revised: 	2026/12/02 16:35:32.151000
+*/
 
 //! Mission control's All agents grid as the shell assembles it: one tile per running session,
 //! in the order the agents list groups them (agents that need you first), in as many columns as
@@ -39,12 +39,13 @@ fn tiles_body(grid: Div, scroll: &ScrollHandle) -> AnyElement {
 }
 
 impl Workspace {
-    /// One tile per session, in the sessions' order; a closed session's tile goes with it.
+    /// One tile per session of the project, in the sessions' order; a closed session's tile goes
+    /// with it. Chats have windows of their own.
     pub fn sync_tiles(&mut self, cx: &mut Context<Self>) {
         let agents: Vec<Entity<AgentView>> = self
             .agent_list
             .read(cx)
-            .agents
+            .project_sessions()
             .iter()
             .map(|tab| tab.view.clone())
             .collect();
@@ -55,7 +56,14 @@ impl Workspace {
                 Some(at) => old.swap_remove(at),
                 None => self.new_tile(agent, cx),
             };
-            tile.update(cx, |tile, _| tile.index = index);
+            let unread = self.agent_list.read(cx).is_unread(index);
+            tile.update(cx, |tile, cx| {
+                tile.index = index;
+                if tile.unread != unread {
+                    tile.unread = unread;
+                    cx.notify();
+                }
+            });
             tiles.push(tile);
         }
         self.mission.tiles = tiles;

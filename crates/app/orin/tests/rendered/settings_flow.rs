@@ -1,14 +1,14 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:50.382582
-//+ Revised: 	2026/11/23 16:00:47.046088
+//+ Revised: 	2026/11/29 18:09:38.744473
 // -----------------------------------------------------------------------------
 
 //! Personalising the look from the Settings page, and resetting the layout there.
 
 use super::{
     assertions::*, driver::AppDriver, layout_flow::assert_regions_side_by_side,
-    pages::settings::font_list_open, state::*,
+    pages::settings::font_list_open, pixels, state::*,
 };
 use anyhow::{Result, ensure};
 use serde_json::Value;
@@ -37,6 +37,24 @@ fn personalize(app: &mut AppDriver) -> Result<String> {
     app.wait_for("larger text", |state| state["text_size"] == 15.0)?;
     let (font, _) = app.settings().choose_first_code_font()?;
     Ok(font)
+}
+
+/// Under the default theme the files listing and an open document share the window's ground,
+/// Gruvbox's hard `#1d2021`, so the side panels no longer look lighter than the editor.
+pub fn the_listing_and_the_editor_share_the_hard_gruvbox_ground() -> Result<()> {
+    let mut app = AppDriver::start()?;
+    app.wait_for("listed project", |state| {
+        has_control(state, "file:Cargo.toml")
+    })?;
+    app.click("file:Cargo.toml")?;
+    let state = app.wait_for("the document beside its listing", |state| {
+        has_control(state, "region-documents") && state["editor_text"].is_string()
+    })?;
+    let capture = app.capture_settled()?;
+    for region in ["region-review", "region-documents"] {
+        pixels::assert_ground(&capture, &state, region, pixels::HARD_GROUND)?;
+    }
+    app.shutdown()
 }
 
 pub fn gruvbox_dark_is_the_default_theme() -> Result<()> {

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:23.247522
-//+ Revised: 	2026/11/24 07:46:49.680190
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:23.247522
++ Revised: 	2026/12/02 16:35:23.599119
+*/
 
 //! The engine: one thread that owns a session's protocol, sends what the user asks for, and turns
 //! what the adapter answers into changes of the shared state.
@@ -28,7 +28,9 @@ mod responses;
 mod waiting;
 
 use super::{
-    AgentStatus, OptionTicket, protocol,
+    AgentStatus, OptionTicket, Start,
+    image_store::SessionImages,
+    protocol,
     state::{SharedState, lock},
 };
 use orin_process::ProcessTree;
@@ -42,7 +44,9 @@ const AUTHENTICATE_TIMEOUT: Duration = Duration::from_secs(120);
 const NEW_SESSION_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(super) enum Control {
-    Prompt(String),
+    Prompt(crate::Prompt),
+    /// The conversation another engine held, as context: neither it nor the reply is shown.
+    Handoff(String),
     Cancel,
     Permission(String, Option<String>),
     Authenticate(String),
@@ -69,7 +73,13 @@ pub(super) enum Event {
 enum Request {
     Initialize,
     NewSession,
+    /// An earlier session, opened again with its conversation replayed.
+    LoadSession,
+    /// An earlier session, gone on with without its conversation.
+    ResumeSession,
     Prompt,
+    /// A prompt whose turn is kept out of the conversation.
+    Handoff,
     Authenticate,
     SetConfig(OptionChange),
 }
@@ -87,6 +97,10 @@ pub(super) struct Engine {
     cleaned: bool,
     /// The error shown for a refused option change, cleared when a later change succeeds.
     option_error: Option<String>,
+    /// Where the images the user sends are moved once sent.
+    images: SessionImages,
+    /// How the next session opens: new, or an earlier one again; new once that one is open.
+    start: Start,
 }
 
 /// What an engine is built from: the adapter's process tree and the channels around it. The
@@ -100,6 +114,10 @@ pub(crate) struct EngineParts {
     pub cwd: String,
     /// How long the adapter may take to answer `initialize` (longer when npx downloads it).
     pub startup: Duration,
+    /// Where the images the user sends are moved once sent.
+    pub images: SessionImages,
+    /// A new session, or an earlier one opened again.
+    pub start: Start,
 }
 
 impl Engine {
@@ -116,6 +134,8 @@ impl Engine {
             deadline: Some(Instant::now() + parts.startup),
             cleaned: false,
             option_error: None,
+            images: parts.images,
+            start: parts.start,
         }
     }
 

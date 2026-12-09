@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.314113
-//+ Revised: 	2026/11/25 19:50:51.619787
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.314113
++ Revised: 	2026/12/02 16:35:22.841049
+*/
 
 //! Checks that the pixel assertions fail for the screens they exist to catch.
 
@@ -26,11 +26,9 @@ fn regression_a_control_the_app_says_is_cut_is_rejected() {
     let image = RgbImage::new(100, 100);
     let cut = |id: &str| serde_json::json!({"controls":[{"id":id,"x":96,"y":0,"width":4,"height":20,"clipped_x":true}]});
     assert!(assert_visible_controls(&image, &cut("agent-send")).is_err());
-    for id in [
-        "editor-tab:src/main.rs",
-        "close-mission-tab-1",
-        "agent-option-chip-model",
-    ] {
+    // A long model's chip shrinks to "…" and keeps its arrow; it is never cut.
+    assert!(assert_visible_controls(&image, &cut("agent-option-chip-model")).is_err());
+    for id in ["editor-tab:src/main.rs", "close-mission-tab-1"] {
         assert_visible_controls(&image, &cut(id)).unwrap_or_else(|error| panic!("{error:#}"));
     }
 }
@@ -114,12 +112,17 @@ fn menus_float_over_the_workspace_and_the_find_bar_does_not() {
     assert!(controls::is_container("find-bar"));
     assert!(controls::is_menu("agent-option-menu-model"));
     assert!(!controls::is_menu("project-menu-open"));
+    // Regression: the files row menu was missing, so its box overlapped its own entry.
+    assert!(controls::is_menu("file-menu"));
+    assert!(!controls::is_menu("file-mention"));
 }
 
 #[test]
 fn containers_hold_other_controls_but_region_menus_are_leaves() {
     assert!(controls::is_container("region-review"));
     assert!(controls::is_container("file:src/main.rs"));
+    assert!(controls::is_container("orin-account-card"));
+    assert!(!controls::is_container("orin-account-sign-in"));
     assert!(controls::is_container("recent-1"));
     assert!(!controls::is_container("region-menu-review"));
     assert!(!controls::is_container("open-settings"));
@@ -130,8 +133,12 @@ fn controls_inside_a_menu_are_not_its_chips_or_the_menu_itself() {
     assert!(controls::in_menu("account-menu-manage"));
     assert!(!controls::in_menu("find-next"));
     assert!(controls::in_menu("agent-option-model-fixture-deep"));
+    assert!(controls::in_menu("agent-model-group-codex"));
+    assert!(controls::in_menu("agent-model-codex-gpt-fixture-mini"));
     assert!(!controls::in_menu("tab-menu"));
     assert!(!controls::in_menu("agent-option-chip-model"));
+    assert!(controls::in_menu("file-mention"));
+    assert!(!controls::in_menu("file-menu"));
 }
 
 #[test]
@@ -144,4 +151,20 @@ fn areas_touching_within_two_pixels_do_not_overlap() {
         (0.0, 0.0, 10.0, 10.0),
         (5.0, 5.0, 10.0, 10.0)
     ));
+}
+
+#[test]
+fn unit_a_sparse_window_needs_fewer_drawn_pixels_but_never_none() {
+    let mut image = RgbImage::new(100, 100);
+    assert!(assert_drawn_rows(&image, SPARSE_ROWS).is_err(), "blank");
+    for y in 40..46 {
+        for x in 0..100 {
+            image.put_pixel(x, y, image::Rgb([200, 200, 200]));
+        }
+    }
+    assert!(
+        assert_real_pixels(&image).is_err(),
+        "too little for a full window"
+    );
+    assert_drawn_rows(&image, SPARSE_ROWS).unwrap_or_else(|error| panic!("{error:#}"));
 }

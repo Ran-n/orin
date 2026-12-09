@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:27:01.254950
-//+ Revised: 	2026/11/26 07:06:48.012279
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:27:01.254950
++ Revised: 	2026/12/02 16:35:33.585466
+*/
 
 //! Presentation state and event delivery for one native workspace window.
 
 mod assembly;
+mod chats;
 mod components;
 mod holding;
 mod opening;
@@ -15,7 +16,9 @@ mod project_detach;
 mod project_loading;
 #[cfg(test)]
 pub(crate) mod render_tests;
+mod review;
 mod saving;
+mod send_saves;
 mod session_actions;
 mod startup;
 mod ticking;
@@ -43,6 +46,8 @@ pub struct Startup {
     pub store: SettingsStore,
     pub settings: WorkspaceSettings,
     pub providers: Vec<(Provider, ProviderStatus)>,
+    /// Each engine's models as last read, for the model picker.
+    pub models: orin_agents::ModelCache,
     /// A problem found while loading settings, shown once the window is up.
     pub error: Option<String>,
     /// False when the existing settings file could not be read and must not be overwritten.
@@ -81,6 +86,8 @@ pub struct Workspace {
     pub mission: super::layout::MissionState,
     /// The terminal, wherever the layout puts it.
     pub terminal: Entity<super::terminal_panel::TerminalPanel>,
+    /// The chats' windows, each by its chat's folder.
+    pub chats: crate::chat_window::ChatWindows,
     /// What a quit does with unsaved edits, and the cleanup it started.
     pub quitting: crate::shutdown::Quitting,
     /// What waits for the user to continue from the banner, if anything.
@@ -107,6 +114,8 @@ pub struct Workspace {
     pub settings_page: Entity<super::settings_page::SettingsPage>,
     /// Settings › Accounts, drawn by the agents inside the Settings page.
     pub accounts: Entity<super::agent_list::AccountsSection>,
+    /// The optional Orin account: its sign-in and its requests' thread.
+    pub orin_account: Entity<super::orin_account::OrinAccount>,
     /// The open drop-down menu, if any, and what a chosen row leaves behind.
     pub menu: super::menus::MenuState,
     pub menu_focus: FocusHandle,
@@ -118,6 +127,10 @@ pub struct Workspace {
     pub update_bar: Entity<super::update_actions::UpdateBar>,
     /// This run is driven by the UI tests.
     pub test_driver: bool,
+    /// Where the keyboard was before Go to the message box took it there, to go back to.
+    pub return_focus: Option<FocusHandle>,
+    /// The saves held messages wait for, before they go to their agents.
+    pub send_saves: send_saves::SendSaves,
     /// The `--settings` file this run uses, so a restart after an update reopens it.
     pub settings_path: Option<PathBuf>,
 }

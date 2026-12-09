@@ -1,31 +1,27 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:54.090097
-//+ Revised: 	2026/11/18 12:57:34.569250
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:54.090097
++ Revised: 	2026/12/02 16:35:27.325510
+*/
 
 //! Settings › Accounts: checking each agent's sign-in and asking the window to start it in the
 //! terminal.
 
 use super::{AccountsEvent, AccountsSection};
 use crate::{
-    agent_list::AgentList, assets::Icon, controls::ControlSpec, shared::SharedAccess, theme,
-    widgets::setting,
+    agent_list::AgentList,
+    assets::Icon,
+    controls::ControlSpec,
+    shared::SharedAccess,
+    theme,
+    widgets::{section_heading, setting},
 };
-use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
+use gpui::{AnyElement, Context, prelude::*};
 use orin_agents::{Provider, accounts};
 
-/// The page's opening paragraph. A definite width lets it measure its wrapped height before layout.
-fn account_intro() -> Div {
-    div()
-        .w_full()
-        .whitespace_normal()
-        .text_color(rgb(theme::colors().muted))
-        .child(
-            "Orin has no account of its own. Each agent signs in with its own tool; this page \
-             shows what each agent reports and can start its sign-in in the terminal.",
-        )
-}
+/// What the Agent accounts heading says under its name.
+const AGENT_ACCOUNTS: &str = "Each agent signs in with its own command-line tool. Orin shows what \
+    each one reports and can start its sign-in in the terminal.";
 
 impl AccountsSection {
     /// Start `provider`'s own sign-in in the terminal, where the user answers its prompts; the
@@ -72,19 +68,21 @@ impl AccountsSection {
     }
 
     pub(super) fn account_settings(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let mut elements = vec![
-            account_intro().into_any_element(),
-            self.check_accounts_row(cx),
-        ];
-        elements.extend(Provider::ALL.map(|provider| self.account_card(provider, cx)));
-        elements.push(self.tool_folders_setting(cx));
-        elements
+        vec![self.agent_accounts(cx), self.tool_folders_setting(cx)]
     }
 
-    fn check_accounts_row(&self, cx: &Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .child(self.check_accounts_button(cx))
+    /// The Agent accounts heading, with Check again at its right end, over the agents' list.
+    fn agent_accounts(&self, cx: &Context<Self>) -> AnyElement {
+        let heading = section_heading(
+            "Agent accounts",
+            AGENT_ACCOUNTS,
+            Some(self.check_accounts_button(cx)),
+        );
+        theme::column()
+            .w_full()
+            .gap_3()
+            .child(heading)
+            .child(self.account_list(cx))
             .into_any_element()
     }
 

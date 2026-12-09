@@ -77,7 +77,9 @@ fn component_folders_toggle_and_files_are_asked_to_open(cx: &mut TestAppContext)
 
 /// A tree of `src` (open, holding `src/main.rs` and the open, empty `src/empty`), `unread` (open)
 /// and `README.md`.
-fn tree(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Explorer>, Entity<Shared>) {
+pub(super) fn tree(
+    cx: &mut TestAppContext,
+) -> (tempfile::TempDir, Entity<Explorer>, Entity<Shared>) {
     let root = tempfile::tempdir().unwrap();
     let shared = cx.new(|_| Shared::new(WorkspaceSettings::default(), None));
     let (sender, _receiver) = crate::events::channel();
@@ -269,7 +271,7 @@ impl gpui::Render for TreeAndArea {
 }
 
 /// A window that shows only the tree.
-struct Holder(Entity<Explorer>);
+pub(super) struct Holder(pub(super) Entity<Explorer>);
 
 impl gpui::Render for Holder {
     fn render(

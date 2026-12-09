@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.564562
-//+ Revised: 	2026/11/23 16:00:46.845485
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.564562
++ Revised: 	2026/12/02 16:35:22.616642
+*/
 
 //! Settings › Keyboard in the real window: Show All agents remapped to Ctrl+Alt+A runs from the
 //! new key in Mission control and no longer from the old one, survives a restart, and Reset puts
@@ -59,7 +59,7 @@ fn new_key_shows_all_agents(app: &mut AppDriver) -> Result<()> {
     app.wait_for("Mission control", |state| {
         state["layout"]["kind"] == "mission"
     })?;
-    app.click("start-claude")?;
+    app.click("start-orin")?;
     app.wait_for("the agent's tab", showing_agent)?;
     app.press("ctrl-shift-a")?;
     let state = app.state()?;

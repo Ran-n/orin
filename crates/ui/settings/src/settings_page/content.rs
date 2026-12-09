@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.329322
-//+ Revised: 	2026/11/24 07:48:56.449458
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.329322
++ Revised: 	2026/12/02 16:35:30.103595
+*/
 
 //! The page itself: the section list beside the open section, with its heading and settings.
 
@@ -26,6 +26,7 @@ impl Render for SettingsPage {
             return div().into_any_element();
         };
         self.keep_keyboard(window, cx);
+        self.listen_for_wrappers(window, cx);
         let content_width = content_column_width(window);
         tab_moves_focus(div())
             .flex()
@@ -99,7 +100,11 @@ impl SettingsPage {
     fn section_settings(&self, section: SettingsSection, cx: &Context<Self>) -> Vec<AnyElement> {
         match section {
             SettingsSection::Appearance => self.appearance_settings(cx),
-            SettingsSection::Accounts => vec![self.accounts.clone().into_any_element()],
+            SettingsSection::Accounts => vec![
+                self.orin_account.clone().into_any_element(),
+                self.accounts.clone().into_any_element(),
+            ],
+            SettingsSection::Agents => self.agents_settings(cx),
             SettingsSection::Layout => self.layout_settings(cx),
             SettingsSection::Keyboard => self.keyboard_settings(cx),
             SettingsSection::About => self.about_settings(cx),

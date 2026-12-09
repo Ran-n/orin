@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.622459
-//+ Revised: 	2026/11/25 19:50:51.334495
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.622459
++ Revised: 	2026/12/02 16:35:22.334956
+*/
 
 //! Choosing an agent's model, and finding it chosen again on the next start.
 
@@ -25,7 +25,7 @@ pub(crate) fn current(agent: &Value, option: &str) -> Option<String> {
 fn session_with_options() -> Result<(AppDriver, Value)> {
     let mut app = AppDriver::start_with_agent()?;
     app.resize(1280, 800)?;
-    app.click("start-claude")?;
+    app.click("start-orin")?;
     let state = app.wait_for("session options", |state| {
         session(state).is_some_and(|agent| agent["status"] == "Ready")
             && has(state, "agent-option-chip-model")

@@ -1,32 +1,32 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:38.133681
-//+ Revised: 	2026/11/25 19:50:51.961097
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:38.133681
++ Revised: 	2026/12/02 16:35:24.852253
+*/
 
-//! The live state of one agent session, shared between its threads, and the limits that
-//! keep a conversation bounded.
+//! The live state of one agent session, shared between its threads.
+//!
+//! A conversation has no length limit. Messages and tool calls are shared (`Arc`), so the
+//! snapshot a view takes copies pointers, not text, and a change copies only the entry it
+//! changes; each entry stays small because tool output is cut as it arrives (`limits.rs`), and a
+//! sent image's bytes wait in a file rather than here (`image_store.rs`).
 
-use super::{AgentMessage, AgentSnapshot, AgentStatus, MessageRole, Provider, tool_status};
-use anyhow::{Result, ensure};
+use super::{
+    AgentMessage, AgentSnapshot, AgentStatus, ConfigOption, ImageAttachment, MessageRole, Provider,
+    tool_status,
+};
 use std::{
     sync::{Arc, Mutex, MutexGuard},
     time::SystemTime,
 };
 
 pub(super) type SharedState = Arc<Mutex<AgentSnapshot>>;
-pub(super) const MAX_MESSAGES: usize = 1_000;
-pub(super) const MAX_TEXT_BYTES: usize = 2 * 1_024 * 1_024;
-pub(super) const MAX_TOOLS: usize = 1_000;
 pub(super) const MAX_PLAN_ENTRIES: usize = 200;
+/// The most slash commands kept of what an agent offers.
+pub(super) const MAX_COMMANDS: usize = 200;
 
 /// The stop reason of a turn the user cancelled, as ACP names it.
 const CANCELLED: &str = "cancelled";
-
-/// The conversation is as long as it may get, which is no fault of the agent's.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}; start a new session.")]
-pub(super) struct LimitReached(pub String);
 
 impl AgentSnapshot {
     pub fn new(provider: Provider) -> Self {
@@ -39,11 +39,21 @@ impl AgentSnapshot {
             plan: Vec::new(),
             pending_permissions: Vec::new(),
             changed_files: Vec::new(),
+            reviewed_files: Vec::new(),
             error: None,
             stop_reason: None,
             auth_methods: Vec::new(),
             config_options: Vec::new(),
             option_results: Vec::new(),
+            prompt_images: false,
+            prompt_embedded: false,
+            commands: Vec::new(),
+            context_window: None,
+            usage: None,
+            reopen: crate::Reopen::None,
+            replaying: false,
+            title: None,
+            agent_title: None,
         }
     }
 
@@ -52,6 +62,18 @@ impl AgentSnapshot {
             self.status,
             AgentStatus::Working | AgentStatus::WaitingPermission | AgentStatus::Cancelling
         )
+    }
+
+    /// The option that chooses the session's model, when the agent offers one.
+    pub fn model_option(&self) -> Option<&ConfigOption> {
+        self.config_options.iter().find(|option| option.is_model())
+    }
+
+    /// The user has sent the session a message, so it holds a conversation.
+    pub fn has_spoken(&self) -> bool {
+        self.messages
+            .iter()
+            .any(|message| message.role == MessageRole::User)
     }
 
     /// The session is open and between turns, so its options can change.
@@ -66,59 +88,41 @@ impl AgentSnapshot {
         self.pending_permissions.clear();
     }
 
-    pub(super) fn message(&mut self, role: MessageRole, text: &str) -> Result<()> {
-        self.ensure_text_fits(text)?;
+    pub(super) fn message(&mut self, role: MessageRole, text: &str) {
         if self.continues(role)
             && let Some(message) = self.messages.last_mut()
         {
+            let message = Arc::make_mut(message);
             message.text.push_str(text);
             // Reasoning that goes on hasn't ended, whatever came between its chunks.
             message.finished = None;
-            return Ok(());
+            return;
         }
-        self.start_message(role, text)
+        self.start_message(role, text);
     }
 
-    /// Everything the session shows, and `text`, stays within the conversation's size limit.
-    pub(super) fn ensure_text_fits(&self, text: &str) -> Result<()> {
-        ensure!(
-            self.text_bytes().saturating_add(text.len()) <= MAX_TEXT_BYTES,
-            LimitReached(format!(
-                "Conversation reached its {} MiB text limit",
-                MAX_TEXT_BYTES >> 20
-            ))
-        );
-        Ok(())
-    }
-
-    /// Whether the conversation can still take the user's `text`.
-    pub(super) fn ensure_room_for_prompt(&self, text: &str) -> Result<()> {
-        self.ensure_text_fits(text)?;
-        self.ensure_message_fits()
-    }
-
-    fn ensure_message_fits(&self) -> Result<()> {
-        ensure!(
-            self.messages.len() < MAX_MESSAGES,
-            LimitReached("Conversation reached its message limit".into())
-        );
-        Ok(())
-    }
-
-    fn start_message(&mut self, role: MessageRole, text: &str) -> Result<()> {
-        self.ensure_message_fits()?;
+    fn start_message(&mut self, role: MessageRole, text: &str) {
         self.finish_thought();
-        self.messages.push(AgentMessage {
+        self.messages.push(Arc::new(AgentMessage {
             started: Some(SystemTime::now()),
             ..AgentMessage::new(role, text)
-        });
-        Ok(())
+        }));
+    }
+
+    /// The user's message, with the images sent with it (their bytes already moved to files, see
+    /// `image_store.rs`). It always starts a message of its own: two messages the user sent are
+    /// never run together.
+    pub(super) fn user_message(&mut self, text: &str, images: Vec<ImageAttachment>) {
+        self.start_message(MessageRole::User, text);
+        if let Some(message) = self.messages.last_mut() {
+            // Just made, so no snapshot shares it yet: nothing is copied.
+            Arc::make_mut(message).attachments = images;
+        }
     }
 
     /// Say something about the session itself in the conversation.
-    pub(super) fn notice(&mut self, text: &str) -> Result<()> {
-        self.ensure_text_fits(text)?;
-        self.start_message(MessageRole::Notice, text)
+    pub(super) fn notice(&mut self, text: &str) {
+        self.start_message(MessageRole::Notice, text);
     }
 
     /// The turn is over, however it ended: the reasoning ends with it, and a call that got no
@@ -127,9 +131,10 @@ impl AgentSnapshot {
     /// [`Self::stop_leftover`]).
     pub(super) fn end_turn(&mut self) {
         self.finish_thought();
+        // Only the calls that change are copied: the others stay shared with older snapshots.
         for call in &mut self.tool_calls {
             if tool_status::is_running(&call.status) {
-                call.status = tool_status::STOPPED.to_owned();
+                Arc::make_mut(call).status = tool_status::STOPPED.to_owned();
             }
         }
     }
@@ -140,7 +145,7 @@ impl AgentSnapshot {
         let cancelled = !self.is_busy() && self.stop_reason.as_deref() == Some(CANCELLED);
         let call = &mut self.tool_calls[index];
         if cancelled && tool_status::is_running(&call.status) {
-            call.status = tool_status::STOPPED.to_owned();
+            Arc::make_mut(call).status = tool_status::STOPPED.to_owned();
         }
     }
 
@@ -151,7 +156,7 @@ impl AgentSnapshot {
             && message.role == MessageRole::Thought
             && message.finished.is_none()
         {
-            message.finished = Some(SystemTime::now());
+            Arc::make_mut(message).finished = Some(SystemTime::now());
         }
     }
 
@@ -168,20 +173,6 @@ impl AgentSnapshot {
             .last()
             .is_some_and(|message| message.role == role);
         same_speaker && role != MessageRole::User && !interrupted
-    }
-
-    pub(super) fn text_bytes(&self) -> usize {
-        let messages: usize = self.messages.iter().map(|message| message.text.len()).sum();
-        let tools: usize = self
-            .tool_calls
-            .iter()
-            .map(|tool| {
-                let content = tool.content.iter().map(String::len).sum::<usize>();
-                tool.title.len() + content + tool.raw_bytes
-            })
-            .sum();
-        let plan: usize = self.plan.iter().map(|entry| entry.content.len()).sum();
-        messages + tools + plan
     }
 }
 

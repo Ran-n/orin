@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 16:03:24.638358
-//+ Revised: 	2026/11/25 19:51:03.111473
+//+ Revised: 	2026/11/29 03:04:32.969632
 // -----------------------------------------------------------------------------
 
 //! What a tool call's IN and OUT rows say: the command or input it ran with, and what came back,
@@ -12,8 +12,9 @@ use orin_agents::ToolCall;
 use serde_json::Value;
 use std::path::Path;
 
-/// Output past this many lines is hidden until the block is expanded.
-pub const COLLAPSED_LINES: usize = 6;
+/// Input or output past this many lines is hidden until its row is opened: the extension for
+/// VS Code clips a row to 60 px, four lines of the code font.
+pub const COLLAPSED_LINES: usize = 4;
 /// So is output past this many characters: one long line of JSON would fill the window.
 pub const COLLAPSED_CHARS: usize = 600;
 

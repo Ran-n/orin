@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.360515
-//+ Revised: 	2026/11/26 07:06:48.323406
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.360515
++ Revised: 	2026/12/02 16:35:32.486341
+*/
 
 //! The rows a menu is made of, and how each is drawn.
 
@@ -13,8 +13,8 @@ use crate::{
     theme,
     workspace::Workspace,
 };
-use gpui::{AnyElement, Context, MouseButton, SharedString, Window, prelude::*, rgb};
-use look::{item_row, label, separator};
+use gpui::{AnyElement, Context, MouseButton, SharedString, Window, div, prelude::*, rgb};
+use look::{heading, item_row, label, separator};
 
 /// What choosing a menu entry does.
 pub(super) type MenuAction = Box<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>)>;
@@ -22,6 +22,8 @@ pub(super) type MenuAction = Box<dyn Fn(&mut Workspace, &mut Window, &mut Contex
 pub(super) enum Entry {
     Item(Item),
     Label(SharedString),
+    /// A group's name, greyed with the reason under it when the group can't be used.
+    Heading(Heading),
     Separator,
     Custom(AnyElement),
 }
@@ -67,6 +69,24 @@ pub(super) struct Item {
     availability: Availability,
     tooltip: Option<SharedString>,
     action: MenuAction,
+    /// An x at the row's right, shown on hover: its control id, tooltip and what it does.
+    remove: Option<Remove>,
+}
+
+/// The x of a row that can be taken out of its menu.
+pub(super) struct Remove {
+    pub id: String,
+    pub tooltip: SharedString,
+    pub action: MenuAction,
+}
+
+pub(super) struct Heading {
+    pub id: String,
+    pub text: SharedString,
+    pub availability: Availability,
+    /// A few muted words under the name, such as why the group can't be used.
+    pub note: Option<SharedString>,
+    pub tooltip: Option<SharedString>,
 }
 
 impl Entry {
@@ -91,6 +111,22 @@ impl Item {
         self.checked
     }
 
+    /// The control id, words, hover text and whether it can be chosen, as a test reads them.
+    #[cfg(test)]
+    pub(super) fn seen(&self) -> (&str, &str, Option<&str>, bool) {
+        (
+            &self.id,
+            &self.label,
+            self.tooltip.as_deref().map(|text| &**text),
+            self.availability.is_enabled(),
+        )
+    }
+
+    #[cfg(test)]
+    pub(super) fn detail_text(&self) -> Option<&str> {
+        self.detail.as_deref().map(|text| &**text)
+    }
+
     pub(super) fn new(
         id: impl Into<String>,
         label: impl Into<SharedString>,
@@ -105,7 +141,19 @@ impl Item {
             availability: Availability::Enabled,
             tooltip: None,
             action: Box::new(action),
+            remove: None,
         }
+    }
+
+    /// Give the row an x that does `action` without choosing the row.
+    pub(super) fn removable(mut self, remove: Remove) -> Self {
+        self.remove = Some(remove);
+        self
+    }
+
+    #[cfg(test)]
+    pub(super) fn remove_id(&self) -> Option<&str> {
+        self.remove.as_ref().map(|remove| remove.id.as_str())
     }
 
     pub(super) fn detail(mut self, detail: Option<impl Into<SharedString>>) -> Self {
@@ -134,7 +182,42 @@ impl Item {
     }
 }
 
+/// The hover group of a row with an x, which shows the x while the pointer is on the row.
+const ROW_GROUP: &str = "menu-row";
+
 impl Workspace {
+    /// A row's x: hidden until the row is hovered, and a press on it never chooses the row.
+    fn remove_button(&self, remove: Remove, cx: &Context<Self>) -> AnyElement {
+        let Remove {
+            id,
+            tooltip,
+            action,
+        } = remove;
+        let controls = self.menu_controls();
+        div()
+            .id(SharedString::from(id.clone()))
+            .relative()
+            .flex_shrink_0()
+            .invisible()
+            .group_hover(ROW_GROUP, |style| style.visible())
+            .rounded(theme::scaled(theme::RADIUS))
+            .hover(|style| style.bg(rgb(theme::colors().border)))
+            .tooltip(crate::controls::hint(tooltip))
+            .child(crate::controls::icon(
+                crate::assets::Icon::Close,
+                theme::colors().muted,
+            ))
+            .child(measured(id, Availability::Enabled, &controls))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |view, _, window, cx| {
+                    cx.stop_propagation();
+                    action(view, window, cx);
+                }),
+            )
+            .into_any_element()
+    }
+
     pub(super) fn menu_entry(
         &self,
         entry: Entry,
@@ -144,6 +227,13 @@ impl Workspace {
         match entry {
             Entry::Separator => separator(),
             Entry::Label(text) => label(&text),
+            Entry::Heading(group) => heading(&group)
+                .child(measured(
+                    group.id,
+                    group.availability,
+                    &self.menu_controls(),
+                ))
+                .into_any_element(),
             Entry::Custom(element) => element,
             Entry::Item(item) => self.menu_item(item, highlight, cx),
         }
@@ -151,11 +241,16 @@ impl Workspace {
 
     fn menu_item(&self, item: Item, highlight: Highlight, cx: &Context<Self>) -> AnyElement {
         let availability = item.availability;
-        let row = item_row(&item).child(measured(item.id.clone(), availability, &self.controls));
+        let controls = self.menu_controls();
+        let row = item_row(&item).child(measured(item.id.clone(), availability, &controls));
         if !availability.is_enabled() {
             return row.into_any_element();
         }
         let action = item.action;
+        let row = match item.remove {
+            Some(remove) => row.group(ROW_GROUP).child(self.remove_button(remove, cx)),
+            None => row,
+        };
         row.cursor_pointer()
             .when(highlight == Highlight::On, |row| {
                 row.bg(rgb(theme::colors().hover))

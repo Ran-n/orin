@@ -1,25 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.340627
-//+ Revised: 	2026/11/26 17:05:49.069278
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.340627
++ Revised: 	2026/12/02 16:35:28.532047
+*/
 
-//! Starting, following and stopping agent sessions.
+//! Starting, following and stopping agent sessions, in the open project or in a chat's own folder.
 
 use super::{
     AgentList, AgentListEvent, AgentStarted, AgentTab,
-    preferences::Preferences,
-    session_work::{
-        Start, UNSENT_DRAFT, report_start, stop_on_own_thread, stop_session, stop_unlisted,
-    },
+    session_work::{Start, report_start, stop_on_own_thread, stop_unlisted},
 };
-use crate::{
-    agent_view::{AgentAction, AgentView},
-    events::Event,
-    shared::SharedAccess,
-    shell_data::ShellFolder,
-};
-use gpui::{Context, Entity, prelude::*};
+use crate::{shared::SharedAccess, shell_data::Workplace};
+use gpui::Context;
 use orin_agents::{AgentSession, Provider};
 use std::{
     path::PathBuf,
@@ -29,180 +21,156 @@ use std::{
 pub const MAX_AGENT_SESSIONS: usize = 8;
 
 pub fn provider_id(provider: Provider) -> &'static str {
-    match provider {
-        Provider::Claude => "claude",
-        Provider::Codex => "codex",
-        Provider::Gemini => "gemini",
-    }
+    provider.id()
 }
 
-/// The session shown once the one at `closed` is gone and `left` remain: the same one, or the one
-/// that takes the closed one's place.
-fn selected_after_close(selected: usize, closed: usize, left: usize) -> usize {
-    let moved = usize::from(closed < selected);
-    (selected - moved).min(left.saturating_sub(1))
-}
+/// A session that has started, and the place it was started for.
+pub(super) type Started = (Workplace, AgentSession);
 
 impl AgentList {
     pub fn launch(&mut self, provider: Provider, cx: &mut Context<Self>) {
-        let Some(folder) = self.launchable_folder(provider, cx) else {
+        let Some(folder) = self.folder.clone() else {
             return;
         };
-        let sender = self.sender.clone();
+        if self.can_launch(provider, cx) {
+            self.start(provider, Workplace::Project(folder), cx);
+        }
+    }
+
+    /// Start `provider` in `place` off the UI thread; `false` when it could not be asked.
+    pub(super) fn start(
+        &mut self,
+        provider: Provider,
+        place: Workplace,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let start = Start {
             provider,
-            folder,
+            place,
             fixture: self.fixture_for(provider),
-            tool_path: self.environment.path.clone(),
+            launch: self.launch_settings(provider, cx),
+            again: orin_agents::Start::New,
+            title: None,
         };
+        self.submit_start(start, cx)
+    }
+
+    /// Hand `start` to a worker; `false` when none could take it.
+    pub(super) fn submit_start(&mut self, start: Start, cx: &mut Context<Self>) -> bool {
+        let sender = self.sender.clone();
         let submitted = self.submit(move || report_start(&start, &sender), cx);
         if submitted {
             self.launching = true;
             cx.notify();
         }
+        submitted
     }
 
-    /// The open folder, when `provider` may start in it now.
-    fn launchable_folder(&self, provider: Provider, cx: &Context<Self>) -> Option<ShellFolder> {
-        self.folder
-            .clone()
-            .filter(|_| self.can_launch(provider, cx))
-    }
-
-    /// The test fixture that stands in for `provider`, when one is set up for Claude.
-    fn fixture_for(&self, provider: Provider) -> Option<PathBuf> {
-        self.test_agent
-            .clone()
-            .filter(|_| provider == Provider::Claude)
+    /// The test fixture that stands in for `provider`, when one is set up for it.
+    pub(super) fn fixture_for(&self, provider: Provider) -> Option<PathBuf> {
+        self.test_agent.clone().filter(|_| self.stands_in(provider))
     }
 
     pub fn agent_ready(&mut self, started: AgentStarted, cx: &mut Context<Self>) {
         self.launching = false;
         let AgentStarted {
-            generation,
+            place,
             provider,
             result,
         } = started;
-        let current = self.is_current_folder(generation, cx);
+        let current = self.is_current_place(&place, cx);
         match result {
-            Ok(session) if current => self.add(provider, session, cx),
+            Ok(session) if current => self.add(provider, (place, session), cx),
             // The project changed while the agent was starting: it has nothing to work on.
-            Ok(session) => self.stop_stale(session, cx),
+            Ok(session) => self.stop_stale((place, session), cx),
             Err(error) if current => self.start_failed(provider, &error, cx),
-            Err(error) => tracing::warn!(%error, "Agent start failed in a folder since closed"),
+            Err(error) => {
+                tracing::warn!(%error, "Agent start failed in a folder since closed");
+                let reason = format!("{} could not start: {error:#}", provider.label());
+                // The project closed, so the banner has nothing to add.
+                let _unsaid = self.forget_replacement(reason, cx);
+            }
+        }
+        if current {
+            // A start, whatever came of it, lets the next session being brought back start.
+            self.restored_start_over();
+            self.restore_next(cx);
         }
         cx.notify();
     }
 
-    /// Whether the folder a start was made for is still the open one, and the list is not closing.
-    fn is_current_folder(&self, generation: u64, cx: &Context<Self>) -> bool {
-        self.folder
-            .as_ref()
-            .is_some_and(|folder| folder.generation == generation)
-            && !self.closing(cx)
+    /// Whether the place a start was made for is still wanted, and the list is not closing: a
+    /// chat's always is, a project's while its folder is the open one.
+    fn is_current_place(&self, place: &Workplace, cx: &Context<Self>) -> bool {
+        let wanted = match place {
+            Workplace::Chat(_) => true,
+            Workplace::Project(started) => self
+                .folder
+                .as_ref()
+                .is_some_and(|folder| folder.generation == started.generation),
+        };
+        wanted && !self.closing(cx)
     }
 
-    /// Stop a session that started for a folder no longer open, off the UI thread.
-    fn stop_stale(&mut self, session: AgentSession, cx: &mut Context<Self>) {
+    /// Stop a session that started for a place no longer wanted, off the UI thread; a chat's
+    /// folder goes with it.
+    pub(super) fn stop_stale(&mut self, (place, session): Started, cx: &mut Context<Self>) {
         let session = Arc::new(Mutex::new(session));
-        let kept = session.clone();
-        if !self.try_submit(move || stop_unlisted(&session), cx) {
+        let chat = place.chat().map(PathBuf::from);
+        let (kept, kept_chat) = (session.clone(), chat.clone());
+        if !self.try_submit(move || stop_unlisted(&session, chat.as_deref()), cx) {
             // Dropped here, it would stop on the UI thread.
-            stop_on_own_thread(kept);
+            stop_on_own_thread(kept, kept_chat);
         }
     }
 
     fn start_failed(&mut self, provider: Provider, error: &anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!(%error, "Agent start failed");
-        self.fail(
-            format!("{} could not start: {error:#}", provider.label()),
-            cx,
-        );
-    }
-
-    /// Give the started session a tab and show it.
-    fn add(&mut self, provider: Provider, session: AgentSession, cx: &mut Context<Self>) {
-        let tab = self.new_tab(provider, session, cx);
-        self.agents.push(tab);
-        let shown = self.agents.len() - 1;
-        self.edit_settings(cx, |settings| {
-            settings.active_session = shown;
-            settings.selected_provider = provider_id(provider).into();
-        });
-        cx.emit(AgentListEvent::Shown);
-        self.changed(cx);
-    }
-
-    /// The open project's folder, which the agents work in; empty without one.
-    fn open_root(&self) -> PathBuf {
-        self.folder
-            .as_ref()
-            .map(|folder| folder.root.clone())
-            .unwrap_or_default()
-    }
-
-    /// A tab for the session: its conversation view, which the list follows.
-    fn new_tab(
-        &self,
-        provider: Provider,
-        session: AgentSession,
-        cx: &mut Context<Self>,
-    ) -> AgentTab {
-        let session = Arc::new(Mutex::new(session));
-        let (handle, controls) = (session.clone(), self.controls.clone());
-        let view = cx.new(|cx| AgentView::new(handle, self.open_root(), controls, cx));
-        Self::follow(&view, cx);
-        AgentTab {
-            provider,
-            view,
-            session,
-            preferences: Preferences::default(),
-            pending_options: Vec::new(),
+        let reason = format!("{} could not start: {error:#}", provider.label());
+        if let Some(reason) = self.forget_replacement(reason, cx) {
+            self.fail(reason, cx);
         }
     }
 
-    /// Redraw when the conversation changes, and pass on the files it asks to show.
-    fn follow(view: &Entity<AgentView>, cx: &mut Context<Self>) {
-        cx.observe(view, |_, _, cx| cx.notify()).detach();
-        cx.subscribe(view, |_, _, action, cx| match action {
-            AgentAction::OpenFile(path) => cx.emit(AgentListEvent::ReviewChange(path.clone())),
-            AgentAction::OpenProjectFile(path) => cx.emit(AgentListEvent::OpenFile(path.clone())),
-        })
-        .detach();
-    }
-
-    /// Take the session at `index` off the list and stop it in the background. When the workers
-    /// are too busy to take the stop (the banner says so) it stays listed, so it can be closed
-    /// again, as is one with an unsent message. A stop that fails later is reported in the banner,
-    /// and the session tries once more to end its processes when it is dropped.
-    pub fn close(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(tab) = self.agents.get(index) else {
+    /// Give the started session a tab and show it: a project's in the project's column, a new
+    /// chat's in a window of its own.
+    fn add(&mut self, provider: Provider, (place, session): Started, cx: &mut Context<Self>) {
+        let Some(session) = self.carry_into((provider, &place), session, cx) else {
             return;
         };
-        // Closing would drop the message with the session.
-        if tab.view.read(cx).has_draft(cx) {
-            self.fail(UNSENT_DRAFT, cx);
-            return;
+        let mut tab = self.new_tab(provider, (place, session), cx);
+        let replaced = self.replaced_slot(provider, &mut tab, cx);
+        let chat = tab.chat().map(PathBuf::from);
+        let shown = replaced.unwrap_or_else(|| self.slot_for(&tab));
+        self.agents.insert(shown, tab);
+        self.edit_settings(cx, |settings| {
+            settings.selected_provider = provider_id(provider).into();
+        });
+        match chat {
+            Some(folder) if replaced.is_none() => cx.emit(AgentListEvent::ChatStarted(folder)),
+            Some(_) => {}
+            None => {
+                self.show_project_session(shown, cx);
+                self.note_restored(shown);
+                self.give_held_message(provider, shown, cx);
+            }
         }
-        let session = tab.session.clone();
-        let sender = self.sender.clone();
-        let submitted = self.submit(
-            move || {
-                if sender.send(Event::Stopped(stop_session(&session))).is_err() {
-                    tracing::debug!("Workspace closed during agent stop");
-                }
-            },
-            cx,
-        );
-        if !submitted {
-            return;
-        }
-        let selected = self.selected_session(cx).unwrap_or_default();
-        let closed = self.agents.remove(index);
-        cx.emit(AgentListEvent::Closed(closed.view.entity_id()));
-        let shown = selected_after_close(selected, index, self.agents.len());
-        self.edit_settings(cx, |settings| settings.active_session = shown);
         self.changed(cx);
+    }
+
+    /// Where a new tab goes: a project's after the project's others, before the chats; a chat's
+    /// at the end.
+    fn slot_for(&self, tab: &AgentTab) -> usize {
+        match tab.place {
+            Workplace::Project(_) => self.project_count(),
+            Workplace::Chat(_) => self.agents.len(),
+        }
+    }
+
+    /// Select the project's session at `index` and have its column shown.
+    fn show_project_session(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.edit_settings(cx, |settings| settings.active_session = index);
+        cx.emit(AgentListEvent::Shown);
     }
 
     /// Collect each session's news, then send or remember the choices that follow from it.
@@ -210,7 +178,13 @@ impl AgentList {
         for tab in &self.agents {
             tab.view.update(cx, |view, cx| view.poll(cx));
         }
+        self.follow_unread(cx);
+        self.step_switches(cx);
         self.apply_preferences(cx);
+        self.note_session_models(cx);
+        self.record_sessions(cx);
+        self.forget_unreopenable(cx);
+        self.continue_interrupted(cx);
         self.keep_pulsing(cx);
     }
 }

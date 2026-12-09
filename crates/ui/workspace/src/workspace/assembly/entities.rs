@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 10:05:00.000000
-//+ Revised: 	2026/11/21 19:21:56.680754
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 10:05:00.000000
++ Revised: 	2026/12/02 16:35:33.676506
+*/
 
 //! Creating each component entity from the shared base: the shell, the project and the agents,
 //! in the order the shell always used.
@@ -44,7 +44,12 @@ pub(super) fn build(base: &Base, setup: AgentSetup, cx: &mut Context<Workspace>)
     let terminal = shell::terminal(base, setup.environment.path.clone(), cx);
     let project = project::build(base, cx);
     let agents = agents::build(base, setup.providers, setup.environment, cx);
-    let settings_page = shell::settings_page(base, &agents.accounts, update_bar.clone(), cx);
+    let orin_account = shell::orin_account(base, cx);
+    let sections = shell::Sections {
+        orin_account: &orin_account,
+        accounts: &agents.accounts,
+    };
+    let settings_page = shell::settings_page(base, sections, update_bar.clone(), cx);
     Components {
         update_bar,
         terminal,
@@ -57,5 +62,6 @@ pub(super) fn build(base: &Base, setup: AgentSetup, cx: &mut Context<Workspace>)
         changes: project.changes,
         settings_page,
         accounts: agents.accounts,
+        orin_account,
     }
 }

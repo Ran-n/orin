@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.454730
-//+ Revised: 	2026/11/26 10:09:45.167116
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.454730
++ Revised: 	2026/12/02 16:35:31.585324
+*/
 
 //! The review's Changes tab as the test driver reads it: the open review tab, the listed files
 //! with their counts, the chosen one, its diff, and the reason when one couldn't be read.
@@ -28,7 +28,7 @@ impl Workspace {
         let files: Vec<Value> = changes
             .files
             .iter()
-            .map(|file| json!({"path": slashed(&file.path), "change": change_state(file.change)}))
+            .map(|file| json!({"path": slashed(&file.path), "change": change_state(file.change), "accepted": changes.is_accepted(file)}))
             .collect();
         json!({
             "open_review_tab": self.open_review_tab(cx).key(),
@@ -38,6 +38,7 @@ impl Workspace {
                 "chosen": changes.chosen_file().map(|file| slashed(&file.path)),
                 "diff_text": changes.diff_text,
                 "error": changes.error,
+                "decision": changes.decision_note(),
             }
         })
     }

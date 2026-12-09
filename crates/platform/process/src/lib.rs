@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:20.421592
-//+ Revised: 	2026/11/26 19:42:17.814526
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:20.421592
++ Revised: 	2026/12/02 18:29:54.519505
+*/
 
 //! Process ownership shared by the shell PTY and structured agent transports.
 
@@ -11,6 +11,7 @@ pub mod cancel;
 pub mod capture;
 pub mod dll;
 pub mod ended;
+pub mod exit;
 pub mod launch;
 mod outcome;
 pub mod own_thread;

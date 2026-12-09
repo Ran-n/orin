@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/24 11:25:46.362112
-//+ Revised: 	2026/11/24 11:25:46.362112
+//+ Revised: 	2026/11/29 18:34:14.413743
 // -----------------------------------------------------------------------------
 
 //! A conversation from the keyboard: its folded lines, the links of a reply, and the ring.
@@ -12,6 +12,7 @@ use super::{
 };
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use orin_agents::{AgentMessage, AgentStatus, MessageRole};
+use std::sync::Arc;
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 #[gpui::test]
@@ -21,7 +22,10 @@ fn regression_folded_reasoning_opens_from_the_keyboard(cx: &mut TestAppContext) 
     thinking.messages = vec![
         AgentMessage::new(MessageRole::User, "fix it"),
         AgentMessage::new(MessageRole::Thought, "weighing it"),
-    ];
+    ]
+    .into_iter()
+    .map(Arc::new)
+    .collect();
     show(&view, thinking, cx);
     cx.update(|window, _| window.focus_next());
     cx.simulate_keystrokes("enter");
@@ -41,7 +45,10 @@ fn component_every_link_of_a_reply_opens_from_the_keyboard(cx: &mut TestAppConte
 
 - [c](c.rs)
 ";
-    replied.messages = vec![AgentMessage::new(MessageRole::Agent, reply)];
+    replied.messages = vec![AgentMessage::new(MessageRole::Agent, reply)]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
     show(&view, replied, cx);
     let opened = Rc::new(RefCell::new(Vec::new()));
     let seen = opened.clone();
@@ -68,7 +75,10 @@ fn component_every_link_of_a_reply_opens_from_the_keyboard(cx: &mut TestAppConte
 fn component_the_ring_does_not_move_the_line_it_surrounds(cx: &mut TestAppContext) {
     let (view, cx) = conversation(cx);
     let mut thinking = snapshot(AgentStatus::Ready);
-    thinking.messages = vec![AgentMessage::new(MessageRole::Thought, "weighing it")];
+    thinking.messages = vec![AgentMessage::new(MessageRole::Thought, "weighing it")]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
     show(&view, thinking, cx);
     let place = |view: &Entity<AgentView>, cx: &mut VisualTestContext| {
         view.read_with(cx, |view, _| {

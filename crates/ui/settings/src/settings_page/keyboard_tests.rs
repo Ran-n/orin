@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.488264
-//+ Revised: 	2026/11/28 19:06:39.248995
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.488264
++ Revised: 	2026/12/02 16:35:30.159693
+*/
 
 //! Settings › Keyboard as a component: what a key press means while recording, recording a key
 //! saves and binds it, a bare letter is refused, a taken key waits for Use here, and Reset puts
@@ -17,6 +17,7 @@ fn page(cx: &mut TestAppContext) -> (Entity<SettingsPage>, Entity<Shared>) {
     let shared = cx.new(|_| Shared::new(WorkspaceSettings::default(), None));
     let window_focus = cx.update(|cx| cx.focus_handle());
     let parts = PageParts {
+        orin_account: cx.new(|_| gpui::Empty).into(),
         accounts: cx.new(|_| gpui::Empty).into(),
         updates: cx.new(|_| gpui::Empty).into(),
         window_focus,
@@ -129,7 +130,7 @@ fn component_use_here_moves_a_taken_key(cx: &mut TestAppContext) {
 fn component_reset_puts_the_defaults_back(cx: &mut TestAppContext) {
     let (page, shared) = page(cx);
     record(&page, "larger_text", "ctrl-alt-l", cx);
-    record(&page, "show_files", "ctrl-alt-f", cx);
+    record(&page, "show_files", "ctrl-alt-g", cx);
     page.update(cx, |page, cx| page.reset_shortcut("larger_text", cx));
     cx.update(|cx| assert_eq!(keymap::keys("larger_text", cx).len(), 2, "both defaults"));
     page.update(cx, |page, cx| page.reset_all_shortcuts(cx));
@@ -144,11 +145,11 @@ fn component_recording_takes_the_key_before_the_shortcuts(cx: &mut TestAppContex
     let (page, shared) = page(cx);
     let window = cx.add_window_view(|_, _| gpui::Empty).1;
     page.update(window, |page, cx| page.start_recording("show_files", cx));
-    window.simulate_keystrokes("ctrl-alt-f");
+    window.simulate_keystrokes("ctrl-alt-g");
     shared.read_with(window, |shared, _| {
         assert_eq!(
             shared.settings.keymap.overrides["show_files"],
-            ["ctrl-alt-f"]
+            ["ctrl-alt-g"]
         );
     });
 }
@@ -166,6 +167,7 @@ fn component_the_search_is_remembered_and_restored(cx: &mut TestAppContext) {
     assert_eq!(saved.keyboard_search, "agent");
     let restored = cx.new(|_| Shared::new(saved, None));
     let parts = PageParts {
+        orin_account: cx.new(|_| gpui::Empty).into(),
         accounts: cx.new(|_| gpui::Empty).into(),
         updates: cx.new(|_| gpui::Empty).into(),
         window_focus: cx.update(|cx| cx.focus_handle()),
@@ -210,10 +212,10 @@ fn regression_reset_asks_before_taking_a_key_back(cx: &mut TestAppContext) {
     // Reset gave the default back while another action kept it: two actions, one key.
     let (page, _shared) = page(cx);
     let default = defaults("new_agent");
-    record(&page, "new_agent", "ctrl-shift-n", cx);
+    record(&page, "new_agent", "ctrl-alt-n", cx);
     record(&page, "show_all_agents", &default[0], cx);
     page.update(cx, |page, cx| page.reset_shortcut("new_agent", cx));
-    cx.update(|cx| assert_eq!(keymap::keys("new_agent", cx), ["ctrl-shift-n"]));
+    cx.update(|cx| assert_eq!(keymap::keys("new_agent", cx), ["ctrl-alt-n"]));
     page.read_with(cx, |page, _| {
         let clash = page.keyboard.clash.as_ref().expect("it asks first");
         assert_eq!(

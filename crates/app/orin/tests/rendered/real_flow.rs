@@ -1,14 +1,38 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 11:25:44.243487
-//+ Revised: 	2026/11/24 13:11:27.188876
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 11:25:44.243487
++ Revised: 	2026/12/02 16:35:22.909908
+*/
 
 //! What only the real mouse and keyboard can prove: Windows' own move and resize loops, and where
 //! the real cursor and the modifiers' state are read rather than the message. One test per gesture.
 
+mod account_form;
+#[cfg(feature = "agent-fixture")]
+mod agent_row_menu;
+#[cfg(feature = "agent-fixture")]
+mod composer_key;
+mod drop_picture;
+mod file_menu;
+#[cfg(feature = "agent-fixture")]
+mod orin_model;
+#[cfg(feature = "agent-fixture")]
+mod paste_image;
 mod window_gestures;
 
+pub use account_form::the_account_form_takes_tab_and_a_typed_password;
+#[cfg(feature = "agent-fixture")]
+pub use agent_row_menu::a_right_click_on_an_agent_row_opens_its_menu;
+#[cfg(feature = "agent-fixture")]
+pub use composer_key::ctrl_shift_i_moves_the_keyboard_to_the_box_and_back;
+pub use drop_picture::a_picture_dropped_on_the_avatar_is_taken;
+pub use file_menu::a_right_click_on_a_files_row_opens_its_menu;
+#[cfg(feature = "agent-fixture")]
+pub use orin_model::{
+    ctrl_n_starts_orin_and_a_click_moves_it_to_claude, ctrl_shift_n_opens_a_chat_window,
+};
+#[cfg(feature = "agent-fixture")]
+pub use paste_image::a_pasted_screenshot_is_attached;
 pub use window_gestures::*;
 
 use super::{

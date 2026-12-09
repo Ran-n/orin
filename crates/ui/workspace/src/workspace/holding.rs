@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:03:03.978204
-//+ Revised: 	2026/11/25 19:51:11.839522
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:03:03.978204
++ Revised: 	2026/12/02 16:35:33.786088
+*/
 
 //! What waits for the user to say go on: quitting with unsaved edits, or leaving a folder whose
 //! agents are in the middle of a turn. The error banner says what holds it up and offers the way
@@ -105,7 +105,7 @@ impl Workspace {
     /// Once no agent works any more, nothing holds the folder; the user changes it when they like.
     pub(crate) fn release_finished_agents(&mut self, cx: &mut Context<Self>) {
         let folder = matches!(self.held_in_banner(cx), Some(Held::FolderChange(_)));
-        if folder && !self.agent_list.read(cx).busy(cx) {
+        if folder && !self.agent_list.read(cx).project_busy(cx) {
             self.release(cx);
         }
     }

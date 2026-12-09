@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:17:22.890552
-//+ Revised: 	2026/11/24 04:30:06.897679
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:17:22.890552
++ Revised: 	2026/12/02 16:35:25.632309
+*/
 
 //! Turning off the content filters a repository's own config names.
 //!
@@ -77,6 +77,11 @@ pub(super) fn disable(command: &mut Command, settings: &[u8]) -> Result<(), Proj
         }
     }
     Ok(())
+}
+
+/// Whether the repository's own config has a say in any filter.
+pub(super) fn names_untrusted(settings: &[u8]) -> bool {
+    !untrusted_drivers(settings).is_empty()
 }
 
 /// The filters a repository's own config has a say in. One Git LFS extension in it makes that all

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/25 13:56:47.631165
-//+ Revised: 	2026/11/25 19:50:52.514253
+//+ Revised: 	2026/11/29 18:34:13.929359
 // -----------------------------------------------------------------------------
 
 //! Tool call updates that arrive after their turn has ended.
@@ -27,7 +27,7 @@ fn statuses_after_late_updates(mut state: AgentSnapshot) -> Vec<String> {
     state
         .tool_calls
         .into_iter()
-        .map(|call| call.status)
+        .map(|call| call.status.clone())
         .collect()
 }
 

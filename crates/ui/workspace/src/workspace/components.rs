@@ -1,16 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:30.115484
-//+ Revised: 	2026/11/25 19:51:11.783907
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:30.115484
++ Revised: 	2026/12/02 16:35:33.757966
+*/
 
 //! What the shell tells its components about the window, and what it does when they ask.
 
-use super::Workspace;
+use super::{Workspace, chats::WindowPress};
 use crate::{
     agent_list::{AccountsEvent, AgentListEvent, ProjectLoad},
-    changes::SelectedAgent,
-    menus::{Menu, MenuPress},
+    menus::Menu,
     terminal_panel::ShellFolder,
 };
 use gpui::{Context, Window};
@@ -49,10 +48,7 @@ impl Workspace {
         let list = self.agent_list.read(cx);
         let agent = list.selected_session(cx).map(|selected| {
             let view = &list.agents[selected].view;
-            SelectedAgent {
-                session: view.entity_id(),
-                changed_files: view.read(cx).snapshot.changed_files.clone(),
-            }
+            super::review::selected_agent(view.entity_id(), view.read(cx))
         });
         self.changes
             .update(cx, |changes, cx| changes.set_agent(agent, cx));
@@ -73,7 +69,7 @@ impl Workspace {
         self.terminal
             .update(cx, |terminal, _| terminal.set_folder(folder));
         self.agent_list
-            .update(cx, |list, _| list.set_folder(agents));
+            .update(cx, |list, cx| list.open_folder(agents, cx));
     }
 
     pub fn open_settings(
@@ -119,10 +115,32 @@ impl Workspace {
                 .update(cx, |changes, _| changes.forget_session(*session)),
             AgentListEvent::OpenFile(path) => self.select_file(path.clone(), cx),
             AgentListEvent::ReviewChange(path) => self.review_change(path.clone(), cx),
-            AgentListEvent::ToggleMenu { menu, anchor } => {
-                self.toggle_menu(MenuPress::new(menu.clone(), anchor), window, cx)
+            AgentListEvent::ToggleMenu {
+                menu,
+                anchor,
+                window: pressed,
+            } => {
+                let press = WindowPress {
+                    menu,
+                    anchor,
+                    window: *pressed,
+                };
+                self.toggle_menu_in(press, window, cx)
             }
             AgentListEvent::OpenSettings(section) => self.open_settings(*section, window, cx),
+            AgentListEvent::ChatStarted(folder) => self.chat_started(folder.clone(), cx),
+            AgentListEvent::ChatEnded(folder) => self.chat_ended(folder, cx),
+            AgentListEvent::ShowChat(folder) => self.show_chat(folder, cx),
+            AgentListEvent::UndoChange { session, undo } => {
+                self.undo_one_change(*session, undo.clone(), cx)
+            }
+            // The file and what the agent's edits still undo changed: Changes reads both again.
+            AgentListEvent::SaveBeforeSend(session) => self.save_before_send(*session, cx),
+            AgentListEvent::Reverted(_) => {
+                self.sync_selected_agent(cx);
+                self.changes
+                    .update(cx, |changes, cx| changes.change_undone(cx));
+            }
         }
     }
 }

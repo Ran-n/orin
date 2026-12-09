@@ -21,6 +21,7 @@ orin-agents.workspace = true
 orin-editor.workspace = true
 orin-markdown.workspace = true
 orin-process.workspace = true
+orin-project.workspace = true
 orin-settings.workspace = true
 serde_json.workspace = true
 

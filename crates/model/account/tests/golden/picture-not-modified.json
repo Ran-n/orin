@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/account/picture",
+    "token": "<token>",
+    "if_none_match": "7"
+  },
+  "response": {
+    "status": 304,
+    "body": null
+  }
+}

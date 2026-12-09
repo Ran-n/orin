@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/23 17:22:37.060356
-//+ Revised: 	2026/11/25 19:51:04.009023
+//+ Revised: 	2026/11/29 18:34:14.591921
 // -----------------------------------------------------------------------------
 
 //! A tile as a component: opening it from the keyboard, the turn time it shows, and the approval it
@@ -52,7 +52,7 @@ fn regression_a_tile_made_mid_turn_shows_the_whole_turns_time(cx: &mut TestAppCo
     agent(cx).update(cx, |view, _| {
         let mut message = AgentMessage::new(MessageRole::User, "fix it");
         message.started = Some(started);
-        view.snapshot.messages = vec![message];
+        view.snapshot.messages = vec![message].into_iter().map(Arc::new).collect();
         view.snapshot.status = AgentStatus::Working;
         assert_eq!(Shown::of(view).turn_started, Some(started));
         view.snapshot.status = AgentStatus::Ready;
@@ -150,7 +150,10 @@ fn regression_a_tile_says_what_an_approval_would_run(cx: &mut TestAppContext) {
             id: "call".into(),
             raw_input: Some(serde_json::json!({"command": "rm -rf build"})),
             ..ToolCall::default()
-        }];
+        }]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
         let asked = Shown::of(view).permission.expect("it asks");
         assert_eq!(asked.details, ["$ rm -rf build"]);
     });
@@ -189,7 +192,10 @@ fn asking_to_run<'a>(
             id: "call".into(),
             raw_input: Some(serde_json::json!({"command": command})),
             ..ToolCall::default()
-        }];
+        }]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
     });
     asking(&agent, request("first"), cx)
 }

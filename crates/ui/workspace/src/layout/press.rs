@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 18:47:34.995062
-//+ Revised: 	2026/11/23 18:47:34.995062
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 18:47:34.995062
++ Revised: 	2026/12/02 16:35:32.041552
+*/
 
 //! Making the window's own rows, tabs and links work from the keyboard as they do from the
 //! pointer: Tab reaches them, Enter or Space presses them, and a ring shows where the keyboard is
@@ -38,6 +38,26 @@ impl RowPadding {
 }
 
 /// `row` pressed by the pointer or the keyboard. Its padding gives way to the ring.
+/// The right press that opens an agent tab's menu (Rename, Close), hanging from the tab.
+pub fn agent_tab_menu(
+    session: usize,
+    anchor: String,
+    cx: &Context<Workspace>,
+) -> impl Fn(&gpui::MouseDownEvent, &mut Window, &mut gpui::App) + 'static {
+    let menu = crate::menus::Menu::AgentRow {
+        session,
+        spot: crate::shell_data::RenameSpot::Tab,
+    };
+    cx.listener(move |view, _: &gpui::MouseDownEvent, window, cx| {
+        cx.stop_propagation();
+        view.toggle_menu(
+            crate::menus::MenuPress::new(menu.clone(), &anchor),
+            window,
+            cx,
+        );
+    })
+}
+
 pub fn press_row(
     row: Stateful<Div>,
     padding: RowPadding,

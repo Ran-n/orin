@@ -1,12 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:18:28.632476
-//+ Revised: 	2026/11/24 07:50:24.756978
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:18:28.632476
++ Revised: 	2026/12/02 16:35:31.167345
+*/
 
 //! Orin's compact palettes, sizes, and typography.
 //!
-//! Gruvbox Dark (medium contrast) is the default palette. Orin's own palettes come from the
+//! Gruvbox Dark (hard contrast) is the default palette. Orin's own palettes come from the
 //! mascot: walnut and oak-leaf green as accents on near-neutral greys.
 //!
 //! The active appearance is process-wide, like the system theme: the workspace applies the saved
@@ -20,7 +20,7 @@ mod sizes;
 #[cfg(test)]
 mod tests;
 
-pub use elements::{clipped, column, row};
+pub use elements::{clipped, column, ellipsized, row};
 pub use palette::{Palette, palette};
 pub use sizes::*;
 

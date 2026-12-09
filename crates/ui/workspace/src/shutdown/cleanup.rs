@@ -1,13 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:09:53.388942
-//+ Revised: 	2026/11/27 03:18:00.918830
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:09:53.388942
++ Revised: 	2026/12/02 16:35:33.218084
+*/
 
 //! Everything a closing window leaves to be stopped and saved, off the UI thread and within one
 //! deadline; only an install already replacing the program is waited for past it.
 
-use super::steps::{Step, run_until, timed};
+mod stops;
+
+use super::steps::{Step, run_until};
 use crate::events::Event;
 use crate::workspace::SettingsWriter;
 use orin_agents::AgentSession;
@@ -15,13 +17,28 @@ use orin_process::background::Workers;
 use orin_project::ProjectWatch;
 use orin_settings::WorkspaceSettings;
 use orin_terminal::Session;
+use orin_ui_account::AccountThread;
 use orin_ui_update::update_actions::UpdateThread;
-use orin_update::install::{Relaunch, relaunch};
+use orin_update::install::Relaunch;
 use std::{
+    path::PathBuf,
     sync::{Arc, Mutex, mpsc},
-    thread::JoinHandle,
     time::{Duration, Instant},
 };
+#[cfg(test)]
+use stops::note_dropped;
+use stops::{
+    join_download, remove_chats, remove_images, restart, save_settings, stop_agent, stop_shell,
+    stop_workers, wait_for_install,
+};
+
+/// Write the session history; a failure is logged, since nothing is left to show it.
+fn save_history(history: &orin_agents::history::History) {
+    if let Err(error) = history.save() {
+        let reason = format!("{error:#}");
+        tracing::error!(target: "orin::exit", error = %reason, "session history could not be saved at quit");
+    }
+}
 
 /// What is kept of the limit for the settings and the new version, whatever the stops take.
 const SAVE_TIME: Duration = Duration::from_secs(1);
@@ -33,6 +50,10 @@ const INSTALL_TIME: Duration = Duration::from_secs(30);
 /// Everything the window hands over to be stopped and saved off the UI thread.
 pub struct Cleanup {
     pub download: Option<UpdateThread>,
+    /// The Orin account's requests; a running one is cancelled, and only the last preferences
+    /// change, sent with it, is waited for, within the limit.
+    pub account: Option<AccountThread>,
+    pub last_sync: Option<orin_account::SyncJob>,
     pub workers: Option<Workers>,
     pub watch: Option<ProjectWatch>,
     pub agents: Vec<Arc<Mutex<AgentSession>>>,
@@ -44,11 +65,20 @@ pub struct Cleanup {
     pub settings: WorkspaceSettings,
     pub writable: bool,
     pub relaunch: Option<Relaunch>,
+    /// This Orin's folder of sent images, deleted once the agents have stopped.
+    pub images: PathBuf,
+    /// This Orin's folder of chats, each chat's scratch folder in it, deleted once the agents
+    /// have stopped; `None` without a data folder, when no chat could start.
+    pub chats: Option<PathBuf>,
+    /// The project's session history, with the sessions open now, to bring them back next time.
+    pub history: Option<orin_agents::history::History>,
 }
 
 impl Cleanup {
     /// Stop and save everything within `limit`: the stops at once, then the settings, which the
-    /// workers must no longer be writing, then the new version, which reads them. Off the UI
+    /// workers must no longer be writing, and the sent images and chat folders, which the agents no
+    /// longer write,
+    /// then the new version, which reads the settings. Off the UI
     /// thread, an install already replacing the program is then waited for, up to `INSTALL_TIME`
     /// more: cut off, it could leave no program to start.
     pub fn run(self, limit: Duration) {
@@ -70,10 +100,25 @@ impl Cleanup {
         let deadline = deadline.max(Instant::now() + SAVE_TIME + RESTART_TIME);
         let installing = self.take_install(deadline + install);
         let save = self.save();
+        let images = self.images.clone();
+        let images = Step::must_run("sent images", move || remove_images(&images));
+        let chats = self.chats.take();
+        let chats = chats.map(|chats| Step::must_run("chat folders", move || remove_chats(&chats)));
+        let history = self
+            .history
+            .take()
+            .map(|history| Step::must_run("session history", move || save_history(&history)));
         let restart = self.relaunch.take().map(restart);
         let stopped = deadline - SAVE_TIME;
         run_until(stopped, self.stops(stopped));
-        run_until(deadline - RESTART_TIME, save.into_iter().collect());
+        run_until(
+            deadline - RESTART_TIME,
+            save.into_iter()
+                .chain([images])
+                .chain(chats)
+                .chain(history)
+                .collect(),
+        );
         run_until(deadline, restart.into_iter().collect());
         run_until(deadline + install, installing.into_iter().collect());
     }
@@ -97,13 +142,16 @@ impl Cleanup {
     /// What has to stop by `deadline`; none of it waits for another.
     fn stops(self, deadline: Instant) -> Vec<Step> {
         let (workers, receiver) = (self.workers, self.receiver);
-        let watch = self.watch;
+        let (watch, last_sync) = (self.watch, self.last_sync);
         let mut steps = vec![
             Step::new("background workers", move || {
                 stop_workers(workers, receiver, deadline)
             }),
             Step::new("project watch", move || drop(watch)),
         ];
+        if let Some(thread) = self.account {
+            steps.push(Step::new("orin account", move || thread.stop(last_sync)));
+        }
         let download = self.download.into_iter().filter_map(|thread| match thread {
             UpdateThread::Stopping(thread) => Some(thread),
             UpdateThread::Installing(_) => None,
@@ -127,123 +175,6 @@ impl Cleanup {
             })
         })
     }
-}
-
-/// Stop the workers, then whatever they finished that nobody collected: a session that had just
-/// started is stopped like any other, by the same deadline.
-fn stop_workers(workers: Option<Workers>, receiver: mpsc::Receiver<Event>, deadline: Instant) {
-    if let Some(mut workers) = workers {
-        workers.shutdown_by(deadline);
-    }
-    let (mut sessions, mut rest) = (Vec::new(), Vec::new());
-    for event in receiver.try_iter() {
-        match late_session(event, deadline) {
-            Ok(step) => sessions.push(step),
-            Err(event) => rest.push(event),
-        }
-    }
-    run_until(deadline, sessions);
-    rest.iter().for_each(|event| note_dropped(event));
-    timed("late results", || drop((rest, receiver)));
-}
-
-/// A failure that came back too late for the window to show is logged, never dropped unseen: a
-/// file's or the settings' save, a stop, the update, or a terminal or agent that didn't start.
-/// Reads hold nothing of the user's.
-fn note_dropped(event: &Event) {
-    let failed = match event {
-        Event::Shell {
-            result: Err(error), ..
-        } => format!("the terminal didn't start: {error:#}"),
-        Event::Agent {
-            result: Err(error),
-            provider,
-            ..
-        } => format!("an agent ({provider:?}) didn't start: {error:#}"),
-        Event::FileSaved {
-            result: Err(error), ..
-        } => format!("a file's save failed: {error}"),
-        Event::Saved(Err(error)) => format!("the settings save failed: {error}"),
-        Event::Stopped(Err(error)) => format!("a stop failed: {error}"),
-        Event::UpdateInstalled(Err(error)) => format!("the update failed: {error}"),
-        _ => return,
-    };
-    tracing::error!(target: "orin::exit", failed, "A failure came back after the window closed");
-}
-
-/// The step that stops the session `event` brings, or the event when it brings none.
-fn late_session(event: Event, deadline: Instant) -> Result<Step, Box<Event>> {
-    match event {
-        Event::Shell {
-            result: Ok(mut shell),
-            ..
-        } => Ok(Step::new("late terminal", move || {
-            end_shell(&mut shell, deadline)
-        })),
-        // It stops as it is dropped; on a thread of its own it holds up nothing else.
-        Event::Agent {
-            result: Ok(agent), ..
-        } => Ok(Step::new("late agent", move || drop(agent))),
-        other => Err(Box::new(other)),
-    }
-}
-
-/// How often the wait for an install looks whether it has ended.
-const INSTALL_POLL: Duration = Duration::from_millis(20);
-
-/// Wait for an install replacing the program to end, but not past `until`: a wait that runs on
-/// the quitting thread itself would otherwise hold the quit as long as the install took.
-fn wait_for_install(install: JoinHandle<()>, until: Instant) {
-    while !install.is_finished() {
-        if Instant::now() >= until {
-            tracing::warn!(target: "orin::update", "Quitting before the update finished replacing Orin");
-            return;
-        }
-        std::thread::sleep(INSTALL_POLL);
-    }
-    join_download(install);
-}
-
-/// Wait for a cancelled download to let go, or an install that has ended. The step it runs in
-/// bounds the wait: a download's ends at the quit's limit.
-fn join_download(download: JoinHandle<()>) {
-    if download.join().is_err() {
-        tracing::error!(target: "orin::update", "Update download thread panicked");
-    }
-}
-
-fn stop_agent(session: &Mutex<AgentSession>) {
-    let mut session = session.lock().unwrap_or_else(|poison| poison.into_inner());
-    if let Err(error) = session.stop() {
-        tracing::error!(%error, "Session shutdown failed");
-    }
-}
-
-fn stop_shell(session: &Mutex<Session>, deadline: Instant) {
-    let mut session = session.lock().unwrap_or_else(|poison| poison.into_inner());
-    end_shell(&mut session, deadline);
-}
-
-fn end_shell(session: &mut Session, deadline: Instant) {
-    if let Err(error) = session.stop_by(deadline) {
-        tracing::error!(%error, "Shell shutdown failed");
-    }
-}
-
-fn save_settings(writer: &SettingsWriter, generation: u64, settings: &WorkspaceSettings) {
-    if let Err(message) = writer.write(generation, settings) {
-        tracing::error!(%message, "Final workspace save failed");
-    }
-}
-
-fn restart(new_version: Relaunch) -> Step {
-    Step::must_run("new version", move || match relaunch(&new_version) {
-        Ok(()) => tracing::info!(target: "orin::update", "New version started"),
-        // The window is gone; the new version runs the next time Orin is opened.
-        Err(error) => {
-            tracing::error!(target: "orin::update", %error, "New version could not be started; it runs at the next start");
-        }
-    })
 }
 
 #[cfg(test)]

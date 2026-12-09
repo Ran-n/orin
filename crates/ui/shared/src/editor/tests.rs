@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/11 17:50:02.412850
-//+ Revised: 	2026/11/25 19:51:06.787474
+//+ Revised: 	2026/11/29 23:28:02.926470
 // -----------------------------------------------------------------------------
 
 //! Headless native-widget contracts; OS pixels remain covered by rendered tests.
@@ -22,9 +22,11 @@ mod find;
 mod find_keys;
 mod goal_column;
 mod highlighting;
+mod images;
 mod input_method;
 mod line_breaks;
 mod long_lines;
+mod masked;
 mod measuring;
 mod modifiers;
 mod place;

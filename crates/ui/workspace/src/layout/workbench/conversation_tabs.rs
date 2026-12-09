@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.235901
-//+ Revised: 	2026/11/25 19:51:10.561272
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.235901
++ Revised: 	2026/12/02 16:35:32.229068
+*/
 
 //! Workbench's "Tabs in the editor": each agent's conversation opens as an editor tab beside the
 //! file tabs. Selecting an agent opens or shows its tab; opening a file shows the file again;
@@ -11,15 +11,16 @@
 use super::super::tab_look::{TAB_PADDING, TabState, status_dot, strip_tab_box, tab_name};
 use super::super::tab_strip::StripTab;
 use crate::{
-    agent_list::short_label,
+    agent_list::{rename::rename_element, session_name, unread::unread_dot},
     agent_view::status_color,
     assets::Icon,
     controls::{ControlSpec, hint, measured},
-    layout::press_row,
+    layout::{agent_tab_menu, press_row},
     shared::SharedAccess,
+    shell_data::RenameSpot,
     workspace::Workspace,
 };
-use gpui::{AnyElement, App, Context, EntityId, SharedString, Window, prelude::*};
+use gpui::{AnyElement, App, Context, EntityId, MouseButton, SharedString, Window, prelude::*};
 use orin_settings::AgentsPlacement;
 
 /// The conversation tabs open this run (sessions aren't kept across a restart).
@@ -180,15 +181,32 @@ impl Workspace {
             TabState::from(self.showing_conversation(cx) && self.selected_agent(cx) == Some(agent));
         let id = format!("conversation-tab-{index}");
         let title = snapshot.task_title().unwrap_or("No task yet".to_owned());
-        let label = format!("{} {}", short_label(tab.provider), index + 1);
+        // The user's own name for the session, else its place ("Orin 2").
+        let label = snapshot
+            .title
+            .clone()
+            .unwrap_or_else(|| session_name(index));
         let key = id.clone();
+        let field = list.rename_field(index, RenameSpot::Tab);
+        let renaming = field.is_some();
+        let name = match field {
+            Some(field) => rename_element(&self.agent_list, field),
+            None => tab_name(label, open).into_any_element(),
+        };
         let element = strip_tab_box(SharedString::from(id.clone()), open)
             .tooltip(hint(title))
             .child(status_dot(status_color(snapshot.status)))
-            .child(tab_name(label, open))
+            .children(list.is_unread(index).then(unread_dot))
+            .child(name)
             .child(self.close_conversation_button(index, agent, cx))
-            .child(measured(id, !self.closing(cx), &self.controls));
-        let element = press_row(element, TAB_PADDING, cx, select_conversation(index));
+            .child(measured(id.clone(), !self.closing(cx), &self.controls));
+        let element = if renaming {
+            element
+        } else {
+            let menu = agent_tab_menu(index, id, cx);
+            press_row(element, TAB_PADDING, cx, select_conversation(index))
+                .on_mouse_down(MouseButton::Right, menu)
+        };
         StripTab {
             key,
             state: open,

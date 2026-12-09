@@ -20,6 +20,10 @@ orin-editor = { path = "crates/model/editor" }
 orin-ui-editor = { path = "crates/ui/editor" }
 orin-markdown = { path = "crates/model/markdown" }
 orin-process = { path = "crates/platform/process" }
+orin-http = { path = "crates/platform/http" }
+orin-credentials = { path = "crates/platform/credentials" }
+orin-account = { path = "crates/model/account" }
+orin-ui-account = { path = "crates/ui/account" }
 orin-project = { path = "crates/model/project" }
 orin-ui-project = { path = "crates/ui/project" }
 orin-settings = { path = "crates/model/settings" }
@@ -42,8 +46,13 @@ futures = "0.3"
 ed25519-dalek = "3"
 getrandom = "0.4"
 gpui = "=0.2.2"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# The profile picture's palette PNG, when 256 colours are needed to fit its limit.
+png = "0.18"
+color_quant = "1"
 jiff = "1"
+# The system credential stores only (Windows Credential Manager, macOS Keychain, Linux Secret Service).
+keyring = "4.2"
 # Below 0.2.190, which dropped Linux `ENOATTR`: GPUI's `xattr` 0.2.3 needs it and won't build.
 libc = ">=0.2, <0.2.190"
 minisign-verify = "0.3.0"
@@ -54,7 +63,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 rpassword = "7"
 self-replace = "1"
 semver = "1"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 syntect = { version = "5", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 tempfile = "3"
@@ -64,7 +73,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 unicode-segmentation = "1"
 ureq = { version = "3", default-features = false, features = ["rustls", "json", "socks-proxy"] }
 vt100 = "0.18"
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_Xps", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Storage_Xps", "Win32_UI_HiDpi", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Com", "Win32_System_Ole", "Win32_UI_Shell"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_System_Pipes", "Win32_System_Console", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus"] }
 winresource = "0.1"
 

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:15:09.110895
-//+ Revised: 	2026/11/23 17:15:09.110895
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:15:09.110895
++ Revised: 	2026/12/02 16:35:28.126142
+*/
 
 //! The order remembered choices are sent in, and when sending ends.
 
@@ -127,4 +127,63 @@ fn unit_nothing_is_sent_before_the_session_is_ready() {
     assert_eq!(preferences.next(&snapshot, &saved), None);
     snapshot.status = AgentStatus::Ready;
     assert!(preferences.next(&snapshot, &saved).is_some());
+}
+
+#[test]
+fn unit_a_model_chosen_for_a_new_session_goes_before_the_remembered_one() {
+    let saved = saved(&[("model", "small"), ("effort", "medium")]);
+    let snapshot = ready();
+    let wanted = remembered("model", "large").unwrap();
+    let mut preferences = Preferences::default().wanting(wanted.clone());
+    let first = preferences.next(&snapshot, &saved).unwrap();
+    assert_eq!(first, wanted);
+    assert!(preferences.is_wanted(&first));
+    preferences.sent(OptionTicket(1));
+    let mut snapshot = snapshot;
+    answer(&mut snapshot, 1, OptionOutcome::Taken);
+    let second = preferences.next(&snapshot, &saved).unwrap();
+    assert_eq!(second, remembered("effort", "medium").unwrap());
+    assert!(
+        !preferences.is_wanted(&second),
+        "remembered, not chosen now"
+    );
+}
+
+#[test]
+fn unit_a_chosen_model_is_sent_without_anything_remembered() {
+    let mut preferences = Preferences::default().wanting(remembered("model", "large").unwrap());
+    let next = preferences.next(&ready(), &BTreeMap::new());
+    assert_eq!(next, remembered("model", "large"));
+}
+
+/// A ready session in the mode `code`, of the fixture's modes.
+fn coding() -> AgentSnapshot {
+    let mut snapshot = AgentSnapshot::new(Provider::Claude);
+    snapshot.status = AgentStatus::Ready;
+    snapshot.config_options = vec![option("mode", "mode", &["code", "ask", "plan"])];
+    snapshot
+}
+
+#[test]
+fn unit_a_chat_is_put_in_the_asking_mode_whatever_was_remembered() {
+    let saved = saved(&[("mode", "code")]);
+    let chat = Workplace::Chat(std::path::PathBuf::from("chats/1"));
+    let mut preferences = Preferences::for_place(&chat);
+    let next = preferences.next(&coding(), &saved);
+    assert_eq!(next, remembered("mode", "ask"));
+    assert!(
+        !preferences.is_wanted(&next.unwrap()),
+        "the chat's mode is not remembered for the engine"
+    );
+}
+
+#[test]
+fn unit_a_project_session_keeps_its_remembered_mode() {
+    let saved = saved(&[("mode", "code")]);
+    let project = Workplace::Project(crate::shell_data::ShellFolder {
+        root: std::path::PathBuf::from("project"),
+        generation: 1,
+    });
+    let mut preferences = Preferences::for_place(&project);
+    assert_eq!(preferences.next(&coding(), &saved), None, "already in it");
 }

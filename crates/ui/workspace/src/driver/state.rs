@@ -1,17 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.983223
-//+ Revised: 	2026/11/26 19:08:25.724534
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.983223
++ Revised: 	2026/12/02 16:35:31.703325
+*/
 
 //! The window's state as the test driver reads it, one group of fields per concern.
 
+use super::agents_state::{accounts_state, draft_state, providers_state, switch_state};
 use crate::shared::SharedAccess;
-use crate::{
-    agent_list::{AgentList, provider_id},
-    project_model::GitAnswer,
-    workspace::Workspace,
-};
+use crate::{project_model::GitAnswer, workspace::Workspace};
 use gpui::{App, Window};
 use orin_markdown as markdown;
 use orin_project::GitStatus;
@@ -51,6 +48,8 @@ impl Workspace {
             self.session_state(cx),
             self.editor_state(cx),
             self.changes_state(cx),
+            self.orin_account_state(cx),
+            self.chats_state(cx),
         ];
         let mut state = Map::new();
         for section in sections {
@@ -149,8 +148,13 @@ impl Workspace {
                 "output": terminal.map_or("", |shell| shell.text.as_str()),
             },
             "agents": providers_state(list),
+            "model_probes": list.running_probes(),
             "agent_sessions": list.agents.iter().map(|tab| &tab.view.read(cx).snapshot).collect::<Vec<_>>(),
+            "agent_drafts": list.agents.iter().map(|tab| draft_state(tab.view.read(cx), cx)).collect::<Vec<_>>(),
+            "agent_change_notes": list.agents.iter().map(|tab| tab.view.read(cx).change_notes()).collect::<Vec<_>>(),
+            "agent_switching": list.agents.iter().map(|tab| switch_state(tab.view.read(cx))).collect::<Vec<_>>(),
             "active_agent": self.settings(cx).active_session,
+            "unread_agents": (0..list.agents.len()).filter(|index| list.is_unread(*index)).collect::<Vec<_>>(),
         })
     }
 
@@ -176,24 +180,4 @@ impl Workspace {
             })),
         })
     }
-}
-
-/// The agents on offer, and whether each one is available.
-fn providers_state(list: &AgentList) -> Vec<Value> {
-    list.providers
-        .iter()
-        .map(|(provider, status)| json!({"id": provider_id(*provider), "available": status.available}))
-        .collect()
-}
-
-fn accounts_state(list: &AgentList) -> Option<Vec<Value>> {
-    let accounts = list.accounts.as_ref()?;
-    let states = accounts.iter().map(|account| {
-        json!({
-            "id": provider_id(account.provider),
-            "installed": account.cli.is_some(),
-            "sign_in": account.sign_in,
-        })
-    });
-    Some(states.collect())
 }

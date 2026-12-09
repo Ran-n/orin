@@ -21,15 +21,18 @@ test = false
 [dependencies]
 orin-process.workspace = true
 anyhow.workspace = true
+base64.workspace = true
+blake3.workspace = true
 directories.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+orin-process = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
-tempfile.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]

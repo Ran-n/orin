@@ -14,6 +14,7 @@ test-support = ["gpui/test-support", "orin-ui-shared/test-support"]
 [dependencies]
 gpui.workspace = true
 orin-ui-shared.workspace = true
+orin-process.workspace = true
 tracing.workspace = true
 orin-settings.workspace = true
 

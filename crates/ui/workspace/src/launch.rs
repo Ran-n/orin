@@ -1,26 +1,22 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:42.701798
-//+ Revised: 	2026/11/24 13:54:24.788975
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:42.701798
++ Revised: 	2026/12/02 16:35:31.844638
+*/
 
 //! Starting the application: settings, the shortcuts (defaults with the user's changes), and
 //! the one window.
 
 use super::{
-    assets, keymap,
-    layout::{OWN_CAPTION, TRAFFIC_LIGHT_X, TRAFFIC_LIGHT_Y},
-    providers, test_window, update_tidy,
+    assets, keymap, providers, test_window,
+    test_window::Runner,
+    update_tidy,
+    window_opening::{Opening, settle, takes_focus, window_options},
     workspace::{Startup, Workspace, unread_at_start},
 };
-use crate::{
-    options::LaunchOptions,
-    placement::{MIN_HEIGHT, MIN_WIDTH, Placement, display_of},
-};
-use gpui::{
-    App, AppContext, Application, Bounds, DisplayId, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, point, px, size,
-};
+use crate::{options::LaunchOptions, placement::Placement};
+use gpui::{App, AppContext, Application};
+use orin_agents::ModelCache;
 use orin_process::{
     ended::{Waited, wait_for_end},
     launch::{Discovery, tool_path},
@@ -34,7 +30,6 @@ use std::{
 const TITLE: &str = "Orin";
 /// How long the Orin this one replaces is waited for: a quit takes at most 5 seconds.
 const REPLACED_LIMIT: Duration = Duration::from_secs(6);
-const APP_ID: &str = "com.breren.Orin";
 const NO_CONFIG_FOLDER: &str =
     "Orin could not locate your configuration folder. Use --settings FILE.";
 const SETTINGS_UNREADABLE: &str = "Reading the settings file failed. It is kept as it is; changes will not be saved until it can be read.";
@@ -59,7 +54,9 @@ fn prepare(options: LaunchOptions) -> Result<Startup, String> {
     }
     let store = settings_store(&options)?;
     let (settings, error, writable) = load_settings(&store);
+    let models = load_model_cache(&store);
     update_tidy::tidy_after_updates();
+    sweep_image_leftovers();
     let discovery = if options.test_driver {
         Discovery::Skipped
     } else {
@@ -74,8 +71,19 @@ fn prepare(options: LaunchOptions) -> Result<Startup, String> {
         store,
         settings,
         providers,
+        models,
         error,
         writable,
+    })
+}
+
+/// The models each engine offered when last read, for the model picker. Unreadable, it is logged
+/// and the picker starts from what this run reads.
+fn load_model_cache(store: &SettingsStore) -> ModelCache {
+    let path = ModelCache::path_beside(store.path());
+    ModelCache::load(&path).unwrap_or_else(|error| {
+        tracing::error!(target: "orin::startup", error = format!("{error:#}"), path = %path.display(), "Model cache could not be read");
+        ModelCache::default()
     })
 }
 
@@ -92,6 +100,21 @@ fn wait_for_replaced(process: u32) {
         Err(error) => {
             tracing::warn!(target: "orin::startup", process, %error, "The replaced Orin could not be waited for");
         }
+    }
+}
+
+/// Delete the folders of sent images that an Orin which crashed left, on a thread of its own so
+/// the start doesn't wait for it.
+fn sweep_image_leftovers() {
+    let spawned = std::thread::Builder::new()
+        .name("orin-image-sweep".into())
+        .spawn(|| {
+            if let Err(error) = orin_agents::image_store::sweep_leftovers() {
+                tracing::warn!(target: "orin::startup", %error, "Image folders of an earlier Orin could not be looked for");
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!(target: "orin::startup", %error, "The sweep of earlier image folders could not start");
     }
 }
 
@@ -139,36 +162,17 @@ fn unread_settings(message: String) -> (WorkspaceSettings, Option<String>, bool)
     (WorkspaceSettings::default(), Some(message), false)
 }
 
-/// Where the window opens, given the displays there are now, and on which of them.
-fn window_bounds(settings: &WorkspaceSettings, cx: &App) -> (WindowBounds, Option<DisplayId>) {
-    let placement = Placement::of(settings);
-    let centred = Bounds::centered(None, placement.opening_size(), cx);
-    let displays = cx.displays();
-    let areas: Vec<_> = displays.iter().map(|display| display.bounds()).collect();
-    let opening = placement.opening(centred, &areas);
-    let display = display_of(opening.get_bounds(), &areas).map(|index| displays[index].id());
-    // Windows takes a place off the primary display only with its display named; elsewhere the
-    // place alone decides.
-    (opening, display.filter(|_| cfg!(windows)))
-}
-
-/// Put the window where it was remembered, which GPUI misses on a display of another scale.
-#[cfg(windows)]
-fn settle(placement: Placement, window: &Window, cx: &App) {
-    use crate::placement::windows::{Spot, settle};
-    if let Some(corner) = placement.on_screen() {
-        let size = placement.opening_size();
-        settle(window, Spot { corner, size }, cx);
-    }
-}
-
-#[cfg(not(windows))]
-fn settle(_placement: Placement, _window: &Window, _cx: &App) {}
-
 fn open_window(startup: Startup, cx: &mut App) -> Result<(), String> {
-    let focus = takes_focus(&startup.options);
-    let options = window_options(&startup, cx);
+    let runner = Runner::from(startup.options.test_driver);
     let placement = Placement::of(&startup.settings);
+    let options = window_options(
+        Opening {
+            placement,
+            title: TITLE,
+            runner,
+        },
+        cx,
+    );
     let opened = cx.open_window(options, move |window, cx| {
         settle(placement, window, cx);
         cx.new(|cx| Workspace::new(startup, window, cx))
@@ -177,32 +181,8 @@ fn open_window(startup: Startup, cx: &mut App) -> Result<(), String> {
         tracing::error!(target: "orin::desktop", %error, "Window creation failed");
         return Err(NO_WINDOW.into());
     }
-    if focus {
+    if takes_focus(runner) {
         cx.activate(true);
     }
     Ok(())
-}
-
-/// Whether the window takes the keyboard: the test driver's must not take it from whoever is at
-/// the machine.
-fn takes_focus(options: &LaunchOptions) -> bool {
-    !options.test_driver
-}
-
-fn window_options(startup: &Startup, cx: &App) -> WindowOptions {
-    let (bounds, display_id) = window_bounds(&startup.settings, cx);
-    WindowOptions {
-        window_bounds: Some(bounds),
-        display_id,
-        window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
-        // Orin's title bar is the caption on Windows and macOS (`layout/window_controls.rs`).
-        titlebar: Some(TitlebarOptions {
-            title: Some(TITLE.into()),
-            appears_transparent: OWN_CAPTION,
-            traffic_light_position: Some(point(px(TRAFFIC_LIGHT_X), px(TRAFFIC_LIGHT_Y))),
-        }),
-        app_id: Some(APP_ID.into()),
-        focus: takes_focus(&startup.options),
-        ..Default::default()
-    }
 }

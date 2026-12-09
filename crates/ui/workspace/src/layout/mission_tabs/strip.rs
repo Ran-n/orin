@@ -1,19 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 10:40:00.000000
-//+ Revised: 	2026/11/25 19:51:10.394683
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 10:40:00.000000
++ Revised: 	2026/12/02 16:35:32.013540
+*/
 
 //! Mission control's tab strip: the All agents tab, one tab per open agent, and + New agent.
 
 use super::MISSION_NEW_AGENT_ID;
 use crate::{
+    agent_list::{rename::rename_element, unread::unread_dot},
     agent_view::status_color,
     assets::Icon,
     controls::{ControlSpec, Emphasis, hint, measured},
     keymap,
     layout::{
-        press_row,
+        agent_tab_menu, press_row,
         tab_look::{
             PLAIN_TAB_PADDING, TAB_PADDING, TabState, status_dot, strip_tab_box, tab_box, tab_name,
         },
@@ -21,12 +22,13 @@ use crate::{
     },
     menus::{Menu, MenuPress},
     shared::SharedAccess,
+    shell_data::RenameSpot,
     theme,
     workspace::Workspace,
 };
 use gpui::{
-    AnyElement, App, Context, Div, EntityId, IntoElement, SharedString, Window, div, prelude::*,
-    rgb,
+    AnyElement, App, Context, Div, EntityId, IntoElement, MouseButton, SharedString, Window,
+    prelude::*, rgb,
 };
 
 const ALL_AGENTS_ID: &str = "mission-tab-all";
@@ -50,10 +52,12 @@ impl Workspace {
             .child(self.all_agents_tab(cx))
             .child(self.tab_strips.mission.row("mission-tabs", tabs))
             .child(
-                div()
+                crate::theme::row()
                     .flex_shrink_0()
+                    .gap_1()
                     .pr_2()
-                    .child(self.new_agent_button(cx)),
+                    .child(self.new_agent_button(cx))
+                    .child(self.history_button(crate::layout::MISSION_HISTORY_ID, cx)),
             )
     }
 
@@ -87,7 +91,7 @@ impl Workspace {
 
     fn all_agents_tab(&self, cx: &Context<Self>) -> AnyElement {
         let open = TabState::from(!self.settings(cx).layout.mission.showing_agent);
-        let count = self.agent_list.read(cx).agents.len();
+        let count = self.agent_list.read(cx).project_count();
         let tab = tab_box(ALL_AGENTS_ID, open)
             .flex_shrink_0()
             .pr_3()
@@ -111,15 +115,28 @@ impl Workspace {
         let title = self.mission_tab_title(index, cx);
         let id = format!("mission-tab-{index}");
         let key = id.clone();
+        let field = list.rename_field(index, RenameSpot::Tab);
+        let renaming = field.is_some();
+        let name = match field {
+            Some(field) => rename_element(&self.agent_list, field),
+            None => tab_name(title.clone(), open).into_any_element(),
+        };
         let element = strip_tab_box(SharedString::from(id.clone()), open)
-            .tooltip(hint(title.clone()))
+            .tooltip(hint(title))
             .child(status_dot(status_color(snapshot.status)))
-            .child(tab_name(title, open))
+            .children(list.is_unread(index).then(unread_dot))
+            .child(name)
             .child(self.close_mission_tab_button(index, agent, cx))
-            .child(measured(id, !self.closing(cx), &self.controls));
-        let element = press_row(element, TAB_PADDING, cx, move |view, window, cx| {
-            view.select_mission_tab(index, window, cx)
-        });
+            .child(measured(id.clone(), !self.closing(cx), &self.controls));
+        let element = if renaming {
+            element
+        } else {
+            let menu = agent_tab_menu(index, id, cx);
+            press_row(element, TAB_PADDING, cx, move |view, window, cx| {
+                view.select_mission_tab(index, window, cx)
+            })
+            .on_mouse_down(MouseButton::Right, menu)
+        };
         StripTab {
             key,
             state: open,
@@ -127,7 +144,7 @@ impl Workspace {
         }
     }
 
-    /// The task the agent is working on, or its number when it has none yet.
+    /// The task the agent is working on, or its name ("Orin 2") when it has none yet.
     fn mission_tab_title(&self, index: usize, cx: &Context<Self>) -> String {
         let list = self.agent_list.read(cx);
         list.agents[index]
@@ -135,7 +152,7 @@ impl Workspace {
             .read(cx)
             .snapshot
             .task_title()
-            .unwrap_or_else(|| format!("Agent {}", index + 1))
+            .unwrap_or_else(|| crate::agent_list::session_name(index))
     }
 
     /// A press on a mission tab shows its agent and focuses it.

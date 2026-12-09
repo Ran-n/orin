@@ -1,27 +1,27 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:38.454987
-//+ Revised: 	2026/11/25 19:50:52.629022
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:38.454987
++ Revised: 	2026/12/02 16:35:25.269789
+*/
 
 //! Tool calls as the agent reports them: what ran, on which files, and with what output. Long
-//! output is cut as it arrives, so one large result can't end the conversation.
+//! output is cut as it arrives, so each call stays small however long the session runs.
 
 use super::{Malformed, content_text};
 use crate::{
-    AgentSnapshot, ToolCall,
+    AgentSnapshot, ToolCall, ToolDiff,
     limits::{
         CUT_MARK, MAX_OUTPUT_BYTES, MAX_PATH_BYTES, id_fits, is_oversized, label, shorten,
         shorten_value,
     },
-    state::{LimitReached, MAX_TOOLS},
     tool_status::{COMPLETED, PENDING},
 };
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use serde_json::Value;
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 /// The most files one tool call is recorded as touching. Each new path is compared with the
@@ -40,7 +40,9 @@ pub(crate) fn tool_update(state: &mut AgentSnapshot, update: &Value) -> Result<(
         return Err(Malformed("Agent tool call has an overlong id.").into());
     }
     let index = tool_index(state, id)?;
-    let tool = &mut state.tool_calls[index];
+    // Copies the call only when an older snapshot still shares it.
+    let finished_before = state.tool_calls[index].status == COMPLETED;
+    let tool = Arc::make_mut(&mut state.tool_calls[index]);
     describe(tool, update);
     if let Some(contents) = update["content"].as_array() {
         set_content(tool, contents);
@@ -48,7 +50,10 @@ pub(crate) fn tool_update(state: &mut AgentSnapshot, update: &Value) -> Result<(
     set_raw(tool, update);
     state.stop_leftover(index);
     record_changes(state, index);
-    state.ensure_text_fits("")
+    if !finished_before {
+        reopen_accepted(state, index);
+    }
+    Ok(())
 }
 
 /// Where the call with `id` is kept, adding it when this is its first update.
@@ -56,19 +61,15 @@ fn tool_index(state: &mut AgentSnapshot, id: &str) -> Result<usize> {
     if let Some(index) = state.tool_calls.iter().position(|call| call.id == id) {
         return Ok(index);
     }
-    ensure!(
-        state.tool_calls.len() < MAX_TOOLS,
-        LimitReached("Session reached its tool call limit".into())
-    );
     state.finish_thought();
-    state.tool_calls.push(ToolCall {
+    state.tool_calls.push(Arc::new(ToolCall {
         id: id.into(),
         title: id.into(),
         kind: "other".into(),
         status: PENDING.into(),
         after_message: state.messages.len(),
         ..ToolCall::default()
-    });
+    }));
     Ok(state.tool_calls.len() - 1)
 }
 
@@ -93,7 +94,6 @@ fn set_raw(tool: &mut ToolCall, update: &Value) {
     } else if let Some(value) = update.get("rawOutput") {
         tool.raw_output = present(tool, value);
     }
-    tool.measure_raw();
 }
 
 fn replace(target: &mut String, source: &Value) {
@@ -139,9 +139,16 @@ fn named_path(entry: &Value) -> Option<PathBuf> {
 }
 
 fn set_content(tool: &mut ToolCall, contents: &[Value]) {
-    tool.content = kept_content(contents);
+    let (content, diffs) = kept_content(contents);
+    tool.content = content;
+    tool.diffs = diffs;
     let last = tool.content.last();
-    if last.is_some_and(|text| text.ends_with(CUT_MARK)) {
+    let text_cut = last.is_some_and(|text| text.ends_with(CUT_MARK));
+    let diff_cut = tool
+        .diffs
+        .iter()
+        .any(|diff| diff.old_text.ends_with(CUT_MARK) || diff.new_text.ends_with(CUT_MARK));
+    if text_cut || diff_cut {
         note_shortened(tool);
     }
     tool.content_has_text = contents.iter().any(is_text);
@@ -149,11 +156,24 @@ fn set_content(tool: &mut ToolCall, contents: &[Value]) {
     remember_diffs(&mut tool.diff_paths, contents);
 }
 
-/// The contents as text, in order, until they reach what one call keeps.
-fn kept_content(contents: &[Value]) -> Vec<String> {
+/// The contents as text, in order, and the diffs apart from them, until they reach what one call
+/// keeps between them.
+fn kept_content(contents: &[Value]) -> (Vec<String>, Vec<ToolDiff>) {
     let mut kept = Vec::new();
+    let mut diffs = Vec::new();
     let mut left = MAX_OUTPUT_BYTES;
     for content in contents {
+        if content["type"] == "diff" {
+            let Some(diff) = kept_diff(content, left) else {
+                continue;
+            };
+            left = left.saturating_sub(diff.len());
+            diffs.push(diff);
+            if left == 0 {
+                break;
+            }
+            continue;
+        }
         let text = tool_content(content);
         kept.push(shorten(&text, left));
         // Past the limit even by one byte, the entry just kept ends with the mark.
@@ -162,7 +182,7 @@ fn kept_content(contents: &[Value]) -> Vec<String> {
         }
         left -= text.len();
     }
-    kept
+    (kept, diffs)
 }
 
 /// Whether `content` is text to read, rather than a diff, a terminal's id, or a placeholder.
@@ -196,6 +216,22 @@ fn record_changes(state: &mut AgentSnapshot, index: usize) {
     state.changed_files.append(&mut new);
 }
 
+/// A call that has just finished changing files takes them off the accepted ones: they need a
+/// fresh look.
+fn reopen_accepted(state: &mut AgentSnapshot, index: usize) {
+    let tool = &state.tool_calls[index];
+    if tool.status != COMPLETED || !CHANGING_KINDS.contains(&tool.kind.as_str()) {
+        return;
+    }
+    let touched: Vec<PathBuf> = tool
+        .locations
+        .iter()
+        .chain(&tool.diff_paths)
+        .cloned()
+        .collect();
+    state.changed_again(&touched);
+}
+
 fn tool_content(content: &Value) -> String {
     match content["type"].as_str() {
         Some("content") => content_text(&content["content"]),
@@ -211,6 +247,22 @@ fn tool_content(content: &Value) -> String {
         ),
         _ => "[Unsupported tool content]".into(),
     }
+}
+
+/// A diff, its texts cut to share what is `left` of the call's budget; `None` when it names no
+/// path, or one too long to keep or to fit: a cut path would open a different file.
+fn kept_diff(content: &Value, left: usize) -> Option<ToolDiff> {
+    let text = |field: &str| content[field].as_str().unwrap_or_default();
+    let path = named_path(content)?;
+    let path = path.to_str()?.to_owned();
+    let left = left.checked_sub(path.len())?;
+    let old_text = shorten(text("oldText"), left / 2);
+    let new_text = shorten(text("newText"), left.saturating_sub(old_text.len()));
+    Some(ToolDiff {
+        path,
+        old_text,
+        new_text,
+    })
 }
 
 fn remember_diffs(changed_files: &mut Vec<PathBuf>, contents: &[Value]) {

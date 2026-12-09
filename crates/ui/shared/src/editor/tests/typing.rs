@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:41.958192
-//+ Revised: 	2026/11/18 00:33:57.840300
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:41.958192
++ Revised: 	2026/12/02 16:35:30.683088
+*/
 
 //! Text going in: keys, IME composition, the clipboard, and Enter.
 
@@ -140,5 +140,37 @@ fn enter_submits_prompt_and_shift_enter_inserts_newline(cx: &mut TestAppContext)
     assert!(matches!(events.borrow()[0], EditorAction::Submit));
     update(&editor, cx, |view, _, _| {
         assert_eq!(view.buffer().text(), "intention\n")
+    });
+}
+
+#[gpui::test]
+fn with_ctrl_enter_chosen_enter_adds_a_line_and_ctrl_enter_submits(cx: &mut TestAppContext) {
+    let (editor, cx) = prompt(cx);
+    update(&editor, cx, |view, _, _| {
+        view.send_key = orin_settings::SendKey::CtrlEnter
+    });
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let output = events.clone();
+    let _subscription = editor.update(cx, |_, cx| {
+        cx.subscribe(&editor, move |_, _, action, _| {
+            output.borrow_mut().push(action.clone())
+        })
+    });
+    cx.simulate_input("long");
+    cx.simulate_keystrokes("enter shift-enter");
+    assert!(
+        events.borrow().is_empty(),
+        "Enter and Shift+Enter add lines"
+    );
+    cx.simulate_keystrokes("ctrl-enter");
+    assert_eq!(events.borrow().len(), 1);
+    assert!(matches!(events.borrow()[0], EditorAction::Submit));
+    update(&editor, cx, |view, _, _| {
+        assert_eq!(
+            view.buffer().text(),
+            "long
+
+"
+        )
     });
 }

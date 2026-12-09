@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:51:03.384211
-//+ Revised: 	2026/11/24 11:25:44.831335
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:51:03.384211
++ Revised: 	2026/12/02 16:35:26.047894
+*/
 
 //! Leaving out of a save what the settings file cannot hold: text past its limit, paths that are
 //! not Unicode or too long, and expanded folders and scrolled files past their count. Without this, one long find
@@ -28,6 +28,7 @@ impl WorkspaceSettings {
         for (provider, options) in &mut settings.agent_options {
             clamp_options(provider, options);
         }
+        settings.account.limit();
         settings.limit_paths();
         settings
     }

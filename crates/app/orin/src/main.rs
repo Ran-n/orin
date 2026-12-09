@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:17:18.059360
-//+ Revised: 	2026/11/26 06:19:33.279091
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:17:18.059360
++ Revised: 	2026/12/02 18:29:54.559377
+*/
 
 //! Orin's entry point: restricts where libraries load from, answers `--help` and `--version`, starts
 //! the diagnostics, and opens the window. What the options mean is `startup`'s, and the window is `orin-ui-workspace`'s.
@@ -39,8 +39,22 @@ fn main() -> ExitCode {
             1
         }
     };
+    lift_starved_threads();
     tracing::info!(target: "orin::exit", code, "Orin exited");
     ExitCode::from(code)
+}
+
+/// Let the threads a graphics driver runs at the lowest priority end with the process, rather
+/// than 10–30 s later on a busy machine.
+fn lift_starved_threads() {
+    match orin_process::exit::lift_starved_threads() {
+        Ok(lifted) => {
+            tracing::debug!(target: "orin::exit", lifted = lifted.lifted, refused = lifted.refused, "Threads lifted for the exit");
+        }
+        Err(error) => {
+            tracing::warn!(target: "orin::exit", %error, "Threads couldn't be lifted for the exit");
+        }
+    }
 }
 
 /// Log whether libraries can only be loaded from Orin's own and the system's folders.
@@ -80,6 +94,7 @@ fn run(options: Result<Options, &'static str>) -> Result<(), String> {
         settings: options.settings,
         test_driver: options.test_driver,
         after: options.after,
+        chat: options.chat == orin::startup::ChatAtStart::Open,
         log_path: orin::logging::log_path().map(std::path::Path::to_path_buf),
     })
 }

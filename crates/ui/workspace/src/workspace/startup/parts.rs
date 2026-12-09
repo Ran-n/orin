@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 10:20:00.000000
-//+ Revised: 	2026/11/26 07:06:48.074270
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 10:20:00.000000
++ Revised: 	2026/12/02 16:35:33.984791
+*/
 
 //! The pieces a new window is put together from: the shared base, the account environment and
 //! what startup keeps beside the components.
@@ -65,6 +65,8 @@ pub(super) fn new_base(
     cx.observe(&shared, |view, _, cx| {
         // Choosing "Tabs in the editor" opens the selected agent's tab.
         view.follow_editor_tabs(cx);
+        // Another group focused, or a file opened or closed: the next message names it.
+        view.sync_open_document(cx);
         cx.notify()
     })
     .detach();
@@ -81,6 +83,10 @@ pub(super) fn new_base(
 
 /// The window's workspace, from the base, the components and what startup kept, before
 /// anything is open or running.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one struct literal naming every field of the window; it has no seam to split at"
+)]
 pub(super) fn assemble(
     base: Base,
     components: Components,
@@ -99,11 +105,14 @@ pub(super) fn assemble(
         conversation: components.conversation,
         changes: components.changes,
         conversation_tabs: Default::default(),
+        return_focus: None,
+        send_saves: Default::default(),
         tab_strips: Default::default(),
         page_scrolls: Default::default(),
         hovered_tab: None,
         mission: Default::default(),
         terminal: components.terminal,
+        chats: Default::default(),
         quitting: Default::default(),
         held: None,
         working_agents: WorkingAgents::Hold,
@@ -119,6 +128,7 @@ pub(super) fn assemble(
         asked_region: None,
         settings_page: components.settings_page,
         accounts: components.accounts,
+        orin_account: components.orin_account,
         menu: Default::default(),
         menu_focus: cx.focus_handle(),
         scale_factor: retained.scale_factor,

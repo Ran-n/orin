@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:51.508258
-//+ Revised: 	2026/11/25 21:18:36.494635
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:51.508258
++ Revised: 	2026/12/02 16:35:30.525170
+*/
 
 //! Undo, redo, setting the selection, and taking a save's acknowledgement.
 
@@ -12,11 +12,18 @@ use orin_project::FileContent;
 use std::ops::Range;
 
 impl TextEditor {
+    /// A masked field keeps no history: undoing would put back bullets without their text.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
+        if self.is_masked() {
+            return;
+        }
         self.buffer_mut().undo();
         self.follow_history(cx);
     }
     pub fn redo(&mut self, cx: &mut Context<Self>) {
+        if self.is_masked() {
+            return;
+        }
         self.buffer_mut().redo();
         self.follow_history(cx);
     }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:36.609616
-//+ Revised: 	2026/11/26 10:09:43.882028
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:36.609616
++ Revised: 	2026/12/02 16:35:25.603029
+*/
 
 //! Git diff and status access without shells, external diff tools, text converters, or the filters
 //! a repository's own config names (`filters.rs`).
@@ -11,9 +11,11 @@
 
 mod filters;
 mod head;
+mod stage;
 mod status;
 #[cfg(test)]
 mod tests;
+mod tracked;
 
 pub use head::{LINE_COUNT_BUDGET, LineChange, NumStat};
 pub use status::{FileStatus, GitStatus};
@@ -28,7 +30,7 @@ use super::{Project, ProjectError};
 /// Where the Git program is, found once. `None` when Git isn't installed.
 static GIT: OnceLock<Option<PathBuf>> = OnceLock::new();
 
-const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+pub(crate) const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 const MAX_GIT_OUTPUT: u64 = 8 * 1024 * 1024;
 
 /// A repository's own config can name programs Git runs while reading (`core.fsmonitor` runs
@@ -84,7 +86,7 @@ const STATUS: [&str; 9] = [
     ".",
 ];
 /// How Git says, in English, that a folder isn't inside a repository.
-const NOT_A_REPOSITORY: &str = "not a git repository";
+pub(crate) const NOT_A_REPOSITORY: &str = "not a git repository";
 
 fn git_output(command: &mut Command) -> Result<std::process::Output, ProjectError> {
     // Git translates its messages; "not a git repository" is recognised by its English text.
@@ -96,7 +98,7 @@ fn git_output(command: &mut Command) -> Result<std::process::Output, ProjectErro
 }
 
 /// What Git wrote to its error stream, as the message of a failure.
-fn failure(output: &std::process::Output) -> String {
+pub(crate) fn failure(output: &std::process::Output) -> String {
     String::from_utf8_lossy(&output.stderr).trim().to_owned()
 }
 
@@ -123,7 +125,7 @@ impl Project {
     }
 
     /// [`Project::reading_content`], with paths read and listed literally, as given.
-    fn reading_paths(&self) -> Result<Command, ProjectError> {
+    pub(crate) fn reading_paths(&self) -> Result<Command, ProjectError> {
         Ok(literal_paths(self.reading_content()?))
     }
 
@@ -206,7 +208,7 @@ fn git(mut command: Command, arguments: &[&str]) -> Result<Option<String>, Proje
 
 /// Git's output as text. A file in another encoding, or a name that isn't UTF-8, shows its
 /// unreadable bytes as U+FFFD instead of failing the whole diff or status.
-fn lossy(bytes: Vec<u8>) -> String {
+pub(crate) fn lossy(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes)
         .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }

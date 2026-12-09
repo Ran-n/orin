@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/11 12:19:33.694237 )
-[//]: # (+ Revised: 	2026/11/28 18:22:10.614051 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 12:19:33.694237
++ Revised: 	2026/12/02 16:35:21.573903
+-->
 
 <div align="center">
 
@@ -13,7 +13,7 @@
 ### From intention to creation.
 
 A desktop workspace for developers who direct AI coding agents.<br />
-Run Claude Code, Codex, and Gemini CLI side by side, answer what they ask, and review what they changed.
+Start Orin, pick any model from Claude, ChatGPT or Gemini, answer what it asks, and review what it changed.
 
 [![Download Orin](https://img.shields.io/badge/Download_Orin-245A73?style=for-the-badge)](https://github.com/Ran-n/orin/releases/latest)
 
@@ -45,10 +45,11 @@ If you mostly direct agents, you end up with one terminal per agent, a separate 
 Orin puts the agents in the middle and arranges everything else around supervising them.
 
 - **Supervision first.** Follow, compare, and review several agents' work at once.
-- **Vendor-neutral.** Claude Code, Codex, and Gemini CLI run side by side in one workspace, so you pick the best agent for each task.
-- **Uses the agents you already have.** No Orin account, model, or subscription: it runs the CLIs you have installed and signed in to.
+- **Vendor-neutral.** You start one agent, Orin, whose model picker lists the models of every agent CLI you are signed in to (Claude Code, Codex, Gemini CLI), so you pick the best model for each task, and can move a conversation to another one mid-way.
+- **Uses the agents you already have.** No model or subscription of its own, and an Orin account is optional: it runs the CLIs you have installed and signed in to.
 - **You stay in charge.** When an agent wants to change a file or run a command, it waits for your answer.
 - **Review and edit in place.** See each agent's changes as diffs and fix a line by hand without opening another editor.
+- **Chats beside the work.** Ctrl+Shift+N opens a chat with Orin in its own window, without a project, for a question that has nothing to do with it.
 - **Native and light.** Written in Rust, not on a browser runtime, for fast startup and low memory use while agents stream output.
 
 ---
@@ -61,7 +62,7 @@ moved, resized, and hidden:
 | Region | What it's for |
 | --- | --- |
 | **Agents** | Start agents and switch between their sessions, each with a status dot |
-| **Conversation** | Talk to the selected agent, hand it tasks, and answer its permission requests |
+| **Conversation** | Talk to the selected agent, hand it tasks (the open file and the lines you selected go along), and answer its permission requests |
 | **Review** | Browse the project's files with their Git status, and see what the agents changed |
 | **Documents** | Open files beside the review, a tab each: read and edit them, preview Markdown, and inspect unstaged and staged changes; widen them over the conversation when you need room |
 | **Terminal** | A drawer (or a region of its own) with your shell, already started in the project folder |
@@ -89,7 +90,7 @@ Orin remembers your layout, theme, fonts, open project, and each agent's model b
 
 ## A session in Orin
 
-1. You open a project and start Codex on a bug fix and Claude Code on a new test suite. Each gets its own row with a status dot.
+1. You open a project and start two Orin sessions: one on a GPT model for a bug fix, one on a Claude model for a new test suite. Each gets its own row with its model and a status dot.
 2. You type what you want in plain words. Each agent's replies, plan, and tool calls appear in the order they happen.
 3. One agent asks to change a file. The request is pinned above the message box, and the agent waits while you keep an eye on the other.
 4. When an agent finishes, the files it changed are listed under its conversation. One click opens its diff in the review, and another opens the file beside it, where you fix a line by hand.
@@ -141,7 +142,7 @@ The `.sig` files are an older format, kept so that Orin 0.3.0 can still update i
 1. [Download Orin](#download-and-install), or [run it from source](#run-from-source).
 2. Install [Node.js](https://nodejs.org/) and sign in to the agents you use, such as Claude Code and Codex. Orin fetches what it needs to talk to them (see [Set up agents](docs/user-guide.md#set-up-agents)).
 3. On the Welcome page, choose **Open Folder…** or a recent folder.
-4. Start an agent, pick its model, tell it what you want, and answer its permission requests as they appear.
+4. Start Orin, pick a model, tell it what you want, and answer its permission requests as they appear.
 5. Review its changes in the review region, edit a file by hand in the documents beside it if needed, and run commands in the terminal (Ctrl+`).
 
 The [user guide](docs/user-guide.md) covers every region, setting, and keyboard shortcut.
@@ -150,8 +151,8 @@ The [user guide](docs/user-guide.md) covers every region, setting, and keyboard 
 
 ## Privacy and your data
 
-- **No account, no telemetry.** Orin works on folders on your computer and runs the agents you already use.
-- **What goes over the network:** `npx` fetching a missing agent adapter, and a daily update check against GitHub and GitLab, which you can turn off in **Settings › Updates**. Neither sends any personal data.
+- **No account needed, no telemetry.** Orin works on folders on your computer and runs the agents you already use. An Orin account is optional, and nothing is sent to it until you sign in.
+- **What goes over the network:** `npx` fetching a missing agent adapter, and a daily update check against GitHub and GitLab, which you can turn off in **Settings › Updates**. Neither sends any personal data. If you sign in to an Orin account, Orin also talks to `api.orin.breren.com`: your sign-ins, one check at start-up, your profile picture and display name, and your synced preferences (theme, text size, layout, Markdown preview, chosen agent and its options, automatic update checks and changed shortcuts; never your projects, paths, files, fonts or window places). **Sync preferences** in the account card turns that last part off on a computer.
 - **Your agents are still your agents'.** What an agent sends to its vendor's service is governed by that agent and its vendor, not by Orin.
 - **Nothing happens behind your back.** When an agent asks permission to change files or run a command, nothing proceeds until you answer. Which actions ask first is set by each agent's own permission settings.
 - **What Orin saves:** its window layout, appearance, open project, recent folders, each agent's chosen model, view choices, and update choices, in a settings file on your computer. It does not store your conversations or credentials.
@@ -171,9 +172,11 @@ Commercial use is subject to its revenue-sharing terms.
 <details>
 <summary><b>Do I need an Orin account or API key?</b></summary>
 
-No. Orin has no account of its own. It runs the agents you have already installed and signed in to.
+No. Orin runs the agents you have already installed and signed in to, and works fully without an Orin account.
 The Accounts menu shows whether each agent is signed in, and **Settings › Accounts** can start an agent's own login for you in the terminal.
-An Orin sign-in (for syncing settings) appears in the menu as a placeholder; it may come later.
+An Orin account is optional: create one in **Settings › Accounts** with a username and a password, and Orin stays signed in between runs.
+The service keeps only the username, a hash of the password, the recovery code's hash and your signed-in devices; the sign-in itself is kept in your system's credential store.
+There is no email: losing both the password and the recovery code loses the account.
 Each agent's own vendor terms and data handling still apply.
 
 </details>
@@ -289,7 +292,7 @@ Contributors are recorded in [CONTRIBUTORS](CONTRIBUTORS), which is also the lic
 **Built with** Rust and [GPUI](https://gpui.rs/).
 
 **Credits:** icons from [Lucide](https://lucide.dev/) (ISC license) and agent logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT license); see [assets/icons/LICENSE](assets/icons/LICENSE).
-The default colours are the [Gruvbox](https://github.com/morhetz/gruvbox) palette by Pavel Pertsev (MIT license).
+The default colours are the [Gruvbox](https://github.com/morhetz/gruvbox) palette by Pavel Pertsev (MIT license), in its hard-contrast dark variant.
 
 ---
 

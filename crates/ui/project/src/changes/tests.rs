@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.383551
-//+ Revised: 	2026/11/26 06:49:01.529916
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.383551
++ Revised: 	2026/12/02 16:35:29.958854
+*/
 
 //! The Changes tab as a component: the agent the window tells it about, with none selected,
 //! stale and failed answers, and what it reads for a project in and out of Git.
@@ -53,6 +53,9 @@ fn component_the_window_tells_it_the_selected_agents_files(cx: &mut TestAppConte
         let agent = SelectedAgent {
             session,
             changed_files: vec![PathBuf::from("a.rs"), PathBuf::from("b.rs")],
+            reviewed: Vec::new(),
+            revertible: Vec::new(),
+            working: Vec::new(),
         };
         view.set_agent(Some(agent), cx);
         assert_eq!(
@@ -75,6 +78,9 @@ fn regression_a_closed_folders_choices_go_with_it(cx: &mut TestAppContext) {
         let agent = SelectedAgent {
             session,
             changed_files: vec![PathBuf::from("a.rs")],
+            reviewed: Vec::new(),
+            revertible: Vec::new(),
+            working: Vec::new(),
         };
         view.set_agent(Some(agent), cx);
         view.choose(PathBuf::from("a.rs"), cx);
@@ -173,6 +179,9 @@ pub(super) fn agent(session: gpui::EntityId, files: &[&str]) -> SelectedAgent {
     SelectedAgent {
         session,
         changed_files: files.iter().map(PathBuf::from).collect(),
+        reviewed: Vec::new(),
+        revertible: Vec::new(),
+        working: Vec::new(),
     }
 }
 

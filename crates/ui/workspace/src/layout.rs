@@ -1,15 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/27 01:40:53.590584
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:31.878998
+*/
 
 //! Window framing: title bar, the layout's regions (or a page), and the status bar.
 
 mod agent_keys;
+pub(crate) mod agent_mention;
 mod banners;
+mod composer_keys;
+mod conflict_resolve;
 mod documents;
+mod history_button;
 mod mission_tabs;
+mod open_document;
 mod press;
 mod regions;
 mod review;
@@ -22,13 +27,16 @@ mod tiles_grid;
 mod title_bar;
 mod title_buttons;
 mod window_controls;
-pub use window_controls::{OWN_CAPTION, TRAFFIC_LIGHT_X, TRAFFIC_LIGHT_Y};
+pub use window_controls::{
+    OWN_CAPTION, TRAFFIC_LIGHT_X, TRAFFIC_LIGHT_Y, caption_inset, drag_space, window_controls,
+};
 mod window_title;
 mod workbench;
 
 pub use crate::widgets::{empty_hint, header_title, primary_action};
+pub use history_button::{MISSION_HISTORY_ID, WORKBENCH_HISTORY_ID};
 pub use mission_tabs::{MISSION_NEW_AGENT_ID, MissionState};
-pub use press::{RowPadding, press_card, press_row};
+pub use press::{RowPadding, agent_tab_menu, press_card, press_row};
 pub use regions::{NEW_AGENT_ID, NEW_AGENT_VIEW_ID};
 use tab_keys::typing_in_terminal;
 pub use tab_strip::TabStrips;
@@ -61,6 +69,7 @@ impl Render for Workspace {
         self.sync_window_title(window, cx);
         self.note_composer_focus(window, cx);
         self.rest_while_closing(window, cx);
+        self.note_layout_busy(cx);
         theme::apply(&self.settings(cx).appearance);
         // GPUI spacing helpers are in rems, so the whole layout follows the chosen text size.
         window.set_rem_size(theme::scaled(theme::REM));
@@ -79,8 +88,14 @@ impl Render for Workspace {
         };
         root.child(self.title_bar(window, cx))
             .child(self.body(window, cx))
-            .children(self.menu_overlay(page_width(window), cx))
+            .children(self.menu_overlay(window, cx))
     }
+}
+
+/// The window's size in logical pixels, which an open menu stays inside.
+pub(crate) fn page_size(window: &Window) -> gpui::Size<f32> {
+    let height = f32::from(window.viewport_size().height).max(0.);
+    gpui::size(page_width(window), height)
 }
 
 /// The shield's id, also its debug selector.
@@ -142,16 +157,9 @@ impl Workspace {
 
     /// The window's keyboard and pointer handlers, all on the root.
     fn with_handlers(root: Div, cx: &mut Context<Self>) -> Div {
-        Self::pointer_drags(
-            Self::tab_keys(
-                Self::editor_keys(
-                    Self::review_keys(Self::agent_keys(Self::actions(root, cx), cx), cx),
-                    cx,
-                ),
-                cx,
-            ),
-            cx,
-        )
+        let root = Self::agent_keys(Self::actions(root, cx), cx);
+        let root = Self::mention_keys(Self::review_keys(root, cx), cx);
+        Self::pointer_drags(Self::tab_keys(Self::editor_keys(root, cx), cx), cx)
     }
 
     /// What each menu and keyboard action does: one line per action.

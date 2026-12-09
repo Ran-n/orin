@@ -1,16 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/24 07:48:38.337904
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:28.747845
+*/
 
-//! The agents region: sessions grouped by what they need from the developer (Needs you, Working,
-//! Ready), each group under a heading with its count, or a note while none runs. The selected
-//! row is the conversation shown beside it.
+//! The agents region: the project's sessions grouped by what they need from the developer (Needs
+//! you, Working, Ready), then the chats, each group under a heading with its count, or a note while
+//! none runs. The selected row is the conversation shown beside it; a chat's row brings its window
+//! to the front.
 
 mod row;
 
-use super::{AgentList, order::group_rows};
+use super::{AgentList, order::group_rows, session_name};
 use crate::{controls::reveals_focus, theme, widgets::empty_hint};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Stateful, Window, prelude::*, rgb};
 use orin_agents::{AgentGroup, Provider};
@@ -33,7 +34,9 @@ impl Selection {
     }
 }
 
-const NO_AGENTS: &str = "No agents yet. Start one with + New agent.";
+const NO_AGENTS: &str = "No sessions yet. Start Orin with + New agent.";
+/// The heading of the chats, which belong to no project.
+const CHATS: &str = "Chats";
 
 /// Why a greyed-out agent can't start, and how to get it.
 pub fn not_installed(provider: Provider) -> String {
@@ -44,20 +47,17 @@ pub fn not_installed(provider: Provider) -> String {
     )
 }
 
-pub fn short_label(provider: Provider) -> &'static str {
-    match provider {
-        Provider::Claude => "Claude",
-        Provider::Codex => "Codex",
-        Provider::Gemini => "Gemini",
-    }
-}
-
 /// A group's small-caps heading and how many sessions it holds.
 fn group_heading(group: AgentGroup, count: usize) -> Stateful<Div> {
+    heading(group.title(), count).text_color(rgb(heading_color(group)))
+}
+
+/// A heading in small caps named `title`, with `count` beside it, muted.
+fn heading(title: &str, count: usize) -> Stateful<Div> {
     theme::row()
         .id(SharedString::from(format!(
             "agent-group-{}",
-            group.title().to_lowercase().replace(' ', "-")
+            title.to_lowercase().replace(' ', "-")
         )))
         .pt_2()
         .pb_1()
@@ -65,8 +65,8 @@ fn group_heading(group: AgentGroup, count: usize) -> Stateful<Div> {
         .gap_2()
         .text_size(theme::scaled(theme::TINY_TEXT))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(heading_color(group)))
-        .child(group.title().to_uppercase())
+        .text_color(rgb(theme::colors().muted))
+        .child(title.to_uppercase())
         .child(count.to_string())
 }
 
@@ -83,25 +83,51 @@ fn heading_color(group: AgentGroup) -> u32 {
 impl Render for AgentList {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drawn = Some(std::time::Instant::now());
-        let Some(selected) = self.selected_session(cx) else {
+        if self.agents.is_empty() {
             return theme::column()
                 .child(empty_hint(NO_AGENTS))
                 .into_any_element();
-        };
+        }
         let list = theme::column()
             .id("agent-sessions")
             .flex_1()
             .overflow_y_scroll()
             .pb_1();
         reveals_focus(list, &self.scroll)
-            .children(self.group_rows(selected, cx))
+            .children(self.group_rows(cx))
+            .children(self.chat_rows(cx))
             .into_any_element()
     }
 }
 
 impl AgentList {
+    /// What a session goes by before it has a task: "Orin 2" in the project, "Chat 1" as a chat.
+    pub(super) fn default_name(&self, index: usize) -> String {
+        let projects = self.project_count();
+        match index.checked_sub(projects) {
+            Some(chat) => format!("Chat {}", chat + 1),
+            None => session_name(index),
+        }
+    }
+
+    /// The chats' heading, then a row per chat; none while no chat is open.
+    fn chat_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let rows: Vec<AnyElement> = self
+            .chat_sessions()
+            .map(|(index, _)| self.session_row(index, Selection::Unselected, cx))
+            .collect();
+        if rows.is_empty() {
+            return rows;
+        }
+        let heading = heading(CHATS, rows.len()).into_any_element();
+        std::iter::once(heading).chain(rows).collect()
+    }
+
     /// Each group's heading, then the rows of its sessions, the selected one marked.
-    fn group_rows(&self, selected: usize, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn group_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some(selected) = self.selected_session(cx) else {
+            return Vec::new();
+        };
         let mut rows: Vec<AnyElement> = Vec::new();
         for (group, indices) in group_rows(&self.statuses(cx)) {
             rows.push(group_heading(group, indices.len()).into_any_element());

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:34:18.594815
-//+ Revised: 	2026/11/25 19:50:53.907068
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:34:18.594815
++ Revised: 	2026/12/02 16:35:25.827252
+*/
 
 //! Optimistic saves validate the original immediately before atomic replacement.
 //!
@@ -61,6 +61,15 @@ impl Project {
             tracing::warn!(target: "orin::project", %error, "a saved document's folder could not be flushed to disk");
         }
         Ok(saved_version(path, saved))
+    }
+
+    /// Removes a document only if it is still the one read as `original`.
+    pub fn remove_file(&self, original: &FileContent) -> Result<(), ProjectError> {
+        self.verify_original(original)?;
+        let path = self.resolve(&original.relative_path)?;
+        fs::remove_file(&path).map_err(|error| io_error(&path, error))?;
+        tracing::info!(target: "orin::project", "document removed");
+        Ok(())
     }
 
     fn verify_original(&self, original: &FileContent) -> Result<(), ProjectError> {

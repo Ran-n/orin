@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:52:05.350474
-//+ Revised: 	2026/11/26 10:09:43.665244
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:52:05.350474
++ Revised: 	2026/12/02 16:35:24.820421
+*/
 
 //! Starting a session: the adapter process, the pipes to it, and one thread for each thing that
 //! waits on it.
@@ -13,13 +13,14 @@ use super::{
     process::{launch, watch_exit},
     *,
 };
+use crate::Launch;
 use serde_json::Value;
 
 use super::{
     pipes::Pipes,
     working_dir::{protocol_cwd, working_directory},
 };
-use crate::{permissions::MAX_PENDING_PERMISSIONS, provider::AdapterSource};
+use crate::{Start, permissions::MAX_PENDING_PERMISSIONS, provider::AdapterSource};
 use std::{process::Child, time::Duration};
 
 /// How long an adapter may take to answer its first messages.
@@ -45,19 +46,40 @@ impl AgentSession {
         cwd: &Path,
         path: Option<&std::ffi::OsStr>,
     ) -> Result<Self> {
-        let (command, source) = provider.command_in(path)?;
-        Self::spawn_with(provider, command, cwd, startup_limit(source))
+        Self::reopen_in_path(provider, cwd, &Launch::on_path(path), Start::New)
+    }
+
+    /// Start the agent found on `launch`'s path, with its variables and wrapper, opening the
+    /// session `start` names: a new one, or an earlier one again.
+    pub fn reopen_in_path(
+        provider: Provider,
+        cwd: &Path,
+        launch: &Launch,
+        start: Start,
+    ) -> Result<Self> {
+        let (command, source) = provider.command_in(launch)?;
+        Self::spawn_with(provider, command, (cwd, start), startup_limit(source))
     }
 
     /// Use a custom ACP command, also useful for entirely offline protocol fixtures.
     pub fn spawn_command(provider: Provider, command: Command, cwd: &Path) -> Result<Self> {
-        Self::spawn_with(provider, command, cwd, STARTUP)
+        Self::reopen_command(provider, command, cwd, Start::New)
+    }
+
+    /// A custom ACP command opening the session `start` names.
+    pub fn reopen_command(
+        provider: Provider,
+        command: Command,
+        cwd: &Path,
+        start: Start,
+    ) -> Result<Self> {
+        Self::spawn_with(provider, command, (cwd, start), STARTUP)
     }
 
     fn spawn_with(
         provider: Provider,
         mut command: Command,
-        cwd: &Path,
+        (cwd, start): (&Path, Start),
         startup: Duration,
     ) -> Result<Self> {
         let cwd = working_directory(cwd)?;
@@ -75,6 +97,8 @@ impl AgentSession {
             events: receiver,
             cwd: cwd_text,
             startup,
+            images: SessionImages::new(session.own_images()),
+            start,
         });
         // The exit watcher, the transport threads, then the engine, in that order.
         session.watch_exit(child)?;
@@ -100,7 +124,16 @@ impl AgentSession {
             ended: false,
             process_id,
             next_option: AtomicU64::new(1),
+            images: vec![ImageFolder::for_new_session()],
         }
+    }
+
+    /// The folder this session's own sent images go to.
+    fn own_images(&self) -> ImageFolder {
+        self.images
+            .first()
+            .cloned()
+            .unwrap_or_else(ImageFolder::for_new_session)
     }
 
     /// A thread that reports when the adapter process exits.

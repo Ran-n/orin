@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:35.278395
-//+ Revised: 	2026/11/18 20:07:35.278395
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:35.278395
++ Revised: 	2026/12/02 16:35:21.838331
+*/
 
 //! The rendered flows of the Welcome and Settings pages as test entries: Recent folders and
 //! closing a project, the appearance and the layout reset, Accounts, and About. Each drives the
@@ -168,4 +168,82 @@ fn the_accounts_page_is_drawn_narrow() -> Result<()> {
 #[ignore = "requires an interactive Windows desktop and native GPU rendering"]
 fn signing_in_runs_the_agent_login_in_the_terminal() -> Result<()> {
     rendered::accounts_flow::signing_in_runs_the_login_in_the_terminal()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn the_launch_settings_are_drawn() -> Result<()> {
+    rendered::launch_flow::the_launch_settings_are_drawn()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn signing_out_asks_then_runs_the_logout() -> Result<()> {
+    rendered::accounts_flow::signing_out_asks_then_runs_the_logout()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_create_save_the_code_sign_out_and_in() -> Result<()> {
+    rendered::orin_account_flow::create_save_the_code_sign_out_and_in()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_a_wrong_password_then_the_right_one() -> Result<()> {
+    rendered::orin_account_flow::a_wrong_password_is_said_then_the_right_one_signs_in()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_recover_with_the_code() -> Result<()> {
+    rendered::orin_account_flow::recovering_with_the_code_signs_in_with_a_new_password()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_unreachable() -> Result<()> {
+    rendered::orin_account_flow::an_unreachable_service_is_said_in_the_card()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_delete() -> Result<()> {
+    rendered::orin_account_flow::deleting_the_account_asks_for_the_password()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_card_light_and_narrow() -> Result<()> {
+    rendered::orin_account_flow::the_card_is_drawn_light_and_narrow()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_a_run_without_an_account_asks_nothing() -> Result<()> {
+    rendered::orin_account_flow::a_run_without_an_account_asks_nothing()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_a_sign_in_survives_a_restart() -> Result<()> {
+    rendered::orin_account_restart::a_sign_in_survives_a_restart()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_picture_and_name() -> Result<()> {
+    rendered::orin_account_profile::the_picture_and_name_show_everywhere_and_after_a_restart()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn orin_account_preferences_sync() -> Result<()> {
+    rendered::orin_account_sync::preferences_follow_the_account_both_ways_offline_and_off()
+}
+
+#[test]
+#[ignore = "live: uses the real account service; set ORIN_LIVE_ACCOUNT=1"]
+fn live_orin_account_every_flow() -> Result<()> {
+    rendered::orin_account_live::the_live_service_takes_every_flow()
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 18:02:55.287476
-//+ Revised: 	2026/11/24 07:46:59.186256
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 18:02:55.287476
++ Revised: 	2026/12/02 16:35:23.818032
+*/
 
 //! What the fixture does with a message, by the mode it runs in or the words of the message.
 
@@ -25,19 +25,36 @@ impl Fixture {
             "stream-paced" => return self.stream_lines(Some(STREAM_PACE)),
             _ => {}
         }
-        match frame["params"]["prompt"][0]["text"].as_str() {
+        if let Some(seen) = images_seen(&frame) {
+            update(message_chunk(&seen))?;
+            return self.complete("end_turn");
+        }
+        let text = frame["params"]["prompt"][0]["text"].as_str();
+        if let Some(handoff) = text.filter(|text| text.starts_with(crate::handoff::PREFACE)) {
+            return self.take_handoff(handoff);
+        }
+        if let Some(percent) = text.and_then(usage::filled_to) {
+            return self.fill_context(percent);
+        }
+        if let Some(command) = text.filter(|text| text.starts_with('/')) {
+            update(message_chunk(&format!("Ran {command}")))?;
+            return self.complete("end_turn");
+        }
+        match text {
             Some("plan first") => self.plan_first(),
             Some("take a screenshot") => self.screenshot(),
             Some("leave a call open") => self.leave_call_open(),
             Some("go deep") => self.go_deep(),
             Some("Report your progress.") => self.report(),
             Some("hold") => update(message_chunk("Waiting for cancellation.")),
+            Some("what came before") => self.tell_what_came_before(),
+            Some("edit twice") => self.edit_twice(),
             _ => self.answer_change_request(),
         }
     }
 
     /// The turn errors out after writing to stderr, whose text must never reach the log.
-    fn fail_prompt(&mut self) -> anyhow::Result<()> {
+    pub(super) fn fail_prompt(&mut self) -> anyhow::Result<()> {
         io::stderr().write_all(b"ACP_STDERR_SECRET_MUST_NOT_BE_LOGGED\n")?;
         emit(
             json!({"jsonrpc":"2.0","id":self.prompt.take(),"error":{"code":-32603,"message":"ACP_ERROR_SECRET_MUST_NOT_BE_LOGGED"}}),
@@ -92,7 +109,10 @@ impl Fixture {
         if self.mode == "unsupported" {
             return request_unadvertised();
         }
-        if self.mode == "normal" || self.mode == "child" {
+        if matches!(
+            self.mode.as_str(),
+            "normal" | "child" | "no-embedded" | "no-usage"
+        ) {
             return self.complete("end_turn");
         }
         // Read first, as a real agent does, so the change turn's tool calls are a run of two.
@@ -103,7 +123,7 @@ impl Fixture {
     fn request_edit(&mut self) -> anyhow::Result<()> {
         update(self.read_call("look-1"))?;
         update(self.tool())?;
-        let mut request = edit_permission_request();
+        let mut request = edit_permission_request(&self.edit_id());
         if self.mode == "bad-permission" {
             request["params"]["options"][1]["optionId"] = json!("allow-once");
         }
@@ -144,7 +164,7 @@ impl Fixture {
     }
 
     /// A completed read of the edited file, reported as a tool call with the given id.
-    fn read_call(&self, call_id: &str) -> Value {
+    pub(super) fn read_call(&self, call_id: &str) -> Value {
         json!({"sessionUpdate":"tool_call","toolCallId":call_id,"title":"Read src/main.rs","kind":"read","status":"completed","locations":[{"path":self.main_path()}]})
     }
 
@@ -158,7 +178,7 @@ impl Fixture {
             fs::write(self.cwd.join("src/main.rs"), new_text())?;
         }
         update(
-            json!({"sessionUpdate":"tool_call_update","toolCallId":"edit-1","status":if allowed {"completed"} else {"failed"}}),
+            json!({"sessionUpdate":"tool_call_update","toolCallId":self.edit_id(),"status":if allowed {"completed"} else {"failed"}}),
         )?;
         update(
             json!({"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":if allowed {"Updated src/main.rs."} else {"Change rejected."}}}),
@@ -186,9 +206,9 @@ fn write_oversized_frame() -> anyhow::Result<()> {
 }
 
 /// The client's permission request for the edit, offering an allow and a reject.
-fn edit_permission_request() -> Value {
+pub(super) fn edit_permission_request(id: &str) -> Value {
     json!({"jsonrpc":"2.0","id":"permission-1","method":"session/request_permission",
-        "params":{"sessionId":"fixture-session","toolCall":{"toolCallId":"edit-1","title":"Update src/main.rs","kind":"edit"},
+        "params":{"sessionId":"fixture-session","toolCall":{"toolCallId":id,"title":"Update src/main.rs","kind":"edit"},
         "options":[{"optionId":"allow-once","name":"Allow once","kind":"allow_once"},
         {"optionId":"reject-once","name":"Reject","kind":"reject_once"}]}})
 }
@@ -201,11 +221,25 @@ fn plan_update(first: &str, second: &str) -> Value {
         {"content":"Run the tests","status":"pending"}]})
 }
 
-fn message_chunk(text: &str) -> Value {
+/// "Saw 2 images: image/png, image/jpeg." for a message with images, so tests can check what
+/// arrived; `None` for a message without any.
+fn images_seen(frame: &Value) -> Option<String> {
+    let blocks = frame["params"]["prompt"].as_array()?;
+    let types: Vec<&str> = blocks
+        .iter()
+        .filter(|block| {
+            block["type"] == "image" && block["data"].as_str().is_some_and(|data| !data.is_empty())
+        })
+        .filter_map(|block| block["mimeType"].as_str())
+        .collect();
+    (!types.is_empty()).then(|| format!("Saw {} images: {}.", types.len(), types.join(", ")))
+}
+
+pub(super) fn message_chunk(text: &str) -> Value {
     json!({"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":text}})
 }
 
-fn thought_chunk(text: &str) -> Value {
+pub(super) fn thought_chunk(text: &str) -> Value {
     json!({"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":text}})
 }
 

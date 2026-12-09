@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:36.363777
-//+ Revised: 	2026/11/26 10:09:44.113199
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:36.363777
++ Revised: 	2026/12/02 16:35:25.732500
+*/
 
 //! Local project access confined to a canonical workspace root.
 
@@ -10,7 +10,9 @@ mod changed;
 mod content;
 mod files;
 mod git;
+mod mentionable;
 mod reported;
+mod revert;
 mod saving;
 pub mod sharing;
 mod version;
@@ -22,6 +24,8 @@ pub use changed::ChangedFile;
 pub use content::{ByteOrderMark, FileContent, MAX_FILE_BYTES};
 pub use files::Entry;
 pub use git::{DiffChanges, FileStatus, GitStatus, LINE_COUNT_BUDGET, LineChange, NumStat};
+pub use mentionable::{Ignored, MAX_MENTIONABLE, MAX_RANKED, Mentionable, ranked};
+pub use revert::{Edit, Reversed, RevertError, UndoneEdit, reversed, undone_edit};
 pub use version::FileVersion;
 pub use watch::ProjectWatch;
 

@@ -1,15 +1,24 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:33.976351
-//+ Revised: 	2026/11/18 20:07:33.976351
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:33.976351
++ Revised: 	2026/12/02 18:46:13.466829
+*/
 
 //! The workspace of an open project, once its shell and Git status have loaded.
 
 use anyhow::Result;
 use serde_json::Value;
+use std::time::Duration;
 
-use crate::rendered::{driver::AppDriver, state::has_control};
+use crate::rendered::{
+    driver::{AppDriver, Wait},
+    state::has_control,
+};
+
+/// How long the shell and the first Git read may take: both start a process of their own, which
+/// on a machine whose every core is busy has taken more than the usual 10 s. The wait ends as soon
+/// as both are there.
+const LOADED_WITHIN: Duration = Duration::from_secs(30);
 
 pub struct Workspace<'a> {
     pub(super) app: &'a mut AppDriver,
@@ -19,8 +28,12 @@ impl Workspace<'_> {
     /// Wait for the shell and the Git status, which load on their own threads in either order:
     /// the shell has printed its prompt, the branch is known, and the Files rows carry their badges.
     pub fn wait_loaded(&mut self) -> Result<Value> {
+        let wait = Wait {
+            within: LOADED_WITHIN,
+            ..Wait::default()
+        };
         self.app
-            .wait_for("autostarted shell and Git status", loaded)
+            .wait_for_with("autostarted shell and Git status", wait, loaded)
     }
 }
 

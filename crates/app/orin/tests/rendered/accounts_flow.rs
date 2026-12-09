@@ -1,14 +1,18 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.490087
-//+ Revised: 	2026/11/18 20:33:26.095447
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.490087
++ Revised: 	2026/12/02 16:35:21.901068
+*/
 
 //! Settings › Accounts: each agent's sign-in, and starting one.
 
-use super::{assertions::*, driver::AppDriver, pages::accounts::sign_in_state, state::*};
+use super::{
+    assertions::*, driver::AppDriver, fixture::LaunchOptions, pages::accounts::sign_in_state,
+    privacy, state::*,
+};
 use anyhow::{Result, ensure};
 use serde_json::Value;
+use std::fs;
 
 /// Start on the fixture project at `viewport`, wait for its shell (quitting while the shell is
 /// still starting can outlast the driver's shutdown limit), and open Accounts from the title
@@ -89,4 +93,56 @@ pub fn signing_in_runs_the_login_in_the_terminal() -> Result<()> {
         "a real agent login started instead of the checked stand-in"
     );
     app.shutdown()
+}
+
+/// Orin on the fixture project in `theme`, with the stand-in Codex signed in.
+fn with_codex_signed_in(theme: &str) -> Result<AppDriver> {
+    let scratch = privacy::scratch()?;
+    let agents = scratch.path().join("agent-bin");
+    fs::create_dir_all(&agents)?;
+    fs::write(agents.join("codex-signed-in"), "")?;
+    let settings = serde_json::json!({"schema_version": 3, "appearance": {"theme": theme}});
+    fs::write(scratch.path().join("settings.json"), settings.to_string())?;
+    let options = LaunchOptions {
+        open_project: true,
+        ..LaunchOptions::default()
+    };
+    let mut app = AppDriver::start_in(scratch, options)?;
+    app.resize(WIDE.0, WIDE.1)?;
+    app.workspace().wait_loaded()?;
+    Ok(app)
+}
+
+/// A signed-in Codex offers Sign out, asks in place, then runs its own logout in the terminal;
+/// in the dark and the light theme.
+pub fn signing_out_asks_then_runs_the_logout() -> Result<()> {
+    for theme in ["dark", "light"] {
+        let mut app = with_codex_signed_in(theme)?;
+        let state = app.accounts().open_from_menu()?;
+        ensure!(
+            sign_in_state(&state, "codex") == Some("signed_in"),
+            "the stand-in isn't signed in: {}",
+            state["accounts"]
+        );
+        assert_enabled(&state, "account-sign-out-codex")?;
+        assert_control_absent(&state, "account-sign-out-claude")?;
+        app.click("account-sign-out-codex")?;
+        let state = app.wait_for("the question", |state| {
+            control_enabled(state, "account-sign-out-confirm-codex") == Some(true)
+        })?;
+        assert_screen(
+            &mut app,
+            &state,
+            &format!("settings-accounts-sign-out-{theme}"),
+        )?;
+        app.click("account-sign-out-confirm-codex")?;
+        app.wait_for("codex logout in the terminal", |state| {
+            state["settings_page"].is_null()
+                && state["terminal"]["output"]
+                    .as_str()
+                    .is_some_and(|output| output.contains("FAKE CODEX LOGOUT"))
+        })?;
+        app.shutdown()?;
+    }
+    Ok(())
 }

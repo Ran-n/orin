@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:19:29.345102
-//+ Revised: 	2026/11/26 07:06:49.207080
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:19:29.345102
++ Revised: 	2026/12/02 16:35:25.086810
+*/
 
 //! Grouping sessions, their task titles, and the line about what each is doing.
 
@@ -19,7 +19,7 @@ fn snapshot(status: AgentStatus) -> AgentSnapshot {
 }
 
 fn said(state: &mut AgentSnapshot, role: MessageRole, text: &str) {
-    state.messages.push(AgentMessage::new(role, text));
+    state.messages.push(AgentMessage::new(role, text).into());
 }
 
 #[test]
@@ -101,6 +101,13 @@ fn unit_waiting_failing_and_starting_sessions_say_what_they_need() {
     failed.error = Some("Adapter exited\nwith code 1".into());
     assert_eq!(failed.summary(), "Stopped: Adapter exited");
     assert_eq!(snapshot(AgentStatus::Starting).summary(), "Starting…");
+    let mut reopening = snapshot(AgentStatus::Starting);
+    reopening.session_id = Some("earlier".into());
+    assert_eq!(
+        reopening.summary(),
+        "Reopening…",
+        "an earlier session starting again"
+    );
 }
 
 #[test]
@@ -109,10 +116,13 @@ fn unit_a_working_session_names_its_newest_step_and_its_files() {
         let mut state = snapshot(status);
         assert_eq!(state.summary(), "Thinking…");
         for title in ["Read src/lib.rs", "Run cargo test"] {
-            state.tool_calls.push(ToolCall {
-                title: title.into(),
-                ..ToolCall::default()
-            });
+            state.tool_calls.push(
+                ToolCall {
+                    title: title.into(),
+                    ..ToolCall::default()
+                }
+                .into(),
+            );
         }
         assert_eq!(state.summary(), "Run cargo test");
         state.changed_files = vec![PathBuf::from("a.rs")];
@@ -132,11 +142,11 @@ fn regression_a_new_turn_is_thinking_until_its_own_first_call() {
         ..ToolCall::default()
     };
     said(&mut state, MessageRole::User, "Test it");
-    state.tool_calls.push(call(1));
+    state.tool_calls.push(call(1).into());
     said(&mut state, MessageRole::Agent, "It passes.");
     said(&mut state, MessageRole::User, "Now document it");
     assert_eq!(state.summary(), "Thinking…");
-    state.tool_calls.push(call(3));
+    state.tool_calls.push(call(3).into());
     assert_eq!(state.summary(), "Run cargo test");
 }
 
@@ -144,11 +154,11 @@ fn regression_a_new_turn_is_thinking_until_its_own_first_call() {
 fn unit_a_turn_started_when_its_message_was_sent() {
     let mut state = snapshot(AgentStatus::Working);
     assert_eq!(state.turn_started(), None);
-    state.message(MessageRole::User, "First").unwrap();
+    state.message(MessageRole::User, "First");
     let first = state.turn_started().unwrap();
-    state.message(MessageRole::Agent, "Done").unwrap();
+    state.message(MessageRole::Agent, "Done");
     assert_eq!(state.turn_started(), Some(first));
-    state.message(MessageRole::User, "Second").unwrap();
+    state.message(MessageRole::User, "Second");
     assert!(state.turn_started().unwrap() >= first);
 }
 

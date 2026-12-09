@@ -1,14 +1,14 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:47.863388
-//+ Revised: 	2026/11/24 07:47:55.602994
+//+ Revised: 	2026/11/29 18:09:38.344601
 // -----------------------------------------------------------------------------
 
 //! How the interface looks: its theme, fonts, and text size.
 
 use serde::{Deserialize, Serialize};
 
-/// The interface colour themes. Gruvbox Dark (medium contrast) is the default.
+/// The interface colour themes. Gruvbox Dark Hard is the default.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
@@ -40,7 +40,7 @@ impl Theme {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::GruvboxDark => "Gruvbox Dark",
+            Self::GruvboxDark => "Gruvbox Dark Hard",
             Self::GruvboxLight => "Gruvbox Light",
             Self::Dark => "Orin Dark",
             Self::Light => "Orin Light",

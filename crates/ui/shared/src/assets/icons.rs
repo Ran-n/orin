@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:39.951891
-//+ Revised: 	2026/11/18 09:50:16.647635
+//+ Revised: 	2026/11/30 05:42:00.828664
 // -----------------------------------------------------------------------------
 
 //! The interface icons and the files they are drawn from.
@@ -24,6 +24,7 @@ pub enum Icon {
     Close,
     Code,
     Collapse,
+    Copy,
     ConfigFile,
     ConfigFolder,
     DataFile,
@@ -37,6 +38,7 @@ pub enum Icon {
     GitBranch,
     GitFolder,
     Guide,
+    Hide,
     History,
     ImageFile,
     Info,
@@ -46,6 +48,7 @@ pub enum Icon {
     License,
     LockFile,
     OpenFolder,
+    Paperclip,
     OutputFolder,
     People,
     Plus,
@@ -77,6 +80,7 @@ pub enum Icon {
     PanelRight,
     SplitRight,
     SplitDown,
+    SquareSlash,
 }
 
 macro_rules! icons {
@@ -112,6 +116,7 @@ icons! {
     Close => "x.svg",
     Code => "file-code.svg",
     Collapse => "chevrons-left.svg",
+    Copy => "copy.svg",
     ConfigFile => "file-cog.svg",
     ConfigFolder => "folder-cog.svg",
     DataFile => "file-json.svg",
@@ -125,6 +130,7 @@ icons! {
     GitBranch => "git-branch.svg",
     GitFolder => "folder-git-2.svg",
     Guide => "book-open.svg",
+    Hide => "eye-off.svg",
     History => "history.svg",
     ImageFile => "file-image.svg",
     Info => "info.svg",
@@ -137,6 +143,7 @@ icons! {
     OutputFolder => "folder-archive.svg",
     People => "users.svg",
     Plus => "plus.svg",
+    Paperclip => "paperclip.svg",
     Preview => "eye.svg",
     Redo => "redo-2.svg",
     Refresh => "refresh-cw.svg",
@@ -165,4 +172,5 @@ icons! {
     PanelRight => "panel-right.svg",
     SplitRight => "columns-2.svg",
     SplitDown => "rows-2.svg",
+    SquareSlash => "square-slash.svg",
 }

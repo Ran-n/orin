@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 17:01:51.024377
-//+ Revised: 	2026/11/23 11:00:24.364892
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 17:01:51.024377
++ Revised: 	2026/12/02 16:35:21.806836
+*/
 
 //! The resource budgets (`docs/design-decisions.md`, row 8) as test entries: each measures the release build named by
 //! `ORIN_TEST_BINARY`, one at a time (`--test-threads=1`), and skips a debug build with a message.
@@ -20,6 +20,18 @@ fn idle_cpu_within_budget() -> Result<()> {
 #[ignore = "requires an interactive Windows desktop and native GPU rendering"]
 fn idle_memory_within_budget() -> Result<()> {
     rendered::resources::idle::idle_memory_within_budget()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn signed_in_idle_cpu_within_budget() -> Result<()> {
+    rendered::resources::signed_in::signed_in_idle_cpu_within_budget()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn signed_in_idle_memory_within_budget() -> Result<()> {
+    rendered::resources::signed_in::signed_in_idle_memory_within_budget()
 }
 
 #[test]

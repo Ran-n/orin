@@ -1,0 +1,15 @@
+[package]
+name = "orin-http"
+description = "The HTTP client Orin's network services share: timeouts, the HTTPS rule, the proxy check and how failures read"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+ureq.workspace = true
+
+[lints]
+workspace = true

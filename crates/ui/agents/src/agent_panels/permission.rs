@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:39.305592
-//+ Revised: 	2026/11/25 19:51:03.953833
+//+ Revised: 	2026/11/29 18:34:14.243215
 // -----------------------------------------------------------------------------
 
 //! An approval the agent is waiting on: what it wants to do and the choices it offers.
@@ -106,7 +106,10 @@ impl AgentView {
 
     fn call_behind(&self, request: &PendingPermission) -> Option<&ToolCall> {
         let calls = &self.snapshot.tool_calls;
-        calls.iter().find(|tool| tool.id == request.tool_call_id)
+        calls
+            .iter()
+            .find(|tool| tool.id == request.tool_call_id)
+            .map(|tool| &**tool)
     }
 }
 

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/24 11:25:43.650083
-//+ Revised: 	2026/11/26 15:30:42.868647
+//+ Revised: 	2026/11/29 03:04:29.358028
 // -----------------------------------------------------------------------------
 
 //! The clipboard as a test found it: every format held in plain memory, which text, pictures and
@@ -52,6 +52,15 @@ impl Drop for Open {
 }
 
 impl Clipboard {
+    /// A clipboard holding `png` alone, in the "PNG" format screenshot tools and browsers use.
+    #[cfg(feature = "agent-fixture")]
+    pub fn png(png: Vec<u8>) -> Self {
+        let format = unsafe {
+            windows::Win32::System::DataExchange::RegisterClipboardFormatW(windows::core::w!("PNG"))
+        };
+        Self(vec![(format, png)])
+    }
+
     pub fn read() -> Result<Self> {
         let _open = Open::new()?;
         let mut kept = Vec::new();

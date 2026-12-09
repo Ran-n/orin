@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.567274
-//+ Revised: 	2026/11/26 15:30:46.182097
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.567274
++ Revised: 	2026/12/02 16:35:32.867258
+*/
 
 //! Draws the open menu above everything else, beside the button it hangs from.
 
@@ -18,7 +18,7 @@ use crate::{
 };
 use gpui::{
     AnyElement, Context, Corner, Div, KeyDownEvent, MouseDownEvent, Pixels, Point, SharedString,
-    Stateful, anchored, deferred, point, prelude::*, px, rgb,
+    Stateful, Window, anchored, deferred, point, prelude::*, px, rgb,
 };
 
 /// The space between a menu and its button.
@@ -31,12 +31,19 @@ const MAX_HEIGHT: f32 = 460.0;
 const RADIUS: f32 = 6.0;
 const KEY_CONTEXT: &str = "Menu";
 
-/// Which corner of the menu is pinned, where, and the menu's id.
-type Placement = (Corner, Point<Pixels>, String);
+/// Where a menu opens: the corner pinned beside its button, that point, and the most height it
+/// has.
+struct Placement {
+    corner: Corner,
+    position: Point<Pixels>,
+    room: f32,
+}
 
-/// Menus near the window's right edge hang under their button's right end; the others under
-/// its left end.
-fn placement(open: &OpenMenu) -> Placement {
+/// Under its button, or above it when there is too little room below and more above: a menu
+/// opened from the message box at the window's foot rises instead of running over the status
+/// bar. Either way it stays inside the window, above the status bar. Menus near the window's
+/// right edge hang from their button's right end; the others from its left end.
+fn placement(open: &OpenMenu, window_height: f32) -> Placement {
     let ControlBounds {
         x,
         y,
@@ -44,17 +51,35 @@ fn placement(open: &OpenMenu) -> Placement {
         height,
         ..
     } = open.anchor;
-    let below = px(y + height + GAP);
-    let id = menu_id(&open.menu);
-    if hangs_from_right_end(&open.menu) {
-        (Corner::TopRight, point(px(x + width), below), id)
+    let floor = window_height - theme::metric(theme::STATUS_BAR_HEIGHT) - WINDOW_MARGIN;
+    let below = y + height + GAP;
+    let (room_below, room_above) = (floor - below, y - GAP - WINDOW_MARGIN);
+    let rises = room_below < theme::metric(MAX_HEIGHT) && room_above > room_below;
+    let from_right_end = hangs_from_right_end(&open.menu);
+    let left = if from_right_end { x + width } else { x };
+    let (top, room) = if rises {
+        (y - GAP, room_above)
     } else {
-        (Corner::TopLeft, point(px(x), below), id)
+        (below, room_below)
+    };
+    let corner = match (rises, from_right_end) {
+        (true, true) => Corner::BottomRight,
+        (true, false) => Corner::BottomLeft,
+        (false, true) => Corner::TopRight,
+        (false, false) => Corner::TopLeft,
+    };
+    Placement {
+        corner,
+        position: point(px(left), px(top)),
+        room: room.max(0.),
     }
 }
 
 fn hangs_from_right_end(menu: &Menu) -> bool {
-    matches!(menu, Menu::Editor | Menu::Account | Menu::Region(_))
+    matches!(
+        menu,
+        Menu::Editor | Menu::Account | Menu::Region(_) | Menu::History
+    )
 }
 
 /// The id the menu's box is drawn with.
@@ -65,8 +90,11 @@ fn menu_id(menu: &Menu) -> String {
         Menu::Region(region) => format!("region-actions-{}", region.key()),
         Menu::Project => "project-menu".to_owned(),
         Menu::NewAgent => "new-agent-menu".to_owned(),
+        Menu::History => "history-menu".to_owned(),
         Menu::AgentOption { option, .. } => format!("agent-option-menu-{option}"),
         Menu::Tab { .. } => "tab-menu".to_owned(),
+        Menu::FileRow { .. } => "file-menu".to_owned(),
+        Menu::AgentRow { .. } => "agent-row-menu".to_owned(),
     }
 }
 
@@ -77,14 +105,15 @@ fn within(anchor: &ControlBounds, position: Point<Pixels>) -> bool {
     across && down
 }
 
-fn menu_box(id: &str) -> Stateful<Div> {
+/// The menu's box, at most `room` logical pixels high; its list scrolls past that.
+fn menu_box(id: &str, room: f32) -> Stateful<Div> {
     let colors = theme::colors();
     theme::column()
         .id(SharedString::from(id.to_owned()))
         .relative()
         .min_w(theme::scaled(MIN_WIDTH))
         .max_w(theme::scaled(MAX_WIDTH))
-        .max_h(theme::scaled(MAX_HEIGHT))
+        .max_h(px(theme::metric(MAX_HEIGHT).min(room)))
         .overflow_y_scroll()
         .p_1()
         .rounded(theme::scaled(RADIUS))
@@ -96,19 +125,25 @@ fn menu_box(id: &str) -> Stateful<Div> {
 }
 
 impl Workspace {
-    /// The open menu, drawn above everything else in a window `width` logical pixels wide.
-    pub fn menu_overlay(&self, width: f32, cx: &Context<Self>) -> Option<AnyElement> {
-        let open = self.menu.open.as_ref()?;
-        let entries = self.menu_entries(&open.menu, width, cx)?;
-        let (corner, position, id) = placement(open);
+    /// The open menu, drawn above everything else in `window`, when it is open there.
+    pub fn menu_overlay(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        let open = self.menu.open.as_ref().filter(|open| open.is_in(window))?;
+        let size = crate::layout::page_size(window);
+        let entries = self.menu_entries(&open.menu, size.width, cx)?;
+        let Placement {
+            corner,
+            position,
+            room,
+        } = placement(open, size.height);
+        let id = menu_id(&open.menu);
         let panel = self
-            .menu_panel(&id, open.anchor.clone(), cx)
+            .menu_panel(&id, (open.anchor.clone(), room), cx)
             .track_scroll(&open.scroll)
             .children(entries.into_iter().enumerate().map(|(index, entry)| {
                 let highlight = Highlight::from(open.highlighted == Some(index));
                 self.menu_entry(entry, highlight, cx)
             }))
-            .child(measured(id, Availability::Enabled, &self.controls));
+            .child(measured(id, Availability::Enabled, &open.controls));
         let pinned = anchored()
             .position(position)
             .anchor(corner)
@@ -129,15 +164,23 @@ impl Workspace {
             Menu::Account => Some(self.account_entries(cx)),
             Menu::Project => Some(self.project_entries(cx)),
             Menu::NewAgent => Some(self.new_agent_entries(cx)),
+            Menu::History => Some(self.history_entries(cx)),
             Menu::Region(id) => Some(self.region_entries(*id, width, cx)),
             Menu::AgentOption { session, option } => self.option_entries(*session, option, cx),
             Menu::Tab { group, path } => self.tab_entries(*group, path, cx),
+            Menu::FileRow { path } => Some(self.file_row_entries(path, cx)),
+            Menu::AgentRow { session, spot } => self.agent_row_entries(*session, *spot, cx),
         }
     }
 
     /// The menu's box: the arrow keys and Enter choose, and Escape or a press outside closes it.
-    fn menu_panel(&self, id: &str, anchor: ControlBounds, cx: &Context<Self>) -> Stateful<Div> {
-        menu_box(id)
+    fn menu_panel(
+        &self,
+        id: &str,
+        (anchor, room): (ControlBounds, f32),
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        menu_box(id, room)
             .key_context(KEY_CONTEXT)
             .track_focus(&self.menu_focus)
             .on_action(cx.listener(|view, _: &CloseMenu, window, cx| view.close_menu(window, cx)))
@@ -154,3 +197,6 @@ impl Workspace {
             )
     }
 }
+
+#[cfg(test)]
+mod tests;

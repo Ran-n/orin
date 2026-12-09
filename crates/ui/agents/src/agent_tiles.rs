@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:28:12.158749
-//+ Revised: 	2026/11/25 19:51:03.000469
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:28:12.158749
++ Revised: 	2026/12/02 16:35:28.863935
+*/
 
 //! Mission control's tiles: one live tile per agent showing what it is doing, so many agents can
 //! be watched at once and a question answered without opening the agent. A tile copies its agent
@@ -18,9 +18,9 @@ mod tests;
 
 pub use grid::{elapsed_label, grid_columns};
 
-use crate::{agent_view::AgentView, controls::Controls};
+use crate::{agent_list::model_name, agent_view::AgentView, controls::Controls};
 use gpui::{Context, Entity, EventEmitter, Subscription};
-use orin_agents::{ActivityLine, AgentStatus, PendingPermission, Provider};
+use orin_agents::{ActivityLine, AgentStatus, PendingPermission};
 use std::time::{Duration, Instant, SystemTime};
 
 /// The soonest a tile shows its agent's news after the last time it did.
@@ -33,7 +33,8 @@ const NO_TASK: &str = "No task yet";
 /// What a tile shows, copied from its agent.
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
-    provider: Provider,
+    /// "Opus 4.5": the model the session runs, once the engine has said.
+    model: Option<String>,
     status: AgentStatus,
     busy: bool,
     /// When the turn under way was started by the user's message.
@@ -74,7 +75,7 @@ impl Shown {
             .flatten()
             .map(|error| error.lines().next().unwrap_or_default().to_owned());
         Self {
-            provider: snapshot.provider,
+            model: model_name(snapshot),
             status: snapshot.status,
             busy: snapshot.is_busy(),
             turn_started: snapshot.turn_started().filter(|_| snapshot.is_busy()),
@@ -94,6 +95,8 @@ pub struct AgentTile {
     pub agent: Entity<AgentView>,
     /// The agent's place among the sessions, which names the tile's controls.
     pub index: usize,
+    /// The session has news the user hasn't seen: a dot in the tile's corner.
+    pub unread: bool,
     controls: Controls,
     shown: Shown,
     refreshed: Instant,
@@ -118,6 +121,7 @@ impl AgentTile {
         Self {
             agent,
             index,
+            unread: false,
             controls,
             shown,
             refreshed: Instant::now(),

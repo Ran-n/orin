@@ -18,11 +18,14 @@ test-support = [
     "orin-ui-settings/test-support",
     "orin-ui-terminal/test-support",
     "orin-ui-update/test-support",
+    "orin-ui-account/test-support",
 ]
 agent-fixture = ["orin-agents/agent-fixture", "orin-ui-agents/agent-fixture"]
 
 [dependencies]
+orin-account.workspace = true
 orin-agents.workspace = true
+orin-ui-account.workspace = true
 orin-ui-agents.workspace = true
 orin-ui-editor.workspace = true
 orin-markdown.workspace = true
@@ -50,6 +53,8 @@ windows-sys.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+orin-account = { workspace = true, features = ["test-support"] }
+orin-credentials.workspace = true
 orin-terminal = { workspace = true, features = ["test-support"] }
 orin-process = { workspace = true, features = ["test-support"] }
 

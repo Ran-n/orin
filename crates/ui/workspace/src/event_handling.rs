@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/24 07:50:34.182411
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:31.748897
+*/
 
 //! Apply completed operations on the GPUI thread, rejecting stale results.
 
@@ -36,7 +36,7 @@ impl Workspace {
             | Event::Directory { generation, .. } => {
                 self.project_model.read(cx).is_current(*generation)
             }
-            Event::ChangeStats { .. } | Event::ChangeDiff { .. } => {
+            Event::ChangeStats { .. } | Event::ChangeDiff { .. } | Event::ChangeDecided { .. } => {
                 self.is_change_current(event, cx)
             }
             Event::File { .. }
@@ -53,6 +53,7 @@ impl Workspace {
         match event {
             Event::ChangeStats { generation, .. } => *generation == changes.stats_generation,
             Event::ChangeDiff { generation, .. } => *generation == changes.diff_generation,
+            Event::ChangeDecided { generation, .. } => *generation == changes.decision_generation,
             _ => true,
         }
     }
@@ -84,20 +85,38 @@ impl Workspace {
             Event::FileObserved { group, result, .. } => self.group_observed(group, result, cx),
             Event::ChangeStats { result, .. } => self.change_stats_loaded(result, cx),
             Event::ChangeDiff { result, .. } => self.change_diff_loaded(result, cx),
+            Event::ChangeDecided { outcome, .. } => self
+                .changes
+                .update(cx, |changes, cx| changes.decided(outcome, cx)),
+            other => self.dispatch_sessions(other, window, cx),
+        }
+    }
+
+    /// The sessions', the updater's and the settings' events.
+    fn dispatch_sessions(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
             Event::Providers { path, providers } => self.agents_found(path, providers, cx),
             Event::Accounts { path, accounts } => self.sign_ins_found(path, accounts, cx),
             Event::Agent {
-                generation,
+                place,
                 provider,
                 result,
             } => self.agent_started(
                 AgentStarted {
-                    generation,
+                    place,
                     provider,
                     result,
                 },
                 cx,
             ),
+            Event::History { generation, result } => self
+                .agent_list
+                .update(cx, |list, cx| list.history_read(generation, result, cx)),
+            Event::HistorySaved(Err(message)) => self.fail(message, cx),
+            Event::HistorySaved(Ok(())) => {}
+            Event::Models { provider, result } => self
+                .agent_list
+                .update(cx, |list, cx| list.models_probed(provider, result, cx)),
             Event::Shell { generation, result } => {
                 self.shell_started(StartedShell { generation, result }, window, cx)
             }
@@ -111,6 +130,32 @@ impl Workspace {
             Event::Stopped(result) => self.session_stopped(result, cx),
             Event::Saved(result) => self.settings_saved(result, cx),
             Event::SettingsReread(result) => self.settings_reread(*result, cx),
+            other => self.dispatch_account(other, cx),
+        }
+    }
+
+    /// The Orin account's events: its sign-in's answers, its profile's and its sync's.
+    fn dispatch_account(&mut self, event: Event, cx: &mut Context<Self>) {
+        match event {
+            Event::OrinAccount {
+                generation,
+                outcome,
+            } => self
+                .orin_account
+                .update(cx, |account, cx| account.answered(generation, outcome, cx)),
+            Event::OrinProfile {
+                generation,
+                outcome,
+            } => self.orin_account.update(cx, |account, cx| {
+                account.profile_answered(generation, outcome, cx)
+            }),
+            Event::OrinSync { generation, answer } => {
+                self.orin_account.update(cx, |account, cx| {
+                    account.sync_answered(generation, answer, cx)
+                })
+            }
+            // The project's and the editors' events, which `dispatch` handled.
+            _ => {}
         }
     }
 

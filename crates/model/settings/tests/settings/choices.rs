@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:51.086012
-//+ Revised: 	2026/11/23 16:00:48.097352
+//+ Revised: 	2026/11/29 18:09:38.403087
 // -----------------------------------------------------------------------------
 
 //! What each setting offers, its defaults, and how choices are remembered.
@@ -150,6 +150,7 @@ fn gruvbox_dark_is_the_default_and_every_theme_has_a_stable_key() {
         WorkspaceSettings::default().appearance.theme,
         Theme::GruvboxDark
     );
+    assert_eq!(Theme::GruvboxDark.label(), "Gruvbox Dark Hard");
     for theme in Theme::ALL {
         let key = serde_json::to_value(theme).unwrap();
         assert_eq!(key, serde_json::json!(theme.key()));

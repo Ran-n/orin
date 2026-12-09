@@ -1,89 +1,125 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.231219
-//+ Revised: 	2026/11/18 13:04:33.184104
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.231219
++ Revised: 	2026/12/02 16:35:32.405014
+*/
 
-//! The account menu: Orin's own (future) account, and each agent's sign-in.
+//! The account menu: the optional Orin account, a new chat with Orin, and each agent's sign-in.
 
 use super::entry::{Entry, Item};
 use crate::shared::SharedAccess;
-use crate::{agent_list::provider_id, assets::Icon, controls::icon, theme, workspace::Workspace};
+use crate::{
+    agent_list::provider_id,
+    avatar::Avatar,
+    controls::{Availability, measured},
+    theme,
+    workspace::Workspace,
+};
 use gpui::{AnyElement, App, Context, Div, FontWeight, Window, div, prelude::*, px, rgb};
+use orin_account::{Call, Job};
 use orin_agents::{Provider, accounts::SignIn};
 use orin_settings::SettingsSection;
 
 const AVATAR_SIZE: f32 = 32.0;
+/// The account menu's New chat, beside + New agent's.
+pub(crate) const NEW_CHAT_ID: &str = "account-menu-new-chat";
 const PROFILE_LINE_GAP: f32 = 2.0;
-const SYNC_UNAVAILABLE: &str =
-    "Settings Sync needs an Orin account service, which doesn't exist yet";
+/// What signing in gives.
+const SIGNED_OUT_NOTE: &str = "Sign in to keep your preferences on every computer";
 
 fn open_accounts(view: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
     view.open_settings(SettingsSection::Accounts, window, cx)
 }
 
-/// Who is signed in to Orin: nobody, until Orin has accounts.
-fn profile() -> AnyElement {
+fn sign_out(view: &mut Workspace, _: &mut Window, cx: &mut Context<Workspace>) {
+    view.orin_account
+        .update(cx, |account, cx| account.start(Job::SignOut, cx));
+}
+
+/// Whether someone is signed in to the Orin account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SignedIn {
+    Yes,
+    No,
+}
+
+/// The menu's avatar's id, which the test driver measures.
+const AVATAR_ID: &str = "account-menu-avatar";
+
+/// Who is signed in to Orin, or that nobody is.
+fn profile(
+    avatar: Avatar<'_>,
+    names: Names<'_>,
+    controls: &crate::controls::Controls,
+) -> AnyElement {
+    let avatar = div()
+        .relative()
+        .child(avatar.into_element())
+        .child(measured(AVATAR_ID, Availability::Enabled, controls));
     theme::row()
         .gap_3()
         .px_2()
         .py_2()
-        .child(avatar())
-        .child(profile_lines())
+        .child(avatar)
+        .child(profile_lines(names))
         .into_any_element()
 }
 
-fn avatar() -> Div {
-    let colors = theme::colors();
-    div()
-        .size(theme::scaled(AVATAR_SIZE))
-        .flex_shrink_0()
-        .rounded_full()
-        .bg(rgb(colors.active))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(Icon::Account, colors.soft_text))
+/// The names the menu shows: the display name (else the username) and the username, while signed
+/// in.
+#[derive(Clone, Copy)]
+struct Names<'a> {
+    shown: Option<&'a str>,
+    username: Option<&'a str>,
 }
 
-fn profile_lines() -> Div {
+/// The display name with `@username` below it, or "Not signed in" and what an account is for.
+fn profile_lines(names: Names<'_>) -> Div {
     let colors = theme::colors();
     let name = div()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(colors.text))
-        .child("Not signed in");
-    let note = div()
-        .text_color(rgb(colors.muted))
-        .child("Orin accounts are coming later");
+        .child(names.shown.unwrap_or("Not signed in").to_owned());
+    let below = match names.username {
+        Some(username) => format!("@{username}"),
+        None => SIGNED_OUT_NOTE.to_owned(),
+    };
     theme::column()
+        .min_w_0()
         .gap(px(PROFILE_LINE_GAP))
         .child(name)
-        .child(note)
-}
-
-/// Signing in to sync settings: shown, but unavailable until Orin has an account service.
-fn sync_item() -> Item {
-    Item::new(
-        "account-menu-sync",
-        "Sign in to sync settings…",
-        |_, _, _| {},
-    )
-    .detail(Some("Coming later"))
-    .enabled(false)
-    .tooltip(Some(SYNC_UNAVAILABLE))
+        .child(div().text_color(rgb(colors.muted)).child(below))
 }
 
 impl Workspace {
-    /// Like VS Code's accounts menu. Orin has no account service, so signing in is shown but
-    /// unavailable; the agents' own sign-ins are listed below it.
+    /// Like VS Code's accounts menu: the Orin account and what to do with it, then the agents'
+    /// own sign-ins.
     pub(super) fn account_entries(&self, cx: &App) -> Vec<Entry> {
+        let username = self.orin_username(cx);
+        let account = self.orin_account.read(cx);
+        let names = Names {
+            shown: account.shown_name(),
+            username: username.as_deref(),
+        };
+        let avatar = Avatar {
+            face: account.face(),
+            size: AVATAR_SIZE,
+            scale: self.scale_factor,
+            busy: account.picture_busy(),
+        };
         let mut entries = vec![
-            Entry::Custom(profile()),
+            Entry::Custom(profile(avatar, names, &self.menu_controls())),
             Entry::Separator,
-            Entry::Item(sync_item()),
-            Entry::Separator,
-            Entry::Label("Agents".into()),
         ];
+        let signed_in = if username.is_some() {
+            SignedIn::Yes
+        } else {
+            SignedIn::No
+        };
+        entries.extend(self.orin_items(signed_in, cx));
+        let chat = self.new_chat_item(NEW_CHAT_ID, cx);
+        entries.extend([Entry::Separator, Entry::Item(chat)]);
+        entries.extend([Entry::Separator, Entry::Label("Agents".into())]);
         entries.extend(
             Provider::ALL
                 .into_iter()
@@ -91,6 +127,28 @@ impl Workspace {
         );
         entries.extend([Entry::Separator, Entry::Item(self.manage_item(cx))]);
         entries
+    }
+
+    /// Who is signed in to the Orin account, as the menu names it.
+    fn orin_username(&self, cx: &App) -> Option<String> {
+        let flow = self.orin_account.read(cx).flow();
+        flow.signed_in()
+            .then(|| flow.username().map(str::to_owned))
+            .flatten()
+    }
+
+    /// Signed out: "Sign in to Orin…"; signed in: "Manage account…" and "Sign out". Each opens
+    /// Settings › Accounts, where the card does the rest; Sign out signs out at once.
+    fn orin_items(&self, signed_in: SignedIn, cx: &App) -> Vec<Entry> {
+        let enabled = !self.closing(cx);
+        if signed_in == SignedIn::No {
+            let sign_in = Item::new("account-menu-sign-in", "Sign in to Orin…", open_accounts);
+            return vec![Entry::Item(sign_in.enabled(enabled))];
+        }
+        let manage = Item::new("account-menu-orin", "Manage account…", open_accounts);
+        let sign_out = Item::new("account-menu-sign-out", "Sign out", sign_out)
+            .enabled(enabled && self.orin_account.read(cx).flow().offers(Call::SignOut));
+        vec![Entry::Item(manage.enabled(enabled)), Entry::Item(sign_out)]
     }
 
     /// Opens the Accounts settings to manage the agents' sign-ins.

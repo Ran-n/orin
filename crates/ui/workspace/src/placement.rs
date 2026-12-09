@@ -1,14 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 21:12:54.909149
-//+ Revised: 	2026/11/25 19:51:09.841132
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 21:12:54.909149
++ Revised: 	2026/12/02 16:35:33.046222
+*/
 
-//! Where the window is, as the settings remember it: its size and place while neither maximized
-//! nor minimized, and whether it was maximized.
+//! Where a window is, as the settings remember it: its size and place while neither maximized
+//! nor minimized, and whether it was maximized. The main window's, and the last chat window's.
 //!
 //! Doesn't own: putting the open window there where GPUI can't (`placement/windows.rs`).
 
+#[cfg(test)]
+mod chat_tests;
 mod fit;
 #[cfg(test)]
 mod tests;
@@ -16,7 +18,7 @@ mod tests;
 pub mod windows;
 
 use gpui::{Bounds, Pixels, Size, Window, WindowBounds, point, px, size};
-use orin_settings::WorkspaceSettings;
+use orin_settings::{WindowPlace, WorkspaceSettings};
 
 /// The smallest window the regions fit in at their minimum widths, and the largest size a saved
 /// one is given.
@@ -24,6 +26,9 @@ pub const MIN_WIDTH: f32 = 1000.0;
 pub const MIN_HEIGHT: f32 = 680.0;
 const MAX_WIDTH: f32 = 7680.0;
 const MAX_HEIGHT: f32 = 4320.0;
+/// The smallest a chat window gets: room for a conversation and its message box.
+pub const CHAT_MIN_WIDTH: f32 = 480.0;
+pub const CHAT_MIN_HEIGHT: f32 = 420.0;
 
 /// Whether the window is on screen or minimized.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,9 +54,12 @@ pub struct Placement {
     /// The scale `position` counts in; unknown when an older Orin saved it.
     scale: Option<f32>,
     maximized: bool,
+    /// The smallest the window may be, in logical pixels.
+    least: (f32, f32),
 }
 
 impl Placement {
+    /// The main window's.
     pub fn of(settings: &WorkspaceSettings) -> Self {
         Self {
             width: settings.width,
@@ -59,7 +67,37 @@ impl Placement {
             position: settings.position,
             scale: settings.position_scale,
             maximized: settings.maximized,
+            least: (MIN_WIDTH, MIN_HEIGHT),
         }
+    }
+
+    /// The last chat window's, or a new one's 720 × 800 where the system puts it.
+    pub fn of_chat(settings: &WorkspaceSettings) -> Self {
+        let place = settings.chat_window.unwrap_or_default();
+        Self {
+            width: place.width,
+            height: place.height,
+            position: place.position,
+            scale: place.position_scale,
+            maximized: place.maximized,
+            least: (CHAT_MIN_WIDTH, CHAT_MIN_HEIGHT),
+        }
+    }
+
+    /// Remember it as the chat windows' place.
+    pub fn store_chat(self, settings: &mut WorkspaceSettings) {
+        settings.chat_window = Some(WindowPlace {
+            width: self.width,
+            height: self.height,
+            position: self.position,
+            position_scale: self.scale,
+            maximized: self.maximized,
+        });
+    }
+
+    /// The smallest the window may be.
+    pub fn least(self) -> Size<Pixels> {
+        size(px(self.least.0), px(self.least.1))
     }
 
     pub fn store(self, settings: &mut WorkspaceSettings) {
@@ -89,13 +127,14 @@ impl Placement {
             position: Some((restored.origin.x.into(), restored.origin.y.into())),
             scale: Some(shown.scale),
             maximized,
+            least: self.least,
         }
     }
 
     /// The size the window opens at: the remembered one, as far as it makes sense.
     pub fn opening_size(self) -> Size<Pixels> {
-        let width = self.width.clamp(MIN_WIDTH, MAX_WIDTH);
-        let height = self.height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        let width = self.width.clamp(self.least.0, MAX_WIDTH);
+        let height = self.height.clamp(self.least.1, MAX_HEIGHT);
         size(px(width), px(height))
     }
 
@@ -117,7 +156,7 @@ impl Placement {
             origin: origin.unwrap_or(centred.origin),
             size: self.opening_size(),
         };
-        let bounds = fit::on_displays(remembered, displays);
+        let bounds = fit::on_displays(remembered, displays, self.least());
         if self.maximized {
             WindowBounds::Maximized(bounds)
         } else {

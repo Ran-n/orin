@@ -1,14 +1,14 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:49.122133
-//+ Revised: 	2026/11/24 07:48:23.883949
+//+ Revised: 	2026/11/29 23:28:02.173596
 // -----------------------------------------------------------------------------
 
 //! Tests of the forge sources and the HTTP client against a local server.
 
 use super::*;
 use crate::testing::release_server::{FixtureServer, Reply};
-use std::io::Read;
+use std::{io::Read, time::Duration};
 
 fn quick() -> Timeouts {
     Timeouts {

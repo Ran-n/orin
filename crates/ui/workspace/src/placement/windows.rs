@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 13:11:27.825645
-//+ Revised: 	2026/11/25 19:51:11.063717
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 13:11:27.825645
++ Revised: 	2026/12/02 16:35:33.159118
+*/
 
 //! Puts the open window where it was remembered. GPUI places a window in the scale of the display
 //! it was created on, which is the wrong spot on a display with another scale.
 
-use super::{MIN_HEIGHT, MIN_WIDTH, fit};
+use super::fit;
 use gpui::{App, Bounds, Pixels, Point, Size, Window, point, px, size};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::{
@@ -36,6 +36,8 @@ pub struct Spot {
     pub corner: (i32, i32),
     /// Its inside, in logical pixels.
     pub size: Size<Pixels>,
+    /// The smallest its inside may be, in logical pixels.
+    pub least: Size<Pixels>,
 }
 
 /// Put `window` at `spot`, unless no display shows that spot any more.
@@ -119,14 +121,18 @@ enum Part {
 
 /// `inside`, in the screen's own pixels, as far as `monitor` has room for it: the size it had on a
 /// larger display would leave its caption off this one.
-fn fitted(hwnd: HWND, inside: Bounds<Pixels>, monitor: isize) -> Bounds<Pixels> {
+fn fitted(
+    hwnd: HWND,
+    (inside, least): (Bounds<Pixels>, Size<Pixels>),
+    monitor: isize,
+) -> Bounds<Pixels> {
     if fit::whole(inside, on_a_monitor) {
         return inside;
     }
     let Some(area) = area_of(monitor) else {
         return inside;
     };
-    let least = device_size(hwnd, size(px(MIN_WIDTH), px(MIN_HEIGHT)));
+    let least = device_size(hwnd, least);
     let least = size(px(least.0 as f32), px(least.1 as f32));
     fit::within(inside, area, least)
 }
@@ -171,7 +177,7 @@ fn move_to(hwnd: HWND, spot: Spot, part: Part) {
     let wanted = device_bounds(hwnd, spot);
     let (room, flags) = match part {
         Part::Corner => (wanted, QUIET | SWP_NOSIZE),
-        Part::All { monitor } => (fitted(hwnd, wanted, monitor), QUIET),
+        Part::All { monitor } => (fitted(hwnd, (wanted, spot.least), monitor), QUIET),
     };
     let whole = |length: Pixels| f32::from(length) as i32;
     let (width, height) = (whole(room.size.width), whole(room.size.height));

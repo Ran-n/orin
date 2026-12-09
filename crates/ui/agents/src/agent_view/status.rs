@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:39.506261
-//+ Revised: 	2026/11/24 07:48:41.219096
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:39.506261
++ Revised: 	2026/12/02 16:35:29.322877
+*/
 
 //! How an agent's status is worded and coloured, and the parts of its conversation opened.
 
@@ -13,9 +13,13 @@ use orin_agents::AgentStatus;
 
 /// What the empty message box reads while the agent can take an instruction.
 pub const PROMPT_PLACEHOLDER: &str = "Give this agent an intention…";
-/// What it reads until the agent can take one: a draft stays in the box, and is sent by hand.
+/// What it reads until the agent can take one: Enter queues the message, which goes out once the
+/// agent is ready.
 pub const DRAFT_PLACEHOLDER: &str =
-    "Draft your next message. You can send it when the agent is ready.";
+    "Write your next message. Enter queues it until the agent is ready.";
+/// The same, when Ctrl+Enter sends.
+const DRAFT_PLACEHOLDER_CTRL: &str =
+    "Write your next message. Ctrl+Enter queues it until the agent is ready.";
 const SIGN_IN_PLACEHOLDER: &str = "Sign in to send this agent a message.";
 const ENDED_PLACEHOLDER: &str = "This session has ended. Start a new agent to go on.";
 
@@ -33,9 +37,19 @@ pub fn placeholder(status: AgentStatus) -> &'static str {
 }
 
 impl AgentView {
-    /// Keep the message box's placeholder in step with the agent's state.
+    /// Keep the message box's placeholder in step with the agent's state; while the conversation
+    /// moves to another engine, what is written waits as it does while the agent works.
     pub(super) fn sync_placeholder(&mut self, cx: &mut Context<Self>) {
-        let placeholder = placeholder(self.snapshot.status);
+        let placeholder = match self.switching_to() {
+            Some(_) => DRAFT_PLACEHOLDER,
+            None => placeholder(self.snapshot.status),
+        };
+        let placeholder = match self.chat.send_key {
+            orin_settings::SendKey::CtrlEnter if placeholder == DRAFT_PLACEHOLDER => {
+                DRAFT_PLACEHOLDER_CTRL
+            }
+            _ => placeholder,
+        };
         self.composer.update(cx, |editor, cx| {
             if editor.placeholder != placeholder {
                 editor.placeholder = placeholder;
@@ -51,7 +65,11 @@ impl AgentView {
             self.open.remove(id);
         }
         tracing::debug!(target: "orin::agents", id, opened, "conversation part toggled");
-        self.remeasure_rows();
+        if id.starts_with("steps-") {
+            self.reshape_rows();
+        } else {
+            self.remeasure_rows();
+        }
         cx.notify();
     }
 }

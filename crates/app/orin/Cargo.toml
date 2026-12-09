@@ -46,6 +46,8 @@ image = { workspace = true, features = ["ico"] }
 winresource.workspace = true
 
 [dev-dependencies]
+orin-account = { workspace = true, features = ["test-support"] }
+orin-credentials.workspace = true
 orin-update = { workspace = true, features = ["test-support"] }
 blake3.workspace = true
 image.workspace = true

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:38.326220
-//+ Revised: 	2026/11/24 07:47:33.808623
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:38.326220
++ Revised: 	2026/12/02 16:35:25.177621
+*/
 
 //! What goes over the wire: the handshake, frames, errors, and prompts.
 
@@ -19,6 +19,20 @@ fn contract_initialize_matches_checked_in_v1_golden() {
         protocol::new_session("/project", 2)["params"],
         json!({"cwd":"/project","mcpServers":[]})
     );
+}
+
+#[test]
+fn contract_load_and_resume_carry_the_id_cwd_and_no_mcp_servers() {
+    let params = json!({"sessionId":"earlier","cwd":"/project","mcpServers":[]});
+    let load = protocol::load_session("/project", "earlier", 3);
+    assert_eq!(
+        (load["method"].as_str(), load["id"].as_u64()),
+        (Some("session/load"), Some(3))
+    );
+    assert_eq!(load["params"], params);
+    let resume = protocol::resume_session("/project", "earlier", 4);
+    assert_eq!(resume["method"], "session/resume");
+    assert_eq!(resume["params"], params);
 }
 
 #[test]
@@ -99,6 +113,75 @@ fn regression_output_that_cannot_be_read_is_explained_without_parser_words() {
     }
 }
 
+#[test]
+fn unit_prompt_with_images_sends_one_image_block_each() {
+    let png = crate::ImageAttachment::new("a.png", b"\x89PNG\r\n\x1a\nA".to_vec()).unwrap();
+    let gif = crate::ImageAttachment::new("b.gif", b"GIF89aB".to_vec()).unwrap();
+    let message = crate::Prompt {
+        images: vec![png, gif],
+        ..crate::Prompt::text("look")
+    };
+    let frame = protocol::prompt(4, "session", &message);
+    let blocks = frame["params"]["prompt"].as_array().unwrap();
+    assert_eq!(blocks.len(), 3);
+    assert_eq!(blocks[0], json!({"type":"text","text":"look"}));
+    assert_eq!(blocks[1]["mimeType"], "image/png");
+    assert_eq!(blocks[2]["mimeType"], "image/gif");
+    assert_eq!(blocks[2]["data"], "R0lGODlhQg==");
+}
+
+#[test]
+fn unit_prompt_without_links_is_unchanged() {
+    let frame = protocol::prompt(4, "session", &crate::Prompt::text("plain"));
+    assert_eq!(
+        frame["params"]["prompt"],
+        json!([{"type":"text","text":"plain"}])
+    );
+}
+
+#[test]
+fn unit_prompt_with_links_sends_one_resource_link_each() {
+    let link = |name: &str| crate::ResourceLink {
+        uri: format!("file:///project/{name}"),
+        name: name.into(),
+    };
+    let message = crate::Prompt {
+        links: vec![link("src/app.rs"), link("docs/")],
+        ..crate::Prompt::text("see @src/app.rs and @docs/")
+    };
+    let frame = protocol::prompt(4, "session", &message);
+    assert_eq!(
+        frame["params"]["prompt"],
+        json!([
+            {"type":"text","text":"see @src/app.rs and @docs/"},
+            {"type":"resource_link","uri":"file:///project/src/app.rs","name":"src/app.rs"},
+            {"type":"resource_link","uri":"file:///project/docs/","name":"docs/"}
+        ])
+    );
+}
+
+#[test]
+fn unit_an_embedded_selection_is_one_resource_block_with_its_text() {
+    let message = crate::Prompt {
+        embedded: vec![crate::EmbeddedText {
+            uri: "file:///project/src/app.rs#L5-6".into(),
+            text: "let a = 1;\nlet b = 2;\n".into(),
+        }],
+        quoted: vec!["Selected line 9 of b.rs:\n\n```\nx\n```".into()],
+        ..crate::Prompt::text("why?")
+    };
+    let frame = protocol::prompt(4, "session", &message);
+    assert_eq!(
+        frame["params"]["prompt"],
+        json!([
+            {"type":"text","text":"why?"},
+            {"type":"resource","resource":{"uri":"file:///project/src/app.rs#L5-6",
+                "mimeType":"text/plain","text":"let a = 1;\nlet b = 2;\n"}},
+            {"type":"text","text":"Selected line 9 of b.rs:\n\n```\nx\n```"}
+        ])
+    );
+}
+
 proptest! {
     #[test]
     fn property_any_line_that_is_no_object_is_skipped(line in "[^{\\r\\n\\s][^\\r\\n]{0,80}") {
@@ -109,7 +192,7 @@ proptest! {
 
     #[test]
     fn property_prompt_roundtrip_has_one_wire_line_and_preserves_text(text in ".{0,512}") {
-        let frame = protocol::prompt(3, "session", &text);
+        let frame = protocol::prompt(3, "session", &crate::Prompt::text(text.clone()));
         let encoded = serde_json::to_vec(&frame).unwrap();
         prop_assert!(!encoded.contains(&b'\n'));
         let decoded = protocol::decode(&encoded).unwrap();

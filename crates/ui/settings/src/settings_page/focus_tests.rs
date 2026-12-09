@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/23 17:17:22.276078
-//+ Revised: 	2026/11/27 00:13:36.911565
+//+ Revised: 	2026/11/29 23:28:03.316187
 // -----------------------------------------------------------------------------
 
 //! The Settings page from the keyboard: Tab reaches its sections, cards and font rows, Enter and
@@ -35,6 +35,7 @@ pub(super) fn opened(
     };
     let shared = cx.new(|_| Shared::new(settings, None));
     let parts = PageParts {
+        orin_account: cx.new(|_| gpui::Empty).into(),
         accounts: cx.new(|_| gpui::Empty).into(),
         updates: cx.new(|_| gpui::Empty).into(),
         window_focus: cx.update(|cx| cx.focus_handle()),

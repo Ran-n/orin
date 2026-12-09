@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.635478
-//+ Revised: 	2026/11/26 22:50:39.372633
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.635478
++ Revised: 	2026/12/02 16:35:33.838793
+*/
 
 //! Taking the project out of the window, and stopping what belonged to it.
 
@@ -22,6 +22,8 @@ use std::{
 
 const AGENT_STOP_FAILED: &str = "An agent could not stop cleanly.";
 const SHELL_STOP_FAILED: &str = "The terminal could not stop cleanly.";
+const HISTORY_SAVE_FAILED: &str =
+    "The list of past sessions could not be saved, so its open sessions won't come back next time.";
 
 /// The thread that cleans up a left folder when no worker can.
 const CLEANUP_THREAD: &str = "orin-project-stop";
@@ -38,6 +40,8 @@ pub(crate) fn run_cleanup(cleanup: Cleanup) -> io::Result<()> {
 
 /// What a closed project leaves running, to be stopped off the UI thread.
 struct Detached {
+    /// The project's session history, with the sessions open as it closed.
+    history: Option<orin_agents::history::History>,
     agents: Vec<Arc<Mutex<AgentSession>>>,
     shell: Option<Arc<Mutex<Session>>>,
     watch: Option<ProjectWatch>,
@@ -47,6 +51,13 @@ impl Detached {
     fn stop(self) -> io::Result<()> {
         drop(self.watch);
         let mut errors = stop_agents(self.agents);
+        if let Some(history) = self.history
+            && let Err(error) = history.save()
+        {
+            let reason = format!("{error:#}");
+            tracing::error!(error = %reason, "session history could not be saved while closing its project");
+            errors.push(HISTORY_SAVE_FAILED);
+        }
         errors.extend(self.shell.and_then(stop_shell));
         if errors.is_empty() {
             return Ok(());
@@ -93,7 +104,11 @@ impl Workspace {
     /// Take the project out of the window, and return what stops its sessions.
     pub(crate) fn detach_project(&mut self, cx: &mut Context<Self>) -> Cleanup {
         let watch = self.project_model.update(cx, ProjectModel::forget);
+        let history = self
+            .agent_list
+            .update(cx, |list, cx| list.history_at_close(cx));
         let detached = Detached {
+            history,
             agents: self.agent_list.update(cx, |list, cx| {
                 // What follows the list (the changes, the tiles, the tabs) sees its agents go.
                 cx.notify();

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:21.100281
-//+ Revised: 	2026/11/24 07:47:23.267830
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:21.100281
++ Revised: 	2026/12/02 16:35:24.532334
+*/
 
 //! The agents Orin offers and how each one's ACP adapter is found and started.
 //!
@@ -17,15 +17,19 @@ use std::{
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::Launch;
 use orin_process::launch;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Provider {
     Claude,
     Codex,
     Gemini,
 }
+
+/// Tells a program run in an engine's place, such as the test fixture, which engine it speaks for.
+pub const STAND_IN_ENV: &str = "ORIN_ACP_STAND_IN";
 
 /// Where a launch command finds the ACP adapter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,12 +52,18 @@ pub struct ProviderStatus {
 impl Provider {
     pub const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Gemini];
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Claude => "Claude Code",
-            Self::Codex => "Codex",
-            Self::Gemini => "Gemini CLI",
-        }
+    /// `program` run in this engine's place as `start` says, told which engine it speaks for.
+    pub fn stand_in_launched(self, program: &Path, start: &Launch) -> Result<Command> {
+        let mut command = start.command(program, &[])?;
+        command.env(STAND_IN_ENV, self.id());
+        Ok(command)
+    }
+
+    /// `program` run in this engine's place, told which engine it speaks for.
+    pub fn stand_in(self, program: &Path) -> Command {
+        let mut command = Command::new(program);
+        command.env(STAND_IN_ENV, self.id());
+        command
     }
 
     pub fn program(self) -> &'static str {
@@ -135,19 +145,13 @@ impl Provider {
     }
 
     /// The launch command, and whether it may first download the adapter.
-    pub(super) fn command_in(
-        self,
-        path: Option<&std::ffi::OsStr>,
-    ) -> Result<(Command, AdapterSource)> {
-        let status = self.probe_in(path);
+    pub(super) fn command_in(self, start: &Launch) -> Result<(Command, AdapterSource)> {
+        let status = self.probe_in(start.tool_path.as_deref());
         let executable = status
             .executable
             .context(status.error.unwrap_or_default())?;
         let args = self.arguments(status.package);
-        let mut command = launch::command(&executable, &args)?;
-        if let Some(path) = path {
-            command.env("PATH", path);
-        }
+        let command = start.command(&executable, &args)?;
         let source = match status.package {
             Some(_) => AdapterSource::Download,
             None => AdapterSource::Installed,
@@ -177,5 +181,6 @@ fn available_status(executable: PathBuf, package: Option<&'static str>) -> Provi
     }
 }
 
+mod names;
 #[cfg(test)]
 mod tests;

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:38.067068
-//+ Revised: 	2026/11/24 07:47:24.014881
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:38.067068
++ Revised: 	2026/12/02 16:35:24.591637
+*/
 
 //! Finding each agent's adapter, or `npx` to fetch it, on a search path.
 
@@ -112,7 +112,21 @@ fn unit_every_agent_names_its_package_and_a_guide_to_install_it() {
 fn unit_a_launch_with_neither_the_adapter_nor_npx_is_refused_with_the_reason() {
     let empty = tempfile::tempdir().unwrap();
     let refusal = Provider::Gemini
-        .command_in(Some(empty.path().as_os_str()))
+        .command_in(&crate::Launch::on_path(Some(empty.path().as_os_str())))
         .expect_err("nothing on the path can run Gemini");
     assert!(refusal.to_string().contains("is not on PATH"), "{refusal}");
+}
+
+#[test]
+fn unit_each_engine_is_found_again_by_its_id_and_named_for_its_models() {
+    for provider in Provider::ALL {
+        assert_eq!(Provider::from_id(provider.id()), Some(provider));
+    }
+    assert_eq!(
+        Provider::from_id("copilot"),
+        None,
+        "an engine Orin doesn't know"
+    );
+    let names = Provider::ALL.map(Provider::models_name);
+    assert_eq!(names, ["Claude", "ChatGPT", "Gemini"]);
 }

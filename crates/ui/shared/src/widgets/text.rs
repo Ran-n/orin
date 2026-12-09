@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 20:25:18.739694
-//+ Revised: 	2026/11/18 13:05:10.304320
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 20:25:18.739694
++ Revised: 	2026/12/02 16:35:31.256351
+*/
 
 //! Headings and rows of text the components and the shell draw alike: a region's title, a
 //! setting with its explanation, the running version, and the width a page may use.
@@ -26,18 +26,32 @@ pub fn setting(
     description: impl Into<SharedString>,
     control: AnyElement,
 ) -> AnyElement {
-    let colors = theme::colors();
     theme::column()
         .gap_2()
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(colors.text))
-                .child(name),
-        )
-        .children(explanation(description, colors.muted))
+        .child(section_heading(name, description, None))
         .child(control)
         .into_any_element()
+}
+
+/// A part of a page with a name and the sentence about it (none when empty), as a setting is
+/// named, with `action` (such as Check again) at the right end of the name's line.
+pub fn section_heading(
+    name: &'static str,
+    description: impl Into<SharedString>,
+    action: Option<AnyElement>,
+) -> Div {
+    let colors = theme::colors();
+    let title = div()
+        .flex_1()
+        .min_w_0()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(colors.text))
+        .child(name);
+    theme::column()
+        .w_full()
+        .gap_2()
+        .child(theme::row().gap_2().child(title).children(action))
+        .children(explanation(description, colors.muted))
 }
 
 /// A setting's sentence in the muted colour, or none when the setting has no description.

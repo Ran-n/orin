@@ -1,11 +1,12 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/24 06:40:50.278427
-//+ Revised: 	2026/11/26 15:30:44.744875
+//+ Revised: 	2026/11/29 18:34:14.471820
 // -----------------------------------------------------------------------------
 
-//! Tool calls in a drawn conversation: which fold into one line, which are drawn open, and how the
-//! keyboard opens a run, a call and a long output.
+//! Tool calls in a drawn conversation, as the extension for VS Code draws them: finished reads in
+//! a row share one line, a command and a change are drawn open and a read folded, and the keyboard
+//! opens a run, a call and a long output.
 
 use super::{
     AgentView,
@@ -15,6 +16,7 @@ use gpui::{
     Entity, Modifiers, MouseButton, MouseDownEvent, TestAppContext, VisualTestContext, point, px,
 };
 use orin_agents::{AgentMessage, AgentStatus, MessageRole, PendingPermission, ToolCall};
+use std::sync::Arc;
 
 fn call(id: &str, output: &str) -> ToolCall {
     ToolCall {
@@ -36,8 +38,11 @@ fn show_calls(
     cx: &mut VisualTestContext,
 ) {
     let mut calling = snapshot(AgentStatus::Working);
-    calling.messages = vec![AgentMessage::new(MessageRole::User, "look")];
-    calling.tool_calls = calls;
+    calling.messages = vec![AgentMessage::new(MessageRole::User, "look")]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
+    calling.tool_calls = calls.into_iter().map(Arc::new).collect();
     calling.pending_permissions = waiting
         .map(|id| PendingPermission {
             request_id: "request".to_owned(),
@@ -70,10 +75,10 @@ fn drawn(view: &Entity<AgentView>, key: &str, cx: &mut VisualTestContext) -> boo
 }
 
 #[gpui::test]
-fn component_a_run_of_calls_is_one_line_until_it_is_opened(cx: &mut TestAppContext) {
+fn component_finished_reads_share_one_line_until_it_is_opened(cx: &mut TestAppContext) {
     let (view, cx) = conversation(cx);
     show_calls(&view, vec![call("a", "one"), call("b", "two")], None, cx);
-    assert!(drawn(&view, "tool-run-1", cx));
+    assert!(drawn(&view, "tool-reads-a", cx));
     assert!(!drawn(&view, "tool-a", cx), "folded into the run's line");
     press_first(cx);
     assert!(drawn(&view, "tool-a", cx) && drawn(&view, "tool-b", cx));
@@ -85,9 +90,85 @@ fn component_a_single_call_is_its_own_line_and_opens_to_its_output(cx: &mut Test
     let (view, cx) = conversation(cx);
     show_calls(&view, vec![call("a", "one")], None, cx);
     assert!(drawn(&view, "tool-a", cx));
-    assert!(!drawn(&view, "tool-run-1", cx) && !drawn(&view, "tool-out-a", cx));
+    assert!(!drawn(&view, "tool-reads-a", cx) && !drawn(&view, "tool-out-a", cx));
     press_first(cx);
     assert!(drawn(&view, "tool-out-a", cx));
+}
+
+fn command(id: &str, output: &str) -> ToolCall {
+    ToolCall {
+        kind: "execute".to_owned(),
+        raw_input: Some(serde_json::json!({"command": format!("ls {id}")})),
+        ..call(id, output)
+    }
+}
+
+#[gpui::test]
+fn component_a_command_shows_what_it_ran_and_gave_back_until_folded(cx: &mut TestAppContext) {
+    let (view, cx) = conversation(cx);
+    show_calls(&view, vec![command("a", "listing")], None, cx);
+    assert!(drawn(&view, "tool-in-a", cx) && drawn(&view, "tool-out-a", cx));
+    press_first(cx);
+    // The controls keep what was drawn before; forget it, then draw again.
+    view.update(cx, |view, cx| {
+        view.controls.borrow_mut().clear();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(drawn(&view, "tool-a", cx));
+    assert!(
+        !drawn(&view, "tool-out-a", cx),
+        "a click on its line folds it"
+    );
+}
+
+#[gpui::test]
+fn component_a_running_read_has_its_own_line_beside_finished_ones(cx: &mut TestAppContext) {
+    let (view, cx) = conversation(cx);
+    let running = ToolCall {
+        status: "in_progress".to_owned(),
+        ..call("c", "")
+    };
+    show_calls(
+        &view,
+        vec![call("a", "1"), call("b", "2"), running],
+        None,
+        cx,
+    );
+    assert!(drawn(&view, "tool-reads-a", cx) && drawn(&view, "tool-c", cx));
+}
+
+fn change(lines: usize) -> ToolCall {
+    ToolCall {
+        kind: "edit".to_owned(),
+        content: Vec::new(),
+        raw_input: Some(serde_json::json!({"file_path": "src/a.rs"})),
+        diffs: vec![orin_agents::ToolDiff {
+            path: "src/a.rs".to_owned(),
+            old_text: "old".to_owned(),
+            new_text: vec!["new"; lines].join("\n"),
+        }],
+        ..call("e", "")
+    }
+}
+
+#[gpui::test]
+fn component_a_change_shows_its_diff_and_no_input(cx: &mut TestAppContext) {
+    let (view, cx) = conversation(cx);
+    show_calls(&view, vec![change(1)], None, cx);
+    assert!(drawn(&view, "diff-e-0", cx) && drawn(&view, "diff-open-e-0", cx));
+    assert!(!drawn(&view, "tool-in-e", cx), "the diff says what it took");
+}
+
+#[gpui::test]
+fn component_a_long_diff_is_cut_until_it_is_opened(cx: &mut TestAppContext) {
+    let (view, cx) = conversation(cx);
+    show_calls(&view, vec![change(30)], None, cx);
+    let cut = height(&view, "diff-e-0", cx).expect("drawn open");
+    view.update(cx, |view, cx| view.toggle_open("diff-e-0", cx));
+    cx.run_until_parked();
+    let whole = height(&view, "diff-e-0", cx).expect("still drawn");
+    assert!(whole > cut, "{whole} is taller than {cut}");
 }
 
 #[gpui::test]

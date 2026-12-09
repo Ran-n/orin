@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/25 19:51:11.894633
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:33.813292
+*/
 
 //! Opening and closing the project folder, away from the UI thread.
 
@@ -132,7 +132,7 @@ impl Workspace {
             return self.keep_folder(cx);
         }
         let hold = self.working_agents == WorkingAgents::Hold;
-        if hold && self.agent_list.read(cx).busy(cx) {
+        if hold && self.agent_list.read(cx).project_busy(cx) {
             self.hold(Held::FolderChange(change), cx);
         } else {
             self.change_folder(change, cx);

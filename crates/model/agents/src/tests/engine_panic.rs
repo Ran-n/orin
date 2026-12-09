@@ -1,13 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:00:38.844381
-//+ Revised: 	2026/11/25 19:50:52.402724
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:00:38.844381
++ Revised: 	2026/12/02 16:35:24.939290
+*/
 
 //! An engine that panics: the session says it failed instead of looking stopped on purpose.
 
 use super::*;
 use crate::engine::{Engine, EngineParts};
+use crate::image_store::{ImageFolder, SessionImages};
 use orin_process::ProcessTree;
 use std::{
     process::{Command, Stdio},
@@ -41,6 +42,8 @@ fn regression_an_engine_that_panics_fails_its_session() {
         events: receiver,
         cwd: String::new(),
         startup: Duration::from_secs(1),
+        images: SessionImages::new(ImageFolder::at(std::env::temp_dir().join("orin-unused"))),
+        start: crate::Start::New,
     });
     let panicked = std::thread::spawn(move || {
         let _engine = engine;

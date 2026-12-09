@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:24.799411
-//+ Revised: 	2026/11/25 19:51:03.276593
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:24.799411
++ Revised: 	2026/12/02 16:35:27.169141
+*/
 
-//! What a tool call took and gave back, shown when its line is opened: an IN row with the
-//! command or input, and an OUT row with the first six lines of what came back (click to see all
-//! of it).
+//! What a tool call took and gave back, under its line: an IN row with the command or input and
+//! an OUT row with what came back, each folded to its first four lines (a click shows the rest), as
+//! the Claude Code extension for VS Code clips them; and each change as a diff (`diff_block.rs`).
 
-use super::press::fold_line;
+use super::{diff_block::DiffAt, press::fold_line};
 use crate::{
     agent_details::tool_text::{Fold, Hidden, collapse, relative_to, tool_input, tool_output},
     agent_view::AgentView,
@@ -68,41 +68,100 @@ fn text_cell(text: String) -> Div {
 }
 
 impl AgentView {
-    /// The IN and OUT rows of `tool`, in a quiet box under its line.
+    /// What `tool` took and gave back, under its line: its IN and OUT rows in a quiet box, and
+    /// each change it made as a diff. A change says what it took better than its input does, so a
+    /// call with diffs shows no IN.
     pub(super) fn call_details(&self, tool: &ToolCall, cx: &Context<Self>) -> AnyElement {
-        let colors = theme::colors();
+        let input = tool_input(tool, &self.root)
+            .filter(|_| tool.diffs.is_empty())
+            .map(|input| self.folded_row(CallRow::new(Label::In, &tool.id), &input, cx));
+        let output = tool_output(tool).map(|output| {
+            let row = CallRow::new(Label::Out, &tool.id);
+            self.folded_row(row, &relative_to(&output, &self.root), cx)
+        });
+        let rows = (input.is_some() || output.is_some()).then(|| io_box(input, output));
+        let diffs = tool.diffs.iter().enumerate().map(|(number, diff)| {
+            self.diff_block(DiffAt::new(&tool.id, number, &tool.status), diff, cx)
+        });
         theme::column()
-            .mt_1()
-            .rounded(theme::scaled(theme::RADIUS))
-            .border_1()
-            .border_color(rgb(colors.border))
-            .bg(rgb(colors.panel))
-            .children(tool_input(tool, &self.root).map(|input| labelled("IN", input)))
-            .children(
-                tool_output(tool)
-                    .map(|output| self.output_row(tool, &relative_to(&output, &self.root), cx)),
-            )
+            .children(rows)
+            .children(diffs)
             .into_any_element()
     }
 
-    /// The OUT row, collapsed past six lines; a click shows or hides the rest.
-    fn output_row(&self, tool: &ToolCall, output: &str, cx: &Context<Self>) -> AnyElement {
-        let id = format!("out-{}", tool.id);
-        let fold = if self.open.contains(&id) {
+    /// Whether the fold `id` shows everything or its first lines only.
+    pub(super) fn fold_of(&self, id: &str) -> Fold {
+        if self.open.contains(id) {
             Fold::Expanded
         } else {
             Fold::Collapsed
-        };
-        let (shown, hidden) = collapse(output, fold);
-        let key = format!("tool-out-{}", tool.id);
-        let output = theme::column()
+        }
+    }
+
+    /// An IN or OUT row, folded to its first lines; a click shows or hides the rest.
+    fn folded_row(&self, row: CallRow, text: &str, cx: &Context<Self>) -> AnyElement {
+        let CallRow { label, call } = row;
+        let id = format!("{}-{call}", label.key());
+        let (shown, hidden) = collapse(text, self.fold_of(&id));
+        let key = format!("tool-{id}");
+        let row = theme::column()
             .id(SharedString::from(key.clone()))
             .relative()
             .child(measured(key, Availability::Enabled, &self.controls))
-            .child(labelled("OUT", shown))
+            .child(labelled(label.word(), shown))
             .children(hidden_note(hidden));
-        fold_line(output, id, cx).into_any_element()
+        fold_line(row, id, cx).into_any_element()
     }
+}
+
+/// One of a call's rows: which, and whose.
+#[derive(Clone, Copy)]
+struct CallRow<'a> {
+    label: Label,
+    call: &'a str,
+}
+
+impl<'a> CallRow<'a> {
+    fn new(label: Label, call: &'a str) -> Self {
+        Self { label, call }
+    }
+}
+
+/// Which of a call's rows: what it took, or what it gave back.
+#[derive(Clone, Copy)]
+enum Label {
+    In,
+    Out,
+}
+
+impl Label {
+    fn word(self) -> &'static str {
+        match self {
+            Self::In => "IN",
+            Self::Out => "OUT",
+        }
+    }
+
+    /// The part of its fold's id and control key: `in-<call>`, `out-<call>`.
+    fn key(self) -> &'static str {
+        match self {
+            Self::In => "in",
+            Self::Out => "out",
+        }
+    }
+}
+
+/// The IN and OUT rows in their quiet box.
+fn io_box(input: Option<AnyElement>, output: Option<AnyElement>) -> Div {
+    let colors = theme::colors();
+    theme::column()
+        .mt_1()
+        .rounded(theme::scaled(theme::RADIUS))
+        .border_1()
+        .border_color(rgb(colors.border))
+        .bg(rgb(colors.panel))
+        .children(input)
+        .children(output)
 }
 
 /// "N more lines · click to show" under a collapsed output, when something is hidden.

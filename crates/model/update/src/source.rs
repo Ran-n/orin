@@ -1,19 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 22:43:37.670549
-//+ Revised: 	2026/11/25 19:50:56.708207
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 22:43:37.670549
++ Revised: 	2026/12/02 16:35:26.256358
+*/
 
 //! Where Orin asks for the latest release: GitHub and GitLab, both on every check.
 
 mod http;
-mod proxy;
 
 pub(crate) use http::read_failure;
-pub use http::{Http, Https};
+pub use http::{Http, Https, Timeouts};
 
 use super::release::{Release, UpdateError, parse_github, parse_gitlab};
-use std::time::Duration;
 
 pub const GITHUB_LATEST: &str = "https://api.github.com/repos/Ran-n/orin/releases/latest";
 pub const GITLAB_LATEST: &str =
@@ -25,26 +23,6 @@ const MAX_RELEASE_JSON: u64 = 1024 * 1024;
 pub trait ReleaseSource {
     fn name(&self) -> &'static str;
     fn latest(&self) -> Result<Release, UpdateError>;
-}
-
-/// How long a request may take.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Timeouts {
-    pub connect: Duration,
-    /// For a whole release check.
-    pub total: Duration,
-    /// For a download: the longest wait for the next bytes.
-    pub idle: Duration,
-}
-
-impl Default for Timeouts {
-    fn default() -> Self {
-        Self {
-            connect: Duration::from_secs(10),
-            total: Duration::from_secs(30),
-            idle: Duration::from_secs(60),
-        }
-    }
 }
 
 pub struct GitHub {

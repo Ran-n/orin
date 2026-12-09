@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:55:47.335117
-//+ Revised: 	2026/11/24 07:49:03.192803
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:55:47.335117
++ Revised: 	2026/12/02 16:35:30.215823
+*/
 
 //! Every command the window binds to a key or a menu, shared so each part of the window handles
 //! the same actions.
@@ -26,8 +26,13 @@ actions!(
         CloseTab,
         ShowFiles,
         NewAgent,
+        NewChat,
         NextAgentNeedingYou,
         ShowAllAgents,
+        ReopenClosedSession,
+        FocusComposer,
+        FocusLastMessage,
+        ToggleFocusView,
         SelectAgent1,
         SelectAgent2,
         SelectAgent3,
@@ -46,5 +51,6 @@ actions!(
         ShowWelcome,
         ResetLayout,
         ToggleMarkdownPreview,
+        MentionInAgent,
     ]
 );

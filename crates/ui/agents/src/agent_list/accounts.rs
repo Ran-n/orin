@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.130044
-//+ Revised: 	2026/11/26 15:30:44.258080
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.130044
++ Revised: 	2026/12/02 16:35:27.220110
+*/
 
 //! Which agents are installed, and whether each is signed in, checked off the UI thread.
 
@@ -86,6 +86,7 @@ impl AgentList {
         let stale = std::mem::take(&mut self.accounts_stale);
         if path == self.environment.path && !stale {
             self.accounts = Some(accounts);
+            self.probe_unknown_models(cx);
             cx.notify();
             return;
         }
@@ -137,10 +138,12 @@ impl AgentList {
         self.refresh_accounts(cx);
     }
 
-    /// Under the test driver, the fixture at `path` stands in for Claude and no other is offered.
+    /// Under the test driver, the fixture at `path` stands in for `engines` and no other engine is
+    /// offered.
     #[cfg(any(all(test, feature = "test-support"), feature = "agent-fixture"))]
-    pub fn set_test_agent(&mut self, path: std::path::PathBuf) {
+    pub fn set_test_agent(&mut self, path: std::path::PathBuf, engines: Vec<Provider>) {
         self.test_agent = Some(path);
+        self.test_engines = engines;
         self.use_test_agent();
     }
 
@@ -148,8 +151,9 @@ impl AgentList {
         let Some(path) = self.test_agent.clone() else {
             return;
         };
+        let engines = self.test_engines.clone();
         for (provider, status) in &mut self.providers {
-            let stands_in = *provider == Provider::Claude;
+            let stands_in = engines.contains(provider);
             status.available = stands_in;
             status.executable = stands_in.then(|| path.clone());
         }

@@ -15,7 +15,8 @@ use windows::Win32::{
         Input::KeyboardAndMouse::{
             GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS,
             KEYBDINPUT, KEYEVENTF_KEYUP, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN,
-            MOUSEEVENTF_LEFTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
+            MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL,
+            MOUSEINPUT, SendInput, VIRTUAL_KEY,
         },
         WindowsAndMessaging::{GetCursorPos, SetCursorPos},
     },
@@ -44,6 +45,16 @@ impl RealInput {
         mouse(MOUSEEVENTF_LEFTDOWN, 0)?;
         thread::sleep(STEP);
         mouse(MOUSEEVENTF_LEFTUP, 0)?;
+        thread::sleep(STEP * 4);
+        Ok(())
+    }
+
+    /// Press and release the right button at `at`, as a context-menu click does.
+    pub fn right_click(&self, at: (i32, i32)) -> Result<()> {
+        self.move_to(at)?;
+        mouse(MOUSEEVENTF_RIGHTDOWN, 0)?;
+        thread::sleep(STEP);
+        mouse(MOUSEEVENTF_RIGHTUP, 0)?;
         thread::sleep(STEP * 4);
         Ok(())
     }

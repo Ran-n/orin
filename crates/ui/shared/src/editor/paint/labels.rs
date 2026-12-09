@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:41.260624
-//+ Revised: 	2026/11/18 20:22:38.840888
+//+ Revised: 	2026/11/30 05:42:00.689379
 // -----------------------------------------------------------------------------
 
 //! Muted text the editor draws beside or in place of the content.
@@ -27,13 +27,9 @@ pub(super) fn paint_number(number: usize, place: RowPlace, window: &mut Window, 
     paint_label(&label, place, window, cx);
 }
 
-pub(super) fn paint_placeholder(
-    text: &'static str,
-    place: RowPlace,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let label = muted_line(text.into(), theme::CODE_TEXT, window);
+/// An empty prompt's placeholder, or the ghost text after a prompt's text: muted, at the text's size.
+pub(super) fn paint_placeholder(text: &str, place: RowPlace, window: &mut Window, cx: &mut App) {
+    let label = muted_line(text.to_owned(), theme::CODE_TEXT, window);
     paint_label(&label, place, window, cx);
 }
 

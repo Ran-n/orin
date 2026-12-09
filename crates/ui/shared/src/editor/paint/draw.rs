@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:41.194504
-//+ Revised: 	2026/11/25 19:51:07.224936
+//+ Revised: 	2026/11/30 05:42:00.621999
 // -----------------------------------------------------------------------------
 
 //! The second pass of a frame: draw the lines, the selection, line numbers and the caret.
@@ -56,6 +56,8 @@ pub(super) fn paint_lines(
     }
     if painter.gutter == Gutter::Hidden && view.buffer().text().is_empty() {
         painter.placeholder(view.placeholder, window, cx);
+    } else {
+        painter.ghost(view, window, cx);
     }
 }
 
@@ -88,7 +90,7 @@ impl<'a> Painter<'a> {
     }
 
     /// Where the text of drawn row `row` starts.
-    fn origin(&self, row: usize) -> Point<Pixels> {
+    pub(super) fn origin(&self, row: usize) -> Point<Pixels> {
         let top = self.geometry.top + row as f32 * self.geometry.line;
         point(
             self.bounds.left() + px(self.geometry.left),

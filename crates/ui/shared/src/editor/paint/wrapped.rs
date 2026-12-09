@@ -1,18 +1,21 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:41.596221
-//+ Revised: 	2026/11/25 19:51:07.503753
+//+ Revised: 	2026/11/30 05:42:00.760655
 // -----------------------------------------------------------------------------
 
 //! Wrapping and drawing a prompt's lines, which break at the width of their box.
 
 use super::{
-    EditorLine,
+    EditorLine, RowPlace,
     band::{Band, RowSpan, band},
     draw::Painter,
-    paint_caret,
+    labels, paint_caret,
 };
-use crate::theme;
+use crate::{
+    editor::{TextEditor, WrapSide},
+    theme,
+};
 use gpui::{App, Pixels, Point, TextAlign, TextRun, Window, WrappedLine, point};
 use std::ops::Range;
 
@@ -104,5 +107,29 @@ impl Painter<'_> {
             let top = origin.y + self.line_height() * row as f32;
             paint_caret(point(origin.x + x, top), window);
         }
+    }
+}
+
+impl Painter<'_> {
+    /// The prompt's ghost text, right after its last character while the caret is there.
+    pub(super) fn ghost(&self, view: &TextEditor, window: &mut Window, cx: &mut App) {
+        let Some(ghost) = view.ghost.as_deref() else {
+            return;
+        };
+        let Some(last) = view.lines.last() else {
+            return;
+        };
+        if self.selection.end != last.offset + last.len {
+            return;
+        }
+        let Some((row, x)) = last.caret_place(last.len, WrapSide::RowEnd) else {
+            return;
+        };
+        let origin = self.origin(last.row + row);
+        let place = RowPlace {
+            origin: point(origin.x + x, origin.y),
+            height: self.line_height(),
+        };
+        labels::paint_placeholder(ghost, place, window, cx);
     }
 }

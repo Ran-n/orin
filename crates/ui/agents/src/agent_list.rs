@@ -1,56 +1,99 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.196850
-//+ Revised: 	2026/11/26 15:30:44.201236
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.196850
++ Revised: 	2026/12/02 16:35:27.194507
+*/
 
 //! The agents: every running session, the agents on offer, their sign-ins, and which session is
 //! shown. Each session's conversation is an [`AgentView`] of its own, so a layout can place it in
 //! a column, a tab or a tile.
 //!
 //! The shell tells the list where agents start ([`AgentList::set_folder`]); the list asks the
-//! shell, through [`AgentListEvent`], for what belongs to the window around it.
+//! shell, through [`AgentListEvent`], for what belongs to the window around it. Plain chats are
+//! sessions too, listed after the project's and shown in windows of their own (`chats.rs`).
 
 mod accounts;
 mod accounts_section;
+mod all_sessions;
+mod carry;
+#[cfg(all(test, feature = "test-support"))]
+mod chat_tests;
+mod chats;
+mod closing;
+pub mod conflicts;
+#[cfg(all(test, feature = "test-support"))]
+mod conflicts_tests;
 mod conversation;
 #[cfg(all(test, feature = "test-support"))]
 mod draft_tests;
+mod engines;
+pub mod history;
+#[cfg(all(test, feature = "test-support"))]
+mod history_tests;
+mod launch;
+mod mentions;
+mod models;
 mod options;
 mod order;
+mod past_sessions;
 mod preferences;
+mod probing;
 mod pulse;
+pub mod rename;
+#[cfg(all(test, feature = "test-support"))]
+mod rename_tests;
+mod reopen;
+#[cfg(all(test, feature = "test-support"))]
+mod reopen_tests;
+mod replacement;
+mod restart;
+mod restore;
+#[cfg(all(test, feature = "test-support"))]
+mod restore_tests;
 #[cfg(all(test, feature = "test-support"))]
 mod session_tests;
 mod session_work;
 mod sessions;
+mod switch_steps;
+mod tabs;
+#[cfg(all(test, feature = "test-support"))]
+mod test_lists;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;
 mod types;
+pub mod unread;
+#[cfg(all(test, feature = "test-support"))]
+mod unread_tests;
 mod view;
 
 pub use accounts_section::{AccountsEvent, AccountsSection};
+pub use carry::{SWITCH_UNDER_WAY, WAIT_FOR_AGENT};
 pub use conversation::ConversationPane;
+pub use conversation::attach_chips;
+pub use engines::{
+    EngineState, NO_ENGINE, NOT_INSTALLED, NOT_SIGNED_IN, ORIN, Unavailable, model_name,
+    session_name,
+};
+pub use launch::NO_CHATS_FOLDER;
+pub use models::{EngineModels, MODELS_UNREAD, ModelChoice, READING_MODELS};
 pub use order::display_order;
+pub use restart::EngineModel;
 pub use sessions::{MAX_AGENT_SESSIONS, provider_id};
 pub use types::{AgentListEvent, AgentStarted, AgentTab, OptionChoice, PendingOption, ProjectLoad};
-pub use view::{not_installed, short_label};
+pub use view::not_installed;
 
 use super::{
     controls::Controls,
     events::EventSender,
     shared::{Shared, SharedAccess},
-    shell_data::{Menu, ShellFolder},
+    shell_data::{Menu, OpenDocument, ShellFolder},
 };
 use gpui::{App, Entity, EventEmitter};
 use orin_agents::{
-    AgentSession, Provider, ProviderStatus,
+    Provider, ProviderStatus,
     accounts::{Account, Environment},
 };
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
+use std::path::PathBuf;
 
 pub struct AgentList {
     shared: Entity<Shared>,
@@ -60,8 +103,9 @@ pub struct AgentList {
     pub providers: Vec<(Provider, ProviderStatus)>,
     /// An agent is being started.
     pub launching: bool,
-    /// Under the test driver, the fixture that stands in for Claude.
+    /// Under the test driver, the fixture that stands in for the engines in `test_engines`.
     pub test_agent: Option<PathBuf>,
+    test_engines: Vec<Provider>,
     /// Agent sign-in status; `None` until checked.
     pub accounts: Option<Vec<Account>>,
     pub accounts_checking: bool,
@@ -83,6 +127,26 @@ pub struct AgentList {
     drawn: Option<std::time::Instant>,
     /// How far the list is scrolled.
     scroll: gpui::ScrollHandle,
+    /// The document open in the editor, which each conversation's next message names.
+    open_document: Option<OpenDocument>,
+    /// Each engine's models, and the probes that read them.
+    models: models::ModelBook,
+    /// Where chats keep their folders; `None` when there is no data folder.
+    chats: Option<PathBuf>,
+    /// A session waiting to be replaced by one on another engine.
+    replacement: Option<replacement::Replacement>,
+    /// The sessions closed in the open project, to open again.
+    pub closed: reopen::ClosedSessions,
+    /// The open project's past sessions.
+    history: history::HistoryState,
+    /// The sessions being brought back as the project opens.
+    restore: restore::Restore,
+    /// The session whose title is a field being typed in, when one is.
+    renaming: Option<rename::Renaming>,
+    /// A message for the next session of this agent to start (`conflicts.rs`).
+    held_message: Option<(Provider, String)>,
+    /// The sessions with news the user hasn't seen.
+    unread: unread::UnreadMarks,
 }
 
 impl EventEmitter<AgentListEvent> for AgentList {}
@@ -113,6 +177,7 @@ impl AgentList {
             providers: parts.providers,
             launching: false,
             test_agent: None,
+            test_engines: vec![Provider::Claude],
             accounts: None,
             accounts_checking: false,
             accounts_stale: false,
@@ -123,12 +188,43 @@ impl AgentList {
             pulse: None,
             drawn: None,
             scroll: Default::default(),
+            open_document: None,
+            models: Default::default(),
+            chats: None,
+            replacement: None,
+            closed: Default::default(),
+            history: Default::default(),
+            restore: Default::default(),
+            renaming: None,
+            held_message: None,
+            unread: Default::default(),
+        }
+    }
+
+    /// Where agents start from now on, `None` once the project is closed; a project newly opened
+    /// has its past sessions read.
+    pub fn open_folder(&mut self, folder: Option<ShellFolder>, cx: &mut gpui::Context<Self>) {
+        let changed =
+            self.folder.as_ref().map(|f| f.generation) != folder.as_ref().map(|f| f.generation);
+        self.set_folder(folder.clone());
+        if changed {
+            self.read_history(folder.as_ref(), cx);
         }
     }
 
     /// Where agents start from now on; `None` once the project is closed.
     pub fn set_folder(&mut self, folder: Option<ShellFolder>) {
+        let generation = |folder: &Option<ShellFolder>| folder.as_ref().map(|f| f.generation);
+        if generation(&self.folder) != generation(&folder) {
+            // The closed sessions belong to the project they were closed in.
+            self.closed.forget();
+        }
         self.folder = folder;
+    }
+
+    /// Whether a project is open, so its sessions can start and its past ones be listed.
+    pub fn has_project(&self) -> bool {
+        self.folder.is_some()
     }
 
     pub fn set_loading(&mut self, load: ProjectLoad) {
@@ -139,62 +235,16 @@ impl AgentList {
         self.open_menu = menu;
     }
 
-    /// The session shown: the remembered one, or the last when that one has closed.
+    /// The project's session shown: the remembered one, or the last when that one has closed. A
+    /// chat is never shown here, but in its own window.
     pub fn selected_session(&self, cx: &App) -> Option<usize> {
-        let last = self.agents.len().checked_sub(1)?;
+        let last = self.project_count().checked_sub(1)?;
         Some(self.settings(cx).active_session.min(last))
     }
 
     pub fn select(&mut self, index: usize, cx: &mut gpui::Context<Self>) {
         self.edit_settings(cx, |settings| settings.active_session = index);
+        self.follow_unread(cx);
         cx.notify();
-    }
-
-    /// Whether any agent is in the middle of a turn.
-    pub fn busy(&self, cx: &App) -> bool {
-        self.agents
-            .iter()
-            .any(|tab| tab.view.read(cx).snapshot.is_busy())
-    }
-
-    pub fn can_launch(&self, provider: Provider, cx: &App) -> bool {
-        self.launch_block(provider, cx).is_none()
-    }
-
-    /// Why `provider` can't start now, in words for its greyed-out button; `None` when it can.
-    pub fn launch_block(&self, provider: Provider, cx: &App) -> Option<String> {
-        let installed = self
-            .providers
-            .iter()
-            .any(|(kind, status)| *kind == provider && status.available);
-        let blocks = [
-            (!installed, not_installed(provider)),
-            (self.closing(cx), "Orin is closing".to_owned()),
-            (self.folder.is_none(), "Open a project first".to_owned()),
-            (
-                self.load == ProjectLoad::Loading,
-                "The project is still opening".to_owned(),
-            ),
-            (self.launching, "Another agent is starting".to_owned()),
-            (
-                self.agents.len() >= MAX_AGENT_SESSIONS,
-                format!("{MAX_AGENT_SESSIONS} agents are open, the most at once. Close one first"),
-            ),
-        ];
-        blocks
-            .into_iter()
-            .find_map(|(blocked, reason)| blocked.then_some(reason))
-    }
-
-    /// Hand every session over to be stopped with the project it belonged to.
-    pub fn detach(&mut self) -> Vec<Arc<Mutex<AgentSession>>> {
-        std::mem::take(&mut self.agents)
-            .into_iter()
-            .map(|tab| tab.session)
-            .collect()
-    }
-
-    pub fn sessions(&self) -> Vec<Arc<Mutex<AgentSession>>> {
-        self.agents.iter().map(|tab| tab.session.clone()).collect()
     }
 }

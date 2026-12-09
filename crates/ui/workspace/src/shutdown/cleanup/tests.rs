@@ -1,10 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 19:26:36.120172
-//+ Revised: 	2026/11/27 03:23:01.706578
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 19:26:36.120172
++ Revised: 	2026/12/02 16:35:33.301194
+*/
 
 //! A quit within its limit, whatever blocks, and what it leaves stopped and saved.
+
+mod account;
 
 use super::{Cleanup, RESTART_TIME, SAVE_TIME};
 use crate::events::{self, Event};
@@ -24,6 +26,8 @@ use std::{
 pub(super) fn cleanup(folder: &Path) -> Cleanup {
     Cleanup {
         download: None,
+        account: None,
+        last_sync: None,
         workers: None,
         watch: None,
         agents: Vec::new(),
@@ -37,6 +41,9 @@ pub(super) fn cleanup(folder: &Path) -> Cleanup {
         },
         writable: true,
         relaunch: None,
+        images: folder.join("orin-images"),
+        chats: Some(folder.join("orin-chats")),
+        history: None,
     }
 }
 
@@ -215,4 +222,41 @@ fn regression_a_shell_that_finishes_starting_while_quitting_stops_in_time() {
     assert!(limit + Duration::from_secs(1) < orin_process::WORKER_JOIN_LIMIT);
     let stopped = ends_by(process, started + limit + Duration::from_secs(1));
     assert!(stopped, "the shell was left running");
+}
+
+/// A folder of sent images, as the agents leave it.
+fn images_in(folder: &Path) -> std::path::PathBuf {
+    let images = folder.join("orin-images");
+    let session = images.join("images").join("1");
+    std::fs::create_dir_all(&session).expect("a session's folder");
+    std::fs::write(session.join("1.png"), b"\x89PNG\r\n\x1a\n").expect("an image");
+    images
+}
+
+#[test]
+fn integration_a_quit_deletes_the_sent_images_and_chat_folders_however_it_runs() {
+    // `run` for Close, Quit, Ctrl+Q, Alt+F4 and an update's restart; `run_by` for log-off and
+    // the application told to quit.
+    for by_deadline in [false, true] {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let images = images_in(folder.path());
+        let chat = folder.path().join("orin-chats").join("2");
+        std::fs::create_dir_all(&chat).expect("a chat's folder");
+        std::fs::write(chat.join("notes.md"), "kept by the agent").expect("a chat's file");
+        let mut cleanup = cleanup(folder.path());
+        cleanup.agents = vec![agent(folder.path())];
+        if by_deadline {
+            cleanup.run_by(Instant::now() + Duration::from_secs(5));
+        } else {
+            cleanup.run(Duration::from_secs(5));
+        }
+        assert!(
+            !images.exists(),
+            "images left after the quit ({by_deadline})"
+        );
+        assert!(
+            !folder.path().join("orin-chats").exists(),
+            "chat folders left after the quit ({by_deadline})"
+        );
+    }
 }

@@ -1,18 +1,25 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:53:02.841271
-//+ Revised: 	2026/11/24 07:47:26.528496
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:53:02.841271
++ Revised: 	2026/12/02 16:35:24.761777
+*/
 
 //! The session's requests to the engine: each checks the state it needs, then queues one control.
 
 use super::*;
-use crate::OptionTicket;
+use crate::{AttachError, OptionTicket, Prompt, attachments};
 
 impl AgentSession {
     pub fn prompt(&self, text: &str) -> Result<()> {
+        self.send(Prompt::text(text))
+    }
+
+    /// Send a message with its images and links; refused when it has images and the agent didn't
+    /// say it reads them.
+    pub fn send(&self, prompt: Prompt) -> Result<()> {
+        let Prompt { text, images, .. } = &prompt;
         ensure!(
-            !text.trim().is_empty(),
+            !text.trim().is_empty() || !images.is_empty(),
             "Write a message before sending it."
         );
         ensure!(
@@ -24,9 +31,26 @@ impl AgentSession {
             state.status == AgentStatus::Ready,
             "The agent is not ready for a new message."
         );
-        // Refused here, it costs the message; refused by the engine, it would end the session.
-        state.ensure_room_for_prompt(text)?;
-        self.enqueue(Control::Prompt(text.into()))?;
+        if !images.is_empty() && !state.prompt_images {
+            bail!(AttachError::NotTaken(state.provider.label().to_owned()));
+        }
+        ensure_selection_taken(&state, &prompt)?;
+        attachments::ensure_message_fits(images)?;
+        self.enqueue(Control::Prompt(prompt))?;
+        state.status = AgentStatus::Working;
+        state.error = None;
+        Ok(())
+    }
+
+    /// Give the session `text`, the conversation another engine held, as context only: neither it
+    /// nor the reply joins the conversation. A tool the engine asks for meanwhile is refused.
+    pub fn hand_off(&self, text: &str) -> Result<()> {
+        let mut state = lock(&self.state);
+        ensure!(
+            state.status == AgentStatus::Ready,
+            "The agent is not ready for the conversation so far."
+        );
+        self.enqueue(Control::Handoff(text.to_owned()))?;
         state.status = AgentStatus::Working;
         state.error = None;
         Ok(())
@@ -118,3 +142,30 @@ impl AgentSession {
         }
     }
 }
+
+/// Selected lines go embedded only to an agent that said it takes embedded context, and each
+/// fits the selection limit, embedded or quoted; anything else is refused, never dropped.
+fn ensure_selection_taken(state: &AgentSnapshot, prompt: &Prompt) -> Result<()> {
+    if !prompt.embedded.is_empty() && !state.prompt_embedded {
+        bail!(
+            "{} doesn't take file text in a message; the selected lines can't be sent this way.",
+            state.provider.label()
+        );
+    }
+    let longest_embedded = prompt.embedded.iter().map(|block| block.text.len());
+    // A quoted selection adds its heading and fences to the text.
+    let longest_quoted = prompt
+        .quoted
+        .iter()
+        .map(|text| text.len().saturating_sub(QUOTE_OVERHEAD));
+    ensure!(
+        longest_embedded
+            .chain(longest_quoted)
+            .all(|length| length <= crate::mentions::MAX_SELECTION_BYTES),
+        "The selection is over the 64 KiB limit; send its line numbers instead."
+    );
+    Ok(())
+}
+
+/// Room for a quoted selection's heading and fences beside its text.
+const QUOTE_OVERHEAD: usize = 1_024;

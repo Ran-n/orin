@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/11 17:35:23.444418
-//+ Revised: 	2026/11/26 06:19:33.836599
+//+ Revised: 	2026/11/29 18:34:13.249640
 // -----------------------------------------------------------------------------
 
 //! The approvals an agent asks for: which it may ask, what it offers, and the answer sent back.
@@ -34,7 +34,7 @@ pub(super) fn receive(state: &mut AgentSnapshot, id: &Value, params: &Value) -> 
         "toolCallId",
         "Permission request has no tool call id.",
     )?;
-    record_call(state, tool, &tool_call_id)?;
+    updates::tool_update(state, tool)?;
     state.finish_thought();
     state.pending_permissions.push(PendingPermission {
         request_id,
@@ -44,23 +44,6 @@ pub(super) fn receive(state: &mut AgentSnapshot, id: &Value, params: &Value) -> 
     });
     state.status = AgentStatus::WaitingPermission;
     Ok(())
-}
-
-/// Record the call the request is about. One that doesn't fit leaves the calls as they were, since
-/// nothing was asked about it.
-fn record_call(state: &mut AgentSnapshot, tool: &Value, id: &str) -> Result<()> {
-    let index = state.tool_calls.iter().position(|call| call.id == id);
-    let earlier = index.map(|index| (index, state.tool_calls[index].clone()));
-    let changed_files = state.changed_files.len();
-    let recorded = updates::tool_update(state, tool);
-    if recorded.is_err() {
-        state.changed_files.truncate(changed_files);
-        match earlier {
-            Some((index, call)) => state.tool_calls[index] = call,
-            None => state.tool_calls.retain(|call| call.id != id),
-        }
-    }
-    recorded
 }
 
 /// What the request is about: its own title, or the one the call it belongs to was announced with

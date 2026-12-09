@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.410750
-//+ Revised: 	2026/11/26 15:30:45.522119
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.410750
++ Revised: 	2026/12/02 16:35:30.188018
+*/
 
 //! The Settings page as a component: opening and closing it (and telling the window), and the
 //! edits it shares with the keyboard. Accounts and Updates are other components' views.
@@ -15,11 +15,20 @@ use orin_settings::{
 };
 use std::{cell::RefCell, rc::Rc};
 
-fn page(cx: &mut TestAppContext) -> (Entity<SettingsPage>, Entity<Shared>) {
-    let shared = cx.new(|_| Shared::new(WorkspaceSettings::default(), None));
+pub(super) fn page(cx: &mut TestAppContext) -> (Entity<SettingsPage>, Entity<Shared>) {
+    page_with(WorkspaceSettings::default(), cx)
+}
+
+/// The page made over `settings`.
+pub(super) fn page_with(
+    settings: WorkspaceSettings,
+    cx: &mut TestAppContext,
+) -> (Entity<SettingsPage>, Entity<Shared>) {
+    let shared = cx.new(|_| Shared::new(settings, None));
     let controls = crate::controls::Controls::default();
     let window_focus = cx.update(|cx| cx.focus_handle());
     let parts = PageParts {
+        orin_account: cx.new(|_| gpui::Empty).into(),
         accounts: cx.new(|_| gpui::Empty).into(),
         updates: cx.new(|_| gpui::Empty).into(),
         window_focus,

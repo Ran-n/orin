@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 13:11:27.747810
-//+ Revised: 	2026/11/25 19:51:11.009497
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 13:11:27.747810
++ Revised: 	2026/12/02 16:35:33.127806
+*/
 
 //! What is remembered of the window, where it opens, and on which display.
 
@@ -10,11 +10,11 @@ use super::{MIN_HEIGHT, MIN_WIDTH, Placement, Shown, Visibility};
 use gpui::{Bounds, Pixels, WindowBounds, point, px, size};
 use orin_settings::WorkspaceSettings;
 
-fn bounds(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
+pub(super) fn bounds(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
     Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
 }
 
-fn display() -> Bounds<Pixels> {
+pub(super) fn display() -> Bounds<Pixels> {
     bounds(0., 0., 1920., 1080.)
 }
 
@@ -25,6 +25,7 @@ fn windowed() -> Placement {
         position: Some((100., 50.)),
         scale: Some(1.),
         maximized: false,
+        least: (MIN_WIDTH, MIN_HEIGHT),
     }
 }
 

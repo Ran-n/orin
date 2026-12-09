@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 00:13:04.685877
-//+ Revised: 	2026/11/24 07:48:35.964853
+//+ Revised: 	2026/11/29 03:04:34.474818
 // -----------------------------------------------------------------------------
 
 //! The words the folded conversation is drawn with.
@@ -9,9 +9,11 @@
 use super::{
     conversation::empty_note,
     reasoning::{Thinking, thought_label},
-    tool_run::{call_kind, run_dot},
+    tool_words::{call_kind, opens_by_default, title_after_kind},
 };
-use orin_agents::{AgentMessage, AgentStatus, MessageRole, RunState, ToolCall};
+use crate::agent_details::shown_path;
+use orin_agents::{AgentMessage, AgentStatus, MessageRole, ToolCall};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 fn call(kind: &str, title: &str) -> ToolCall {
@@ -51,11 +53,50 @@ fn regression_an_empty_conversation_only_asks_for_a_task_it_can_take() {
 }
 
 #[test]
-fn regression_a_call_left_unfinished_looks_neither_running_nor_done() {
-    let stopped = run_dot(RunState::Stopped);
-    for other in [RunState::Running, RunState::Failed, RunState::Done] {
-        assert_ne!(stopped, run_dot(other), "{other:?}");
+fn unit_a_title_loses_the_tool_name_it_repeats() {
+    assert_eq!(title_after_kind(&call("read", "Read src/a.rs")), "src/a.rs");
+    assert_eq!(
+        title_after_kind(&call("execute", "cargo test")),
+        "cargo test"
+    );
+    assert_eq!(title_after_kind(&call("", "Bash ls -la")), "ls -la");
+    assert_eq!(
+        title_after_kind(&call("read", "Read")),
+        "Read",
+        "nothing else to show"
+    );
+}
+
+#[test]
+fn unit_commands_and_changes_open_and_reads_stay_folded() {
+    for kind in ["execute", "edit", "delete", "move", "other", ""] {
+        assert!(opens_by_default(&call(kind, "x")), "{kind}");
     }
+    for kind in ["read", "search", "fetch", "think"] {
+        assert!(!opens_by_default(&call(kind, "x")), "{kind}");
+    }
+}
+
+#[test]
+fn unit_a_path_in_the_project_is_shown_relative_to_it() {
+    let root = Path::new("/work/project");
+    assert_eq!(
+        shown_path(Path::new("/work/project/src/a.rs"), root),
+        "src/a.rs"
+    );
+    assert_eq!(
+        shown_path(Path::new("/elsewhere/b.rs"), root),
+        "/elsewhere/b.rs"
+    );
+}
+
+#[test]
+fn regression_a_path_spelled_without_the_verbatim_prefix_is_still_relative() {
+    // The agent reported C:\…\fixture\src/main.rs for the root \\?\C:\…\fixture, and the
+    // conversation showed the whole path.
+    let root = Path::new(r"\\?\C:\work\fixture");
+    let reported = Path::new(r"C:\work\fixture\src/main.rs");
+    assert_eq!(shown_path(reported, root), "src/main.rs");
 }
 
 #[test]
@@ -63,4 +104,25 @@ fn unit_a_call_is_named_by_its_kind_or_its_first_word() {
     assert_eq!(call_kind(&call("execute", "Run the tests")), "Execute");
     assert_eq!(call_kind(&call("", "bash cargo test")), "Bash");
     assert_eq!(call_kind(&call("", "")), "Tool");
+}
+
+#[test]
+fn regression_a_path_with_forward_slashes_under_a_backslashed_root_is_still_relative() {
+    // The fixture reported C:/…/fixture/src/main.rs for the root C:\…\fixture, and every tool
+    // line and diff showed the whole temporary path.
+    let root = Path::new(r"\\?\C:\work\fixture");
+    let reported = Path::new("C:/work/fixture/src/main.rs");
+    assert_eq!(shown_path(reported, root), "src/main.rs");
+    assert_eq!(
+        shown_path(Path::new("C:/work/fixture-old/a.rs"), root),
+        "C:/work/fixture-old/a.rs",
+        "a sibling whose name starts with the root's is not inside it"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn unit_a_drive_letter_in_the_other_case_names_the_same_folder() {
+    let root = Path::new(r"C:\work\fixture");
+    assert_eq!(shown_path(Path::new(r"c:\work\fixture\a.rs"), root), "a.rs");
 }

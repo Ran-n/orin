@@ -1,12 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.485803
-//+ Revised: 	2026/11/18 20:22:34.867754
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.485803
++ Revised: 	2026/12/02 16:35:30.402641
+*/
 
 //! What a control shows: a label, an icon, or the two together.
 
-use super::{ControlSpec, Emphasis, agent_color, agent_icon, icon};
+use super::{ControlSpec, Emphasis, Width, agent_color, agent_icon, icon};
 use crate::{assets::Icon, theme};
 use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*};
 use orin_agents::Provider;
@@ -15,6 +15,19 @@ const TEXT_PADDING: f32 = 8.0;
 const ICON_TEXT_PADDING: f32 = 7.0;
 /// An icon-only control is a square: its minimum width already centres the icon.
 const ICON_PADDING: f32 = 0.0;
+
+/// A label that ends with "…" when the control narrows, then an icon that always stays whole.
+fn shrinking_pair(label: SharedString, glyph: impl IntoElement) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .min_w_0()
+        .overflow_hidden()
+        .child(theme::ellipsized(label))
+        .child(div().flex().flex_shrink_0().child(glyph))
+        .into_any_element()
+}
 
 /// Two pieces of content side by side.
 fn pair(first: impl IntoElement, second: impl IntoElement) -> AnyElement {
@@ -50,6 +63,15 @@ impl<T: 'static> ControlSpec<'_, '_, T> {
         self.build(icon(glyph, color).into_any_element(), ICON_PADDING, action)
     }
 
+    /// A control showing `content` of its own, sized as an icon is, such as the account's avatar.
+    pub fn element(
+        self,
+        content: AnyElement,
+        action: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+    ) -> AnyElement {
+        self.build(content, ICON_PADDING, action)
+    }
+
     pub fn icon_text(
         self,
         glyph: Icon,
@@ -61,7 +83,8 @@ impl<T: 'static> ControlSpec<'_, '_, T> {
         self.build(content, ICON_TEXT_PADDING, action)
     }
 
-    /// A label followed by an icon, as a drop-down shows its current value and a chevron.
+    /// A label followed by an icon, as a drop-down shows its current value and a chevron. A
+    /// control that [shrinks](ControlSpec::shrinks) cuts the label with "…", never the icon.
     pub fn text_icon(
         self,
         label: impl Into<SharedString>,
@@ -69,7 +92,11 @@ impl<T: 'static> ControlSpec<'_, '_, T> {
         action: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
     ) -> AnyElement {
         let color = self.enabled_or_dimmed(theme::colors().muted);
-        let content = pair(label.into(), icon(glyph, color));
+        let (label, glyph) = (label.into(), icon(glyph, color));
+        let content = match self.width {
+            Width::Shrink => shrinking_pair(label, glyph),
+            Width::Fit | Width::Fill => pair(label, glyph),
+        };
         self.build(content, TEXT_PADDING, action)
     }
 

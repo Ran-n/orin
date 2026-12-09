@@ -1,15 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:00:00.000000
-//+ Revised: 	2026/11/27 00:00:16.486198
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:00:00.000000
++ Revised: 	2026/12/02 16:35:28.893255
+*/
 
 //! A tile's footer: the approval it waits on, with what would run and its choices, the first line of its failure,
-//! or its summary line (provider, changed files, turn time).
+//! or its summary line (Orin and its model, changed files, turn time).
 
 use super::{AgentTile, Asked, elapsed_label, look::text_line};
 use crate::{
-    agent_list::short_label,
     agent_panels::{ChoiceSet, choice_buttons},
     controls::hint,
     theme,
@@ -46,9 +45,9 @@ impl AgentTile {
             .into_any_element()
     }
 
-    /// Provider · N files · turn time.
+    /// Model · N files · turn time.
     fn summary_line(&self) -> AnyElement {
-        let mut parts = vec![short_label(self.shown.provider).to_owned()];
+        let mut parts: Vec<String> = self.shown.model.iter().cloned().collect();
         parts.push(match self.shown.files {
             1 => "1 file".to_owned(),
             files => format!("{files} files"),

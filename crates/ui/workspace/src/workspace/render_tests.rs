@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:08:36.863042
-//+ Revised: 	2026/11/27 02:29:56.081008
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:08:36.863042
++ Revised: 	2026/12/02 16:35:33.866999
+*/
 
 //! The whole window drawn headlessly in each layout and option: every region builds and
 //! registers its controls without a real window, project, agent or terminal. The rendered
@@ -13,6 +13,8 @@ mod banners;
 mod caption;
 mod closing_input;
 mod closing_results;
+mod composer_key;
+mod conflicts;
 mod delivery;
 mod documents;
 pub(crate) mod folder;
@@ -20,6 +22,7 @@ mod folders;
 mod groups;
 mod keyboard;
 mod leaving;
+mod mention;
 mod menus;
 mod mission;
 #[cfg(feature = "test-support")]
@@ -33,6 +36,7 @@ mod reported;
 mod revealing;
 mod room;
 mod saving;
+mod send_saves;
 mod stale_answers;
 mod steps;
 mod tab_key;
@@ -67,6 +71,7 @@ pub(crate) fn open(
         store: SettingsStore::new(folder.path().join("settings.json")),
         settings,
         providers: Vec::new(),
+        models: Default::default(),
         error: None,
         writable: true,
     };

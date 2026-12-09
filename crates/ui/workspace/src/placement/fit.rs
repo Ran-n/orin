@@ -1,18 +1,22 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 17:09:22.686988
-//+ Revised: 	2026/11/25 19:51:10.952635
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 17:09:22.686988
++ Revised: 	2026/12/02 16:35:33.100124
+*/
 
 //! A remembered window on the displays there are now: no larger than the one it opens on, with its
 //! caption where the pointer can reach it.
 
-use super::{MIN_HEIGHT, MIN_WIDTH, display_of};
-use gpui::{Bounds, Pixels, Point, Size, point, px, size};
+use super::display_of;
+use gpui::{Bounds, Pixels, Point, Size, point, px};
 
 /// `window` as it fits on `displays`: as it is when they show all of it, else within the one it is
-/// on (by its middle, or its corner), or within the first.
-pub(super) fn on_displays(window: Bounds<Pixels>, displays: &[Bounds<Pixels>]) -> Bounds<Pixels> {
+/// on (by its middle, or its corner), or within the first, never smaller than `least`.
+pub(super) fn on_displays(
+    window: Bounds<Pixels>,
+    displays: &[Bounds<Pixels>],
+    least: Size<Pixels>,
+) -> Bounds<Pixels> {
     let shown = |place: Point<Pixels>| displays.iter().any(|display| display.contains(&place));
     let with_corner = || {
         displays
@@ -23,9 +27,7 @@ pub(super) fn on_displays(window: Bounds<Pixels>, displays: &[Bounds<Pixels>]) -
         .or_else(with_corner)
         .unwrap_or(0);
     match displays.get(index) {
-        Some(display) if !whole(window, shown) => {
-            within(window, *display, size(px(MIN_WIDTH), px(MIN_HEIGHT)))
-        }
+        Some(display) if !whole(window, shown) => within(window, *display, least),
         _ => window,
     }
 }

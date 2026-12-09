@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:26:59.738569
-//+ Revised: 	2026/11/24 07:49:16.410507
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:26:59.738569
++ Revised: 	2026/12/02 16:35:30.963333
+*/
 
 //! Messages crossing from bounded IO workers to the GPUI thread.
 
@@ -10,6 +10,14 @@ use orin_agents::{AgentSession, Provider, ProviderStatus, accounts::Account};
 use orin_project::{Entry, FileContent, Project, ProjectError};
 use orin_terminal::Session;
 use std::{path::PathBuf, sync::mpsc};
+
+/// What a decision on an agent's changed file came to: the file staged, or the agent's edits
+/// undone.
+#[derive(Debug)]
+pub enum Decided {
+    Staged(Result<(), ProjectError>),
+    Undone(Result<orin_project::Reversed, orin_project::RevertError>),
+}
 
 /// An opened project, its root listing, and its file watcher (which may fail independently).
 pub type ProjectLoad = (
@@ -51,14 +59,27 @@ pub enum Event {
         path: Option<std::ffi::OsString>,
         accounts: Vec<Account>,
     },
+    /// An agent started, or why not, for the place it was started in.
     Agent {
-        generation: u64,
+        place: crate::shell_data::Workplace,
         provider: Provider,
         result: anyhow::Result<AgentSession>,
     },
     Shell {
         generation: u64,
         result: anyhow::Result<Session>,
+    },
+    /// The open project's session history was read, for the project opened as `generation`.
+    History {
+        generation: u64,
+        result: anyhow::Result<orin_agents::history::History>,
+    },
+    /// Writing the session history failed: the reason, to show.
+    HistorySaved(Result<(), String>),
+    /// A look at an engine's models ended: the models it lists, or why they couldn't be read.
+    Models {
+        provider: Provider,
+        result: anyhow::Result<orin_agents::ConfigOption>,
     },
     FileSaved {
         generation: u64,
@@ -79,6 +100,11 @@ pub enum Event {
     ChangeDiff {
         generation: u64,
         result: Result<String, ProjectError>,
+    },
+    /// What accepting or undoing an agent's change to a file came to.
+    ChangeDecided {
+        generation: u64,
+        outcome: Decided,
     },
     /// The project's branch and changed files; `None` outside a Git repository.
     Git {
@@ -103,6 +129,22 @@ pub enum Event {
     RecoveryChecked(Option<PathBuf>),
     Stopped(Result<(), String>),
     Saved(Result<(), String>),
+    /// An Orin account request finished: the generation it was started with, and what came of it.
+    OrinAccount {
+        generation: u64,
+        outcome: orin_account::Outcome,
+    },
+    /// A profile request finished (the picture or the display name): the profile's generation when
+    /// it was sent, and what came of it.
+    OrinProfile {
+        generation: u64,
+        outcome: orin_account::ProfileOutcome,
+    },
+    /// A preferences request finished: the sync's generation when it was sent, and its answer.
+    OrinSync {
+        generation: u64,
+        answer: orin_account::SyncAnswer,
+    },
     /// The settings file read again by Retry saving, after it couldn't be read at start.
     /// Boxed: the settings are far larger than the other events.
     SettingsReread(Box<Result<orin_settings::WorkspaceSettings, String>>),

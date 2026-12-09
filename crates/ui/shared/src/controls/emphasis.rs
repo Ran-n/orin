@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.553014
-//+ Revised: 	2026/11/18 20:22:34.766649
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.553014
++ Revised: 	2026/12/02 16:35:30.432800
+*/
 
 //! How much a control stands out, and the colours that says it with.
 
@@ -21,6 +21,8 @@ pub enum Emphasis {
     Ghost,
     /// An action that stops something under way, such as an agent's turn.
     Danger,
+    /// A neutral control whose action deletes something: its label is in the danger colour.
+    Destructive,
 }
 
 impl Emphasis {
@@ -49,6 +51,9 @@ impl Emphasis {
             (Availability::Enabled, Self::Ghost) => (None, colors.soft_text, colors.hover),
             (Availability::Enabled, Self::Danger) => {
                 (Some(colors.error), colors.on_accent, colors.error)
+            }
+            (Availability::Enabled, Self::Destructive) => {
+                (Some(colors.raised), colors.error, colors.hover)
             }
         }
     }

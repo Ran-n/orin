@@ -1,16 +1,18 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:55:47.419837
-//+ Revised: 	2026/11/25 19:51:05.509263
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:55:47.419837
++ Revised: 	2026/12/02 16:35:31.049100
+*/
 
-//! The parts of Orin's interface every component shares: the theme, controls, icons and assets,
+//! The parts of Orin's interface every component shares: the theme, controls, icons and assets, the
+//! account's avatar,
 //! file icons, the folder picker, motion, the settings store each component reads and edits, the wording of project
 //! errors, the background messages, and the window's actions. Components depend on this crate and
 //! never on each other (ADR-010).
 
 pub mod actions;
 pub mod assets;
+pub mod avatar;
 pub mod controls;
 pub mod diff_view;
 mod drawn_scale;

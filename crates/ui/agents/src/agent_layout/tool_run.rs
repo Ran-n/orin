@@ -1,65 +1,73 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 00:13:04.838555
-//+ Revised: 	2026/11/24 07:48:36.342476
+//+ Revised: 	2026/11/29 03:04:34.954146
 // -----------------------------------------------------------------------------
 
-//! A run of tool calls folded to one quiet line, "● Read 3 files, ran 2 commands"; a click lists
-//! the calls one line each, and a click on a call shows its IN and OUT. A run of one call is that
-//! call's line. A run holding a call that waits on permission is drawn open.
+//! A tool call on the timeline, as the Claude Code extension for VS Code draws it: its dot, the
+//! tool in bold and what it worked on in the code font. A command or a change shows its IN and
+//! OUT (or its diff) under the line straight away, a read only when clicked; a click on the line
+//! folds or opens it either way. Two or more reads that finished in a row are one line,
+//! "Read a.rs, b.rs", and a click lists them. A call waiting on permission is always open.
 
-use super::{press::fold_line, timeline::timeline_row, tool_block::status_color};
+use super::{
+    press::fold_line,
+    timeline::timeline_row,
+    tool_block::status_color,
+    tool_words::{call_kind, opens_by_default, title_after_kind},
+};
 use crate::{
-    agent_details::tool_label,
+    agent_details::{shown_path, tool_label},
     agent_view::AgentView,
     controls::{Availability, hint, measured},
     theme,
 };
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, rgb};
-use orin_agents::{RunState, RunSummary, ToolCall, run_summary};
+use orin_agents::ToolCall;
 
-/// How far a run's calls are indented under its line.
+/// How far a run's reads are indented under its line.
 const CALL_INDENT: f32 = 12.0;
-
 impl AgentView {
-    /// The run of `calls` made after message `after_message`.
-    pub(super) fn tool_run(
-        &self,
-        after_message: usize,
-        calls: &[&ToolCall],
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    /// The row for `calls`: one call, or a run of finished reads.
+    pub(super) fn tool_run(&self, calls: &[&ToolCall], cx: &Context<Self>) -> AnyElement {
         if let [call] = calls {
             return timeline_row(Some(status_color(&call.status)), self.call(call, cx))
                 .into_any_element();
         }
-        let id = format!("run-{after_message}");
+        let id = format!(
+            "reads-{}",
+            calls.first().map_or("", |call| call.id.as_str())
+        );
         let waiting = calls.iter().any(|call| self.waits_on_permission(call));
         let open = waiting || self.open.contains(&id);
-        let summary = run_summary(calls);
-        let dot = run_dot(summary.state);
         let listed = open.then(|| self.run_calls(calls, cx));
-        let line = self.run_line(id, summary, cx);
-        timeline_block(dot, line, listed)
+        let line = self.reads_line(id, calls, cx);
+        timeline_row(
+            Some(theme::colors().git.added),
+            theme::column()
+                .text_size(theme::scaled(theme::SMALL_TEXT))
+                .child(line)
+                .children(listed),
+        )
+        .into_any_element()
     }
 
-    /// The run's one line: its counts, the live call's title, and how many failed. A click opens
-    /// or shuts the list of calls.
-    fn run_line(&self, id: String, summary: RunSummary, cx: &Context<Self>) -> impl IntoElement {
+    /// "Read a.rs, b.rs": what each read looked at, in the code font. A click lists the reads.
+    fn reads_line(&self, id: String, calls: &[&ToolCall], cx: &Context<Self>) -> impl IntoElement {
         let key = format!("tool-{id}");
+        let targets: Vec<String> = calls.iter().map(|call| self.target(call)).collect();
         let line = theme::row()
             .id(SharedString::from(key.clone()))
             .relative()
             .child(measured(key, Availability::Enabled, &self.controls))
             .flex_wrap()
-            .text_color(rgb(theme::colors().muted))
-            .child(summary.text)
-            .children(summary.live.map(|live| format!(" · {live}")))
-            .children(failure_note(summary.failed));
+            .gap_1()
+            .child(bold("Read"))
+            .child(secondary(targets.join(", "), theme::colors().muted));
         fold_line(line, id, cx)
     }
 
-    /// The calls of an open run, each indented under the run's line.
+    /// The reads of an open run, each indented under the run's line.
     fn run_calls(&self, calls: &[&ToolCall], cx: &Context<Self>) -> Div {
         theme::column()
             .pl(theme::scaled(CALL_INDENT))
@@ -68,14 +76,14 @@ impl AgentView {
             .children(calls.iter().map(|call| self.indented_call(call, cx)))
     }
 
-    fn waits_on_permission(&self, call: &ToolCall) -> bool {
+    pub(super) fn waits_on_permission(&self, call: &ToolCall) -> bool {
         self.snapshot
             .pending_permissions
             .iter()
             .any(|request| request.tool_call_id == call.id)
     }
 
-    /// A call inside an open run: its own dot, then its line and details.
+    /// A read inside an open run: its own dot, then its line and details.
     fn indented_call(&self, call: &ToolCall, cx: &Context<Self>) -> Div {
         let dot = div()
             .flex_shrink_0()
@@ -90,10 +98,17 @@ impl AgentView {
             .child(self.call(call, cx))
     }
 
-    /// One call: the kind in bold, then its title; a click shows or hides its IN and OUT.
+    /// Whether `call`'s details show: by default for its kind, the other way once clicked, and
+    /// always while it waits on permission.
+    fn call_open(&self, call: &ToolCall) -> bool {
+        let clicked = self.open.contains(&format!("call-{}", call.id));
+        self.waits_on_permission(call) || (opens_by_default(call) != clicked)
+    }
+
+    /// One call: the tool in bold, then what it worked on; its details under it when open.
     fn call(&self, call: &ToolCall, cx: &Context<Self>) -> Div {
         let id = format!("call-{}", call.id);
-        let open = self.waits_on_permission(call) || self.open.contains(&id);
+        let open = self.call_open(call);
         let line = self.call_line(call, id, cx);
         theme::column()
             .flex_1()
@@ -105,84 +120,58 @@ impl AgentView {
 
     /// The call's clickable line, its tooltip the status in words.
     fn call_line(&self, call: &ToolCall, id: String, cx: &Context<Self>) -> impl IntoElement {
+        let key = format!("tool-{}", call.id);
         let line = div()
-            .id(SharedString::from(format!("tool-{}", call.id)))
+            .id(SharedString::from(key.clone()))
             .relative()
-            .child(measured(
-                format!("tool-{}", call.id),
-                Availability::Enabled,
-                &self.controls,
-            ))
+            .child(measured(key, Availability::Enabled, &self.controls))
             .whitespace_normal()
             .tooltip(hint(tool_label(&call.status)))
-            .child(call_heading(call));
+            .child(self.call_heading(call));
         fold_line(line, id, cx)
     }
-}
 
-/// The bold kind, then the title, which is red for a failed call.
-fn call_heading(call: &ToolCall) -> Div {
-    let colors = theme::colors();
-    let title_color = if call.status == "failed" {
-        colors.error
-    } else {
-        colors.muted
-    };
-    div()
-        .flex()
-        .flex_wrap()
-        .gap_1()
-        .child(
-            div()
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(colors.text))
-                .child(call_kind(call)),
-        )
-        .child(div().text_color(rgb(title_color)).child(call.title.clone()))
-}
+    /// The bold tool, then its target, which is red for a failed call.
+    fn call_heading(&self, call: &ToolCall) -> Div {
+        let colors = theme::colors();
+        let color = if call.status == "failed" {
+            colors.error
+        } else {
+            colors.muted
+        };
+        theme::row()
+            .items_start()
+            .gap_1()
+            .child(bold(call_kind(call)))
+            .child(secondary(self.target(call), color))
+    }
 
-/// " · 2 failed" after a run's counts, when any of its calls failed.
-fn failure_note(failed: usize) -> Option<Div> {
-    (failed > 0).then(|| {
-        div()
-            .text_color(rgb(theme::colors().error))
-            .child(format!(" · {failed} failed"))
-    })
-}
-
-/// A timeline row holding a run's line and, when open, its calls.
-fn timeline_block(dot: u32, line: impl IntoElement, listed: Option<Div>) -> AnyElement {
-    timeline_row(
-        Some(dot),
-        theme::column()
-            .text_size(theme::scaled(theme::SMALL_TEXT))
-            .child(line)
-            .children(listed),
-    )
-    .into_any_element()
-}
-
-/// The dot for a run: running is warning, failed is error, left unfinished is faint, done is the
-/// added colour.
-pub fn run_dot(state: RunState) -> u32 {
-    let colors = theme::colors();
-    match state {
-        RunState::Running => colors.warning,
-        RunState::Failed => colors.error,
-        RunState::Stopped => colors.faint,
-        RunState::Done => colors.git.added,
+    /// What the call worked on: the file it names (relative to the project), else its title
+    /// without the tool's own name in front.
+    fn target(&self, call: &ToolCall) -> String {
+        if let Some(path) = call.locations.first() {
+            return shown_path(path, &self.root);
+        }
+        title_after_kind(call)
     }
 }
 
-/// The word shown in bold: the call's kind, or the first word of its title when it has none.
-pub fn call_kind(call: &ToolCall) -> String {
-    let word = if call.kind.is_empty() {
-        call.title.split_whitespace().next().unwrap_or("Tool")
-    } else {
-        &call.kind
-    };
-    let mut chars = word.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
+fn bold(text: impl Into<SharedString>) -> Div {
+    div()
+        .flex_shrink_0()
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(theme::colors().text))
+        .child(text.into())
+}
+
+/// The target in the code font, a size smaller, as the extension sets it.
+fn secondary(text: String, color: u32) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .pt(theme::scaled(1.))
+        .font_family(theme::code_font())
+        .text_size(theme::scaled(theme::TINY_TEXT))
+        .text_color(rgb(color))
+        .child(text)
 }

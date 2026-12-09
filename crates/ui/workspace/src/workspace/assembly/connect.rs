@@ -1,16 +1,18 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 10:05:00.000000
-//+ Revised: 	2026/11/25 21:18:36.558680
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 10:05:00.000000
++ Revised: 	2026/12/02 16:35:33.645822
+*/
 
 //! Subscribing the window to each component: redraws first, then the events the components emit.
 
 use super::Components;
+use crate::menus::{Menu, MenuPress};
 use crate::workspace::Workspace;
 use crate::{
     agent_list::AgentList, changes::ChangesEvent, code_view::ConflictOver, explorer::ExplorerEvent,
-    settings_page::SettingsPageEvent, terminal_panel::TerminalEvent,
+    orin_account::OrinAccount, project_model::ProjectEvent, settings_page::SettingsPageEvent,
+    terminal_panel::TerminalEvent,
 };
 use gpui::{Context, Window};
 use orin_settings::{RegionId, ReviewTab, SettingsSection};
@@ -23,10 +25,24 @@ impl Workspace {
         Self::connect_code_views(components, cx);
         Self::connect_agent_list(components, cx);
         Self::connect_panels(components, cx);
-        Self::connect_explorer_and_changes(components, cx);
+        Self::connect_explorer_and_changes(components, window, cx);
         Self::connect_terminal(components, cx);
         Self::connect_agent_list_and_accounts(components, window, cx);
         Self::connect_settings_page(components, cx);
+        Self::connect_project_changes(components, cx);
+    }
+
+    /// Files changed on disk: the conversations' `@` lists are read again.
+    fn connect_project_changes(components: &Components, cx: &mut Context<Self>) {
+        cx.subscribe(
+            &components.project_model,
+            |view, _, event, cx| match event {
+                ProjectEvent::ChangedOnDisk => {
+                    view.agent_list.update(cx, AgentList::project_files_changed)
+                }
+            },
+        )
+        .detach();
     }
 
     /// Shortcuts reach the window only through something that has the keyboard, so when what had
@@ -42,6 +58,8 @@ impl Workspace {
             .detach();
         cx.observe(&components.project_model, |_, _, cx| cx.notify())
             .detach();
+        cx.observe(&components.orin_account, |_, _, cx| cx.notify())
+            .detach();
     }
 
     fn connect_code_views(components: &Components, cx: &mut Context<Self>) {
@@ -49,6 +67,7 @@ impl Workspace {
         for (code, other) in [(first, second), (second, first)] {
             cx.observe(code, |view, _, cx| {
                 view.release_saved_edits(cx);
+                view.sync_open_document(cx);
                 cx.notify()
             })
             .detach();
@@ -79,17 +98,29 @@ impl Workspace {
             .detach();
     }
 
-    fn connect_explorer_and_changes(components: &Components, cx: &mut Context<Self>) {
-        cx.subscribe(&components.explorer, |view, _, event, cx| match event {
-            ExplorerEvent::Open(path) => {
-                // Browsing Files counts as picking it, so Changes no longer opens over it by itself.
-                view.pick_review_tab(ReviewTab::Files, cx);
-                view.select_file(path.clone(), cx);
-            }
-        })
+    fn connect_explorer_and_changes(
+        components: &Components,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(
+            &components.explorer,
+            window,
+            |view, _, event, window, cx| match event {
+                ExplorerEvent::Open(path) => {
+                    // Browsing Files counts as picking it, so Changes no longer opens over it.
+                    view.pick_review_tab(ReviewTab::Files, cx);
+                    view.select_file(path.clone(), cx);
+                }
+                ExplorerEvent::Menu { path, anchor } => {
+                    let menu = Menu::FileRow { path: path.clone() };
+                    view.toggle_menu(MenuPress::new(menu, anchor), window, cx)
+                }
+            },
+        )
         .detach();
-        cx.subscribe(&components.changes, |view, _, event, cx| match event {
-            ChangesEvent::Open(path) => view.select_file(path.clone(), cx),
+        cx.subscribe(&components.changes, |view, _, event: &ChangesEvent, cx| {
+            view.changes_decision(event, cx)
         })
         .detach();
     }
@@ -133,7 +164,8 @@ impl Workspace {
             &components.settings_page,
             |view, _, event, cx| match event {
                 SettingsPageEvent::Opened(SettingsSection::Accounts) => {
-                    view.agent_list.update(cx, AgentList::check_accounts_once)
+                    view.agent_list.update(cx, AgentList::check_accounts_once);
+                    view.orin_account.update(cx, OrinAccount::opened);
                 }
                 SettingsPageEvent::Opened(_) => {}
             },

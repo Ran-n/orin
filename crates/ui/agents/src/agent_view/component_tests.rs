@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:35.960931
-//+ Revised: 	2026/11/24 11:25:46.270390
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:35.960931
++ Revised: 	2026/12/02 16:35:29.076059
+*/
 
 //! A conversation as a component: what it says went wrong, what its links and keys do, and which
 //! buttons it offers.
@@ -23,21 +23,21 @@ const REFUSED: &str = "The agent is not ready for a new message.";
 const DIED: &str = "The agent process ended unexpectedly.";
 
 /// A conversation drawn in a window of its own, with a session that never becomes ready.
-pub(super) fn conversation(cx: &mut TestAppContext) -> (Entity<AgentView>, &mut VisualTestContext) {
+pub(crate) fn conversation(cx: &mut TestAppContext) -> (Entity<AgentView>, &mut VisualTestContext) {
     let session = Arc::new(Mutex::new(session()));
     cx.add_window_view(|_, cx| {
         AgentView::new(session, PathBuf::from("project"), Default::default(), cx)
     })
 }
 
-pub(super) fn snapshot(status: AgentStatus) -> AgentSnapshot {
+pub(crate) fn snapshot(status: AgentStatus) -> AgentSnapshot {
     let mut snapshot = AgentSnapshot::new(Provider::Claude);
     snapshot.status = status;
     snapshot
 }
 
 /// The conversation shows `snapshot`.
-pub(super) fn show(view: &Entity<AgentView>, snapshot: AgentSnapshot, cx: &mut VisualTestContext) {
+pub(crate) fn show(view: &Entity<AgentView>, snapshot: AgentSnapshot, cx: &mut VisualTestContext) {
     view.update(cx, |view, cx| {
         view.take_snapshot(snapshot);
         view.sync_placeholder(cx);
@@ -73,7 +73,7 @@ fn component_a_refusal_stays_while_nothing_about_it_changes(cx: &mut TestAppCont
     let mut streamed = ready;
     streamed
         .messages
-        .push(AgentMessage::new(MessageRole::Agent, "still here"));
+        .push(AgentMessage::new(MessageRole::Agent, "still here").into());
     show(&view, streamed, cx);
     view.update(cx, |view, _| {
         assert_eq!(view.shown_error(), Some(REFUSED));
@@ -99,7 +99,7 @@ fn regression_a_message_that_is_too_long_says_so(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn regression_the_message_box_says_what_a_message_would_do(cx: &mut TestAppContext) {
-    // It promised to queue messages while the agent works, which Orin doesn't do.
+    // It once promised to queue messages before Orin did; now it must say that it does.
     let (view, cx) = conversation(cx);
     for status in [
         AgentStatus::Starting,
@@ -113,7 +113,8 @@ fn regression_the_message_box_says_what_a_message_would_do(cx: &mut TestAppConte
         show(&view, snapshot(status), cx);
         let shown = view.read_with(cx, |view, cx| view.composer.read(cx).placeholder);
         assert_eq!(shown, placeholder(status));
-        assert!(!shown.to_lowercase().contains("queue"), "{shown}");
+        let queues = super::waits_in_queue(status);
+        assert_eq!(shown.to_lowercase().contains("queue"), queues, "{shown}");
     }
     let ready = placeholder(AgentStatus::Ready);
     assert_ne!(ready, placeholder(AgentStatus::Working));
@@ -153,5 +154,38 @@ fn regression_links_out_of_the_project_say_they_cannot_be_opened(cx: &mut TestAp
         view.open_link("../elsewhere.md", cx);
         let error = view.error.as_deref().unwrap_or_default();
         assert!(error.contains("outside the project"), "{error}");
+    });
+}
+
+#[gpui::test]
+fn component_an_undo_is_noted_and_starts_the_draft(cx: &mut TestAppContext) {
+    let (view, cx) = conversation(cx);
+    view.update(cx, |view, cx| {
+        view.composer
+            .update(cx, |editor, cx| editor.replace(0..0, "next step", cx));
+        view.note_undone("src/app.rs", cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |view, cx| {
+        let draft = view.composer.read(cx).buffer().text().to_owned();
+        assert_eq!(draft, "I undid your changes to src/app.rs.\nnext step");
+        let noted = view.snapshot.messages.iter().any(|message| {
+            message.role == MessageRole::Notice
+                && message.text == "You undid the agent's changes to src/app.rs"
+        });
+        assert!(noted, "the conversation shows the undo");
+    });
+}
+
+#[gpui::test]
+fn component_an_undo_into_an_empty_draft_leaves_a_line_to_write_on(cx: &mut TestAppContext) {
+    // What was typed next ran on from the line: "…to a.rs.Please".
+    let (view, cx) = conversation(cx);
+    view.update(cx, |view, cx| view.note_undone("a.rs", cx));
+    view.update(cx, |view, cx| {
+        assert_eq!(
+            view.composer.read(cx).buffer().text(),
+            "I undid your changes to a.rs.\n"
+        );
     });
 }

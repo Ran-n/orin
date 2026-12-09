@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.767776
-//+ Revised: 	2026/11/26 10:09:43.043258
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.767776
++ Revised: 	2026/12/02 16:35:22.525426
+*/
 
 //! Acting on the window as a user would, and waiting for what follows.
 
@@ -14,22 +14,7 @@ impl AppDriver {
     /// The centre of an enabled control, in logical window coordinates.
     pub(crate) fn control_center(&mut self, id: &str) -> Result<(f64, f64)> {
         let state = self.state()?;
-        let control = state["controls"]
-            .as_array()
-            .context("state.controls must be an array")?
-            .iter()
-            .find(|control| control["id"] == id)
-            .with_context(|| format!("control {id:?} absent: {state}"))?;
-        ensure!(control["enabled"] == true, "control {id:?} is disabled");
-        let coordinate = |key: &str| {
-            control[key]
-                .as_f64()
-                .with_context(|| format!("missing control {key}"))
-        };
-        Ok((
-            coordinate("x")? + coordinate("width")? / 2.0,
-            coordinate("y")? + coordinate("height")? / 2.0,
-        ))
+        center_of(&state, id)
     }
 
     /// Wait until the saved settings file satisfies `predicate` (saves can trail the state).
@@ -84,6 +69,25 @@ impl AppDriver {
         let (x, y) = self.control_center(id)?;
         self.window.drag((x, y), (x + dx, y + dy))?;
         thread::sleep(Duration::from_millis(200));
+        Ok(())
+    }
+
+    /// Hand `paths` to the selected agent's message box as a drop would.
+    #[cfg(feature = "agent-fixture")]
+    pub fn attach(&mut self, paths: &[std::path::PathBuf]) -> Result<()> {
+        self.request(json!({"command": "attach", "paths": paths}))?;
+        Ok(())
+    }
+
+    /// Have the next file or folder picker answer `path` without opening, as if it were chosen.
+    pub fn answer_next_pick(&mut self, path: &std::path::Path) -> Result<()> {
+        self.request(json!({"command": "pick", "paths": [path]}))?;
+        Ok(())
+    }
+
+    /// Drop `path` on the account's avatar, as a drag from the file manager would.
+    pub fn drop_picture(&mut self, path: &std::path::Path) -> Result<()> {
+        self.request(json!({"command": "drop_picture", "paths": [path]}))?;
         Ok(())
     }
 
@@ -180,4 +184,25 @@ impl Default for Wait {
             every: Duration::from_millis(100),
         }
     }
+}
+
+/// The centre of enabled control `id` among those `state` reports (the main window's, or a chat
+/// window's), in logical window coordinates.
+pub(crate) fn center_of(state: &Value, id: &str) -> Result<(f64, f64)> {
+    let control = state["controls"]
+        .as_array()
+        .context("state.controls must be an array")?
+        .iter()
+        .find(|control| control["id"] == id)
+        .with_context(|| format!("control {id:?} absent: {state}"))?;
+    ensure!(control["enabled"] == true, "control {id:?} is disabled");
+    let coordinate = |key: &str| {
+        control[key]
+            .as_f64()
+            .with_context(|| format!("missing control {key}"))
+    };
+    Ok((
+        coordinate("x")? + coordinate("width")? / 2.0,
+        coordinate("y")? + coordinate("height")? / 2.0,
+    ))
 }

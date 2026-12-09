@@ -1,20 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 09:16:12.335154
-//+ Revised: 	2026/11/25 19:50:51.729941
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 09:16:12.335154
++ Revised: 	2026/12/02 16:35:23.396351
+*/
 
 //! Agent sign-in status, as each agent's own CLI reports it.
 //!
-//! Orin has no account of its own. It asks `claude auth status` and `codex login status`, and for
-//! Gemini CLI it only checks whether a Google sign-in file or API key exists. It never reads,
-//! stores, or sends credentials.
+//! An agent's sign-in is its own, apart from the optional Orin account. Orin asks
+//! `claude auth status` and `codex login status`, and for Gemini CLI it only checks whether a
+//! Google sign-in file or API key exists. It never reads, stores, or sends credentials.
 
 mod run;
 mod sign_in;
 mod status;
 
-pub use sign_in::sign_in_command_line;
+pub use sign_in::{sign_in_command_line, sign_out_command_line};
 pub use status::{CliOutput, claude_status, codex_status, gemini_status};
 
 use super::Provider;
@@ -70,6 +70,17 @@ impl Provider {
             Self::Codex => &["login"],
             // Gemini CLI asks how to sign in when it starts without credentials.
             Self::Gemini => &[],
+        }
+    }
+
+    /// The arguments of the agent's own sign-out; `None` for Gemini CLI, which has none (its
+    /// sign-in lives in `~/.gemini/oauth_creds.json`). Checked with each CLI's `--help` on
+    /// 2026-12-02.
+    pub fn sign_out_args(self) -> Option<&'static [&'static str]> {
+        match self {
+            Self::Claude => Some(&["auth", "logout"]),
+            Self::Codex => Some(&["logout"]),
+            Self::Gemini => None,
         }
     }
 }

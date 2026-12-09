@@ -1,11 +1,11 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 17:01:43.943927
-//+ Revised: 	2026/11/23 11:00:24.447788
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 17:01:43.943927
++ Revised: 	2026/12/02 16:35:23.042816
+*/
 
 //! Resource budgets of the release app (`docs/design-decisions.md`, row 8): idle CPU against an empty GPUI window, idle
-//! private bytes, start-up time, opening a Rust file, the CPU and memory of one streaming agent, and the CPU of resizing
+//! private bytes (signed out, and signed in to the Orin account against a stand-in), start-up time, opening a Rust file, the CPU and memory of one streaming agent, and the CPU of resizing
 //! beside a long Markdown preview. Every reading is of
 //! the app's own process, taken from Windows by [`sample`] and [`elapsed_since_start`], so the test
 //! driver's work stays out of it. The limits and their sources are in `resources/budgets.rs`, and the
@@ -19,6 +19,7 @@ pub mod idle;
 pub mod open_file;
 mod release;
 pub mod resizing;
+pub mod signed_in;
 pub mod startup;
 #[cfg(feature = "agent-fixture")]
 pub mod streaming;

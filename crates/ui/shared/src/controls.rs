@@ -1,12 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:18:28.790673
-//+ Revised: 	2026/11/26 06:49:02.526611
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:18:28.790673
++ Revised: 	2026/12/02 16:35:30.302085
+*/
 
 //! Shared compact controls, tooltips, and measured hit rectangles for native UI verification.
 
 mod agent;
+mod checkbox;
+#[cfg(all(test, feature = "test-support"))]
+mod checkbox_tests;
 mod content;
 mod emphasis;
 mod keyboard;
@@ -21,6 +24,7 @@ mod spec;
 mod tests;
 
 pub use agent::{agent_color, agent_icon};
+pub use checkbox::{Tick, checkbox_with_help};
 pub use emphasis::Emphasis;
 pub(crate) use keyboard::presses;
 pub use keyboard::{

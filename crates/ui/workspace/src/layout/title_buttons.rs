@@ -1,15 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:18.791172
-//+ Revised: 	2026/11/26 07:06:48.135153
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:18.791172
++ Revised: 	2026/12/02 16:35:32.177424
+*/
 
 //! The title bar's buttons: the project button (folder · branch ▾) on the left, and on the right
-//! one toggle per region the layout lets you hide, then Accounts and Settings.
+//! one toggle per region the layout lets you hide, then Accounts (the account's avatar) and
+//! Settings.
 
 use super::window_controls::drag_space;
 use crate::{
     assets::Icon,
+    avatar::{Avatar, Face},
     controls::{ControlSpec, Emphasis},
     keymap,
     menus::{Menu, MenuPress},
@@ -22,6 +24,8 @@ use orin_settings::{DocumentsState, RegionId, SettingsSection};
 
 const PROJECT_ID: &str = "project-menu-button";
 const ACCOUNTS_ID: &str = "open-accounts";
+/// The avatar in the Accounts button, at the default text size.
+const TITLE_AVATAR: f32 = 20.0;
 
 /// Whether a region is on screen, as its toggle shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,19 +152,40 @@ impl Workspace {
         }
     }
 
+    /// The Accounts button: the account's avatar (the person icon while signed out), named in its
+    /// tooltip.
     fn accounts_button(&self, cx: &Context<Self>) -> AnyElement {
         let open = self.menu_is_open(&Menu::Account);
-        ControlSpec::new(ACCOUNTS_ID, &self.controls, cx)
+        let account = self.orin_account.read(cx);
+        let tooltip = match account.shown_name() {
+            Some(name) => format!("Accounts ({name})"),
+            None => "Accounts".to_owned(),
+        };
+        let face = account.face();
+        let signed_out = matches!(face, Face::SignedOut);
+        let avatar = Avatar {
+            face,
+            size: TITLE_AVATAR,
+            scale: self.scale_factor,
+            busy: account.picture_busy(),
+        };
+        let button = ControlSpec::new(ACCOUNTS_ID, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(if open {
                 Emphasis::Selected
             } else {
                 Emphasis::Ghost
             })
-            .tooltip("Accounts")
-            .icon(Icon::Account, |view, window, cx| {
-                view.toggle_menu(MenuPress::new(Menu::Account, ACCOUNTS_ID), window, cx)
-            })
+            .tooltip(tooltip);
+        let toggle = |view: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            view.toggle_menu(MenuPress::new(Menu::Account, ACCOUNTS_ID), window, cx)
+        };
+        // Signed out, the person icon as every other title bar button draws its icon.
+        if signed_out {
+            button.icon(Icon::Account, toggle)
+        } else {
+            button.element(avatar.into_element().into_any_element(), toggle)
+        }
     }
 
     fn settings_button(&self, cx: &Context<Self>) -> AnyElement {

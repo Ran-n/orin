@@ -1,15 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:58:11.457036
-//+ Revised: 	2026/11/27 00:32:27.302229
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:58:11.457036
++ Revised: 	2026/12/02 16:35:31.106881
+*/
 
-//! What the shared state does itself: start work on the pool, save edited settings soon, and
-//! show or clear the error banner.
+//! The shared state, and what it does itself: start work on the pool, save edited settings soon,
+//! and show or clear the error banner.
 
-use super::Shared;
 use gpui::Context;
-use orin_process::own_thread;
+use orin_process::{background::Workers, own_thread};
 use orin_settings::{Page, WorkspaceSettings};
 use std::{
     sync::{Arc, Mutex},
@@ -20,6 +19,29 @@ const CLOSING: &str = "The workspace is closing.";
 const NO_WORKERS: &str = "Orin's background workers aren't running. Close Orin and start it again.";
 /// The thread that drops a spare folder watcher when no worker takes it.
 pub const WATCH_DROP_THREAD: &str = "orin-watch-drop";
+
+pub struct Shared {
+    pub settings: WorkspaceSettings,
+    /// The message in the error banner, if any.
+    pub error: Option<String>,
+    /// The window is shutting down: nothing new may start.
+    pub closing: bool,
+    /// When the settings last changed without being saved yet.
+    pub dirty: Option<Instant>,
+    /// The bounded pool every component runs its file and process work on; shutdown takes it.
+    pub workers: Option<Workers>,
+    /// A folder is open, so the regions have something to show.
+    pub folder_open: bool,
+    /// A review tab was picked by hand this run (a click, a shortcut, an opened file), so
+    /// Changes no longer opens by itself.
+    pub review_tab_picked: bool,
+    /// Messages a newer one took the banner from, oldest first, for whoever said them to say them
+    /// again. The banner's x keeps none: what it showed was read.
+    pub displaced: Vec<String>,
+    /// A permission request or an unsaved edit is on screen, so a layout chosen on another
+    /// computer waits; the window sets it as it draws.
+    pub layout_window: orin_account::preferences::Window,
+}
 
 /// How many displaced messages are kept: the banner is one slot, so few wait at once.
 pub(super) const MAX_DISPLACED: usize = 8;
@@ -35,6 +57,7 @@ impl Shared {
             folder_open: false,
             review_tab_picked: false,
             displaced: Vec::new(),
+            layout_window: orin_account::preferences::Window::Free,
         }
     }
 

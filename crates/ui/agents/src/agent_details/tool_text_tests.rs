@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 16:03:24.718015
-//+ Revised: 	2026/11/25 19:51:03.166934
+//+ Revised: 	2026/11/29 03:04:33.112306
 // -----------------------------------------------------------------------------
 
 //! A tool call's IN and OUT rows: the command picked from its input, the output from its
@@ -72,7 +72,7 @@ fn unit_the_output_row_prefers_the_result_then_the_shown_text() {
 }
 
 #[test]
-fn unit_output_past_six_lines_is_collapsed_until_expanded() {
+fn unit_output_past_four_lines_is_collapsed_until_expanded() {
     let long: String = (1..=10)
         .map(|line| format!("line {line}"))
         .collect::<Vec<_>>()
@@ -84,11 +84,11 @@ fn unit_output_past_six_lines_is_collapsed_until_expanded() {
         collapse(&long, Fold::Expanded),
         (long.clone(), Hidden::Nothing)
     );
-    let short = "a\nb\nc\nd\ne\nf";
+    let short = "a\nb\nc\nd";
     assert_eq!(
         collapse(short, Fold::Collapsed),
         (short.to_owned(), Hidden::Nothing),
-        "exactly six lines stay whole"
+        "exactly four lines stay whole"
     );
 }
 

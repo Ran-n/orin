@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:45.881184
-//+ Revised: 	2026/11/24 07:50:25.354145
+//+ Revised: 	2026/11/29 18:09:38.286121
 // -----------------------------------------------------------------------------
 
 //! Tests for the palettes' contrast and the active appearance.
@@ -189,5 +189,7 @@ fn unit_dark_and_light_themes_match_their_names() {
         assert_eq!(dark, theme.is_dark(), "{theme:?}");
     }
     assert_eq!(Theme::default(), Theme::GruvboxDark);
-    assert_eq!(GRUVBOX_DARK.background, 0x282828);
+    assert_eq!(GRUVBOX_DARK.background, 0x1d2021);
 }
+
+mod gruvbox;

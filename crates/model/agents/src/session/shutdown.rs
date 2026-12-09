@@ -1,10 +1,11 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:53:05.210552
-//+ Revised: 	2026/11/26 10:09:43.611785
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:53:05.210552
++ Revised: 	2026/12/02 16:35:24.791481
+*/
 
-//! Stopping a session: wake the engine, end the adapter, join its workers, then record the stop.
+//! Stopping a session: wake the engine, end the adapter, join its workers, then record the stop
+//! and delete the images it sent.
 
 use super::*;
 use std::time::Instant;
@@ -23,6 +24,10 @@ impl AgentSession {
         self.ended = termination.is_ok();
         let panicked = self.join_workers();
         self.mark_stopped();
+        // The engine that writes them has ended: the conversation closes with its images.
+        for folder in &self.images {
+            folder.remove();
+        }
         if let Err(error) = &termination {
             tracing::error!(target: "orin::agents", %error, "agent processes could not be ended");
         }

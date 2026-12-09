@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/27 02:40:22.919560
-//+ Revised: 	2026/11/27 03:23:01.772229
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/27 02:40:22.919560
++ Revised: 	2026/12/02 16:35:33.245898
+*/
 
 //! What a quit does with work that outlives its limit: an install replacing the program is waited
 //! for, and a failure that comes back too late to be shown is logged.
@@ -118,7 +118,7 @@ fn regression_a_terminal_that_fails_to_start_after_the_window_closed_is_logged()
 #[test]
 fn regression_an_agent_that_fails_to_start_after_the_window_closed_is_logged() {
     let failed = Event::Agent {
-        generation: 1,
+        place: crate::shell_data::Workplace::Chat("chat".into()),
         provider: orin_agents::Provider::Claude,
         result: Err(std::io::Error::other("no agent found").into()),
     };

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.195678
-//+ Revised: 	2026/11/28 19:06:39.193604
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.195678
++ Revised: 	2026/12/02 16:35:31.019469
+*/
 
 //! The keys in force from defaults and the user's changes, clashes, and how keys are shown.
 
@@ -84,6 +84,66 @@ fn tabs_have_the_keys_vs_code_gives_them() {
         let entry = shortcut(action).expect("the action");
         assert_eq!((entry.others, entry.mac), (&[others][..], &[mac][..]));
     }
+}
+
+#[test]
+fn mentioning_the_file_is_alt_k_an_agents_key_that_takes_no_editing_key() {
+    let entry = shortcut("mention_in_agent").expect("the action");
+    assert_eq!((entry.others, entry.mac), (&["alt-k"][..], &["alt-k"][..]));
+    assert_eq!(entry.group, Group::Agents);
+    assert_eq!(entry.name, "Mention the file in the agent's message");
+    assert!(!is_editing_key("alt-k"));
+    let resolved = resolve(&Keymap::default());
+    assert!(clashes(&resolved, "mention_in_agent", "alt-k").is_empty());
+}
+
+#[test]
+fn reopening_a_closed_session_is_ctrl_shift_t_an_agents_key_that_takes_no_editing_key() {
+    let entry = shortcut("reopen_closed_session").expect("the action");
+    assert_eq!(
+        (entry.others, entry.mac),
+        (&["ctrl-shift-t"][..], &["cmd-shift-t"][..])
+    );
+    assert_eq!(entry.group, Group::Agents);
+    assert_eq!(entry.name, "Reopen the closed session");
+    assert!(!is_editing_key("ctrl-shift-t") && !is_editing_key("cmd-shift-t"));
+    let resolved = resolve(&Keymap::default());
+    let key = first_default("reopen_closed_session");
+    assert!(clashes(&resolved, "reopen_closed_session", &key).is_empty());
+}
+
+#[test]
+fn going_to_the_message_box_is_ctrl_shift_i_and_the_last_message_has_no_key() {
+    let entry = shortcut("focus_composer").expect("the action");
+    assert_eq!(
+        (entry.others, entry.mac),
+        (&["ctrl-shift-i"][..], &["cmd-escape"][..])
+    );
+    assert_eq!(entry.group, Group::Agents);
+    assert!(!is_editing_key("ctrl-shift-i") && !is_editing_key("cmd-escape"));
+    let resolved = resolve(&Keymap::default());
+    let key = first_default("focus_composer");
+    assert!(clashes(&resolved, "focus_composer", &key).is_empty());
+    let last = shortcut("focus_last_message").expect("the action");
+    assert!(
+        last.others.is_empty() && last.mac.is_empty(),
+        "no key, as in VS Code"
+    );
+    assert_eq!(last.group, Group::Agents);
+}
+
+#[test]
+fn the_focus_view_is_ctrl_alt_f_an_agents_key_that_takes_no_editing_key() {
+    let entry = shortcut("toggle_focus_view").expect("the action");
+    assert_eq!(
+        (entry.others, entry.mac),
+        (&["ctrl-alt-f"][..], &["ctrl-alt-f"][..])
+    );
+    assert_eq!(entry.group, Group::Agents);
+    assert!(!is_editing_key("ctrl-alt-f"));
+    let resolved = resolve(&Keymap::default());
+    let key = first_default("toggle_focus_view");
+    assert!(clashes(&resolved, "toggle_focus_view", &key).is_empty());
 }
 
 #[test]

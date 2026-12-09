@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:19.892135
-//+ Revised: 	2026/11/18 20:07:46.073789
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:19.892135
++ Revised: 	2026/12/02 16:35:22.114256
+*/
 
 //! The agents region: one row per session, a click switches the conversation, × closes one.
 
@@ -18,8 +18,8 @@ fn sessions(state: &Value) -> usize {
 /// Start a second session of the fixture agent from + New agent.
 pub(crate) fn start_another(app: &mut AppDriver) -> Result<()> {
     app.click("new-agent")?;
-    app.wait_for("new agent menu", |state| has(state, "new-agent-claude"))?;
-    app.click("new-agent-claude")?;
+    app.wait_for("new agent menu", |state| has(state, "new-agent-orin"))?;
+    app.click("new-agent-orin")?;
     app.wait_for("two sessions", |state| {
         sessions(state) == 2 && has(state, "agent-session-1")
     })?;
@@ -33,7 +33,7 @@ pub fn agent_list() -> Result<()> {
         !has(&app.state()?, "agent-session-0"),
         "a row before any session started"
     );
-    app.click("start-claude")?;
+    app.click("start-orin")?;
     app.wait_for("first session ready", |state| {
         session(state).is_some_and(|agent| agent["status"] == "Ready")
             && has(state, "agent-session-0")

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:22.063603
-//+ Revised: 	2026/11/26 15:30:42.974790
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:22.063603
++ Revised: 	2026/12/02 16:35:24.692043
+*/
 
 //! One agent session: the adapter process, the threads that talk to it, and the state they share.
 //!
@@ -25,11 +25,13 @@ use anyhow::{Context, Result, bail, ensure};
 use super::{
     AgentSnapshot, AgentStatus, Provider,
     engine::{Control, Engine, EngineParts, Event, OptionChange},
+    image_store::{ImageFolder, SessionImages},
     state::{SharedState, lock},
     transport,
 };
 use orin_process::ProcessTree;
 
+mod carry;
 mod controls;
 mod pipes;
 mod process;
@@ -43,7 +45,7 @@ const MAX_PROMPT_BYTES: usize = 131_072;
 /// One ACP agent process and all of its streams and children.
 pub struct AgentSession {
     events: SyncSender<Event>,
-    state: SharedState,
+    pub(crate) state: SharedState,
     shutdown: Arc<AtomicBool>,
     tree: Arc<ProcessTree>,
     workers: Vec<JoinHandle<()>>,
@@ -60,6 +62,9 @@ pub struct AgentSession {
     process_id: u32,
     /// The ticket the next option change gets.
     next_option: AtomicU64,
+    /// Where the images of the conversation wait while the session is open: its own folder, and
+    /// those of the sessions it carried the conversation on from. Deleted when it stops.
+    images: Vec<ImageFolder>,
 }
 
 impl AgentSession {
@@ -74,6 +79,11 @@ impl AgentSession {
         let state = lock(&self.state);
         (*state != *known).then(|| state.clone())
     }
+    /// Give the session a name, shown in place of its first message; `None` takes it away.
+    pub fn name(&self, title: Option<String>) {
+        lock(&self.state).title = title;
+    }
+
     /// The adapter's own process, for the fixture tests that check it ends.
     #[cfg(feature = "agent-fixture")]
     pub fn process_id(&self) -> u32 {

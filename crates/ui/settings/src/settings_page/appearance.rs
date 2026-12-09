@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/15 21:40:54.603429
-//+ Revised: 	2026/11/27 02:22:08.760398
+//+ Revised: 	2026/11/29 18:09:38.463773
 // -----------------------------------------------------------------------------
 
 //! Settings › Appearance: the themes and the text size, around the font pickers.
@@ -52,7 +52,7 @@ impl SettingsPage {
     fn theme_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
             "Theme",
-            "Colours for the whole window. Gruvbox Dark is the default.",
+            "Colours for the whole window. Gruvbox Dark Hard is the default.",
             div()
                 .flex()
                 .flex_wrap()

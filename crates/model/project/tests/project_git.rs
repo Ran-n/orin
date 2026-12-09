@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:37.263702
-//+ Revised: 	2026/11/25 19:50:54.586280
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:37.263702
++ Revised: 	2026/12/02 16:35:25.856243
+*/
 
 //! Git diffs of real repositories: what is shown, and that nothing the repository names runs.
 
@@ -17,10 +17,16 @@ use tempfile::TempDir;
 mod filters;
 #[path = "project_git/head.rs"]
 mod head;
+#[path = "project_git/mentionable.rs"]
+mod mentionable;
+#[path = "project_git/stage.rs"]
+mod stage;
 #[path = "project_git/status.rs"]
 mod status;
 #[path = "project_git/submodules.rs"]
 mod submodules;
+#[path = "project_git/tracked.rs"]
+mod tracked;
 
 fn git(root: &Path, arguments: &[&str]) {
     let output = Command::new("git")

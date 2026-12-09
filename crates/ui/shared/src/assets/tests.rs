@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:40.151990
-//+ Revised: 	2026/11/24 07:49:03.804012
+//+ Revised: 	2026/11/30 03:59:41.215259
 // -----------------------------------------------------------------------------
 
 //! The embedded artwork: every icon and image Orin draws is there and reads as what it is. How
@@ -87,7 +87,7 @@ fn embedded_mascot_decodes_at_full_resolution_without_its_margin() {
 fn mascot_is_resampled_to_the_exact_size_and_swapped_to_bgra() {
     let converted = resampled(36);
     assert_eq!(converted.dimensions(), (36, 36));
-    let reference = image::imageops::resize(source(), 36, 36, FilterType::Lanczos3);
+    let reference = image::imageops::resize(source().as_ref(), 36, 36, FilterType::Lanczos3);
     for (bgra, rgba) in converted.pixels().zip(reference.pixels()) {
         assert_eq!([bgra[2], bgra[1], bgra[0], bgra[3]], rgba.0);
     }
@@ -95,8 +95,8 @@ fn mascot_is_resampled_to_the_exact_size_and_swapped_to_bgra() {
 
 #[test]
 fn regression_downscaled_mascot_is_filtered_not_point_sampled() {
-    let lanczos = image::imageops::resize(source(), 36, 36, FilterType::Lanczos3);
-    let nearest = image::imageops::resize(source(), 36, 36, FilterType::Nearest);
+    let lanczos = image::imageops::resize(source().as_ref(), 36, 36, FilterType::Lanczos3);
+    let nearest = image::imageops::resize(source().as_ref(), 36, 36, FilterType::Nearest);
     let difference: u64 = lanczos
         .pixels()
         .zip(nearest.pixels())

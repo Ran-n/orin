@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.483815
-//+ Revised: 	2026/11/27 00:32:27.382239
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.483815
++ Revised: 	2026/12/02 16:35:31.078469
+*/
 
 //! State every part of the window reads and changes: the remembered settings, the error banner,
 //! and whether the window is closing.
@@ -12,30 +12,8 @@
 //! observes the mark and saves once the edits have been quiet for a moment.
 
 use gpui::{App, Context, Entity};
-use orin_process::background::Workers;
 use orin_project::ProjectError;
 use orin_settings::{Appearance, RegionId, ReviewTab, WorkspaceSettings};
-use std::time::Instant;
-
-pub struct Shared {
-    pub settings: WorkspaceSettings,
-    /// The message in the error banner, if any.
-    pub error: Option<String>,
-    /// The window is shutting down: nothing new may start.
-    pub closing: bool,
-    /// When the settings last changed without being saved yet.
-    pub dirty: Option<Instant>,
-    /// The bounded pool every component runs its file and process work on; shutdown takes it.
-    pub workers: Option<Workers>,
-    /// A folder is open, so the regions have something to show.
-    pub folder_open: bool,
-    /// A review tab was picked by hand this run (a click, a shortcut, an opened file), so
-    /// Changes no longer opens by itself.
-    pub review_tab_picked: bool,
-    /// Messages a newer one took the banner from, oldest first, for whoever said them to say them
-    /// again. The banner's x keeps none: what it showed was read.
-    pub displaced: Vec<String>,
-}
 
 /// What a component holding the [`Shared`] entity can do with it. Each component implements
 /// `shared`; the rest comes with the trait, so every part of the window reads and changes the
@@ -205,6 +183,14 @@ pub trait SharedAccess: Sized + 'static {
         });
     }
 
+    /// Bind the shortcuts the settings now hold, as a change in Settings › Keyboard does and as
+    /// synced preferences do: what changing them does beyond the settings, in one place.
+    fn rebind_shortcuts(&self, cx: &mut App) {
+        let keymap = self.settings(cx).keymap.clone();
+        crate::keymap::apply(&keymap, cx);
+        tracing::info!(target: "orin::keymap", changed = keymap.overrides.len(), "Shortcuts changed");
+    }
+
     /// The settings changed in place: save them soon, and redraw this component.
     fn changed(&self, cx: &mut Context<Self>) {
         self.shared()
@@ -215,6 +201,6 @@ pub trait SharedAccess: Sized + 'static {
 
 mod store;
 
-pub use store::WATCH_DROP_THREAD;
+pub use store::{Shared, WATCH_DROP_THREAD};
 #[cfg(test)]
 mod tests;

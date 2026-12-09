@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 21:40:33.631115
-//+ Revised: 	2026/11/26 10:09:42.876989
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 21:40:33.631115
++ Revised: 	2026/12/02 16:35:21.870023
+*/
 
 //! The log file: lines reach it, a full one is moved aside at start-up, a folder that can't hold
 //! it doesn't stop the app, and a panic leaves one line naming its thread.
@@ -39,6 +39,29 @@ fn integration_lines_and_panics_reach_the_log_file() {
     assert!(panics[0].contains("orin-panicking-worker"));
     assert!(panics[0].contains("ORIN_PANIC_MARKER"));
     assert!(panics[0].contains("logging.rs"));
+    launch_values_stay_out_of_the_log(&folder.path().join(LOG_FILE_NAME));
+}
+
+/// An agent started with Settings › Agents › Launch's variables, and one whose wrapper isn't
+/// there: the log names the variable and never its value.
+fn launch_values_stay_out_of_the_log(log: &std::path::Path) {
+    let launch = orin_agents::Launch {
+        env: vec![("ORIN_SECRET_NAME".into(), "ORIN_SECRET_VALUE_42".into())],
+        ..orin_agents::Launch::default()
+    };
+    let program = std::env::current_exe().unwrap();
+    let command = launch.command(&program, &[]).unwrap();
+    tracing::info!(target: "orin::test", ?launch, "launch made");
+    let missing = orin_agents::Launch {
+        wrapper: Some("no-such-wrapper-orin".into()),
+        ..launch
+    };
+    let refusal = missing.command(&program, &[]).unwrap_err();
+    tracing::warn!(target: "orin::test", error = %refusal, "agent start failed");
+    drop(command);
+    let written = fs::read_to_string(log).unwrap();
+    assert!(written.contains("ORIN_SECRET_NAME"), "{written}");
+    assert!(!written.contains("ORIN_SECRET_VALUE_42"), "{written}");
 }
 
 #[test]

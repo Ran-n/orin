@@ -1,31 +1,37 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 03:28:15.894145
-//+ Revised: 	2026/11/24 07:48:35.822474
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 03:28:15.894145
++ Revised: 	2026/12/02 16:35:27.092329
+*/
 
-//! The conversation's rows, as its virtual list draws them: one per tool run, user message,
-//! reasoning line and top-level block of each reply, then the changed files. Only the rows a new
+//! The conversation's rows, as its virtual list draws them: one per tool call (a run of files
+//! read is one row, as the Claude Code extension for VS Code draws it), user message, reasoning
+//! line and top-level block of each reply, then the changed files. Only the rows a new
 //! snapshot changes are measured again, so a long reply streaming in costs what its last block
 //! does, not what the whole conversation does.
 //!
 //! Doesn't own: drawing a row (`conversation.rs` and the files beside it) or the list's scroll
 //! position (`agent_view.rs`).
 
+mod days;
+mod focus;
 #[cfg(test)]
 mod tests;
 
+pub use days::{day_rows, local_date};
+pub use focus::focus_rows;
+
 use super::reasoning::{Thinking, thinking_in};
-use orin_agents::{AgentSnapshot, MessageRole};
+use orin_agents::{AgentSnapshot, MessageRole, ToolCall};
 use orin_markdown::Parsed;
-use std::{ops::Range, rc::Rc};
+use std::{ops::Range, rc::Rc, sync::Arc};
 
 /// One row of the conversation, by where its content lives in the snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
     /// The note shown before anything has been said.
     Empty,
-    /// The tool calls in `calls`, made after message `after`.
+    /// The tool call in `calls`, or the run of finished reads there, made after message `after`.
     Tools {
         after: usize,
         calls: Range<usize>,
@@ -34,6 +40,8 @@ pub enum Row {
     Thought(usize),
     /// What Orin says about the session, between two messages.
     Notice(usize),
+    /// Where the conversation moved to another engine.
+    Switch(usize),
     /// Top-level block `block` of the agent's reply at `message`; block 0 carries the step's dot.
     Reply {
         message: usize,
@@ -41,6 +49,32 @@ pub enum Row {
     },
     /// The files the agent changed, under everything else.
     Changed,
+    /// In the focus view, the line standing for the steps of the turn the user message `turn`
+    /// began (`focus::BEFORE_FIRST` before any): `count` calls, reasoning and notices.
+    Steps {
+        turn: usize,
+        count: usize,
+    },
+    /// The line marking a new day, before the user message at this index.
+    Day(usize),
+}
+
+impl Row {
+    /// The message a row belongs to, so a view rebuilt in another shape finds its place again:
+    /// a call's message is the one it follows, a steps line's the one that began its turn.
+    pub fn message(&self) -> Option<usize> {
+        match self {
+            Self::User(index)
+            | Self::Thought(index)
+            | Self::Notice(index)
+            | Self::Switch(index)
+            | Self::Day(index) => Some(*index),
+            Self::Reply { message, .. } => Some(*message),
+            Self::Tools { after, .. } => Some(*after),
+            Self::Steps { turn, .. } => Some(*turn),
+            Self::Empty | Self::Changed => None,
+        }
+    }
 }
 
 /// The rows of one snapshot, with what they were built from.
@@ -51,8 +85,8 @@ pub struct Built<'a> {
     pub replies: &'a [Parsed],
 }
 
-/// The rows for `snapshot`, whose agent replies are parsed in `replies`: messages and tool runs in
-/// the order they happened, each run of calls between two messages as one row.
+/// The rows for `snapshot`, whose agent replies are parsed in `replies`: messages and tool calls in
+/// the order they happened.
 pub fn rows(snapshot: &AgentSnapshot, replies: &[Parsed]) -> Vec<Row> {
     let messages = &snapshot.messages;
     let calls = &snapshot.tool_calls;
@@ -67,13 +101,7 @@ pub fn rows(snapshot: &AgentSnapshot, replies: &[Parsed]) -> Vec<Row> {
         while next < calls.len() && (last || calls[next].after_message <= index) {
             next += 1;
         }
-        if start < next {
-            let after = calls[start].after_message;
-            rows.push(Row::Tools {
-                after,
-                calls: start..next,
-            });
-        }
+        rows.extend(call_rows(calls, start..next));
         if let Some(message) = messages.get(index) {
             push_message(&mut rows, index, message.role, replies);
         }
@@ -84,11 +112,37 @@ pub fn rows(snapshot: &AgentSnapshot, replies: &[Parsed]) -> Vec<Row> {
     rows
 }
 
+/// The rows of the calls in `range`: one each, except that two or more finished reads in a row
+/// share one, "Read a.rs, b.rs".
+fn call_rows(calls: &[Arc<ToolCall>], range: std::ops::Range<usize>) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut start = range.start;
+    while start < range.end {
+        let reads = calls[start..range.end]
+            .iter()
+            .take_while(|call| is_finished_read(call))
+            .count();
+        let end = start + reads.max(1);
+        rows.push(Row::Tools {
+            after: calls[start].after_message,
+            calls: start..end,
+        });
+        start = end;
+    }
+    rows
+}
+
+/// A read that ended well, which joins the reads beside it in one row.
+pub fn is_finished_read(call: &ToolCall) -> bool {
+    call.kind == "read" && call.status == "completed"
+}
+
 fn push_message(rows: &mut Vec<Row>, index: usize, role: MessageRole, replies: &[Parsed]) {
     match role {
         MessageRole::User => rows.push(Row::User(index)),
         MessageRole::Thought => rows.push(Row::Thought(index)),
         MessageRole::Notice => rows.push(Row::Notice(index)),
+        MessageRole::Switch => rows.push(Row::Switch(index)),
         MessageRole::Agent => {
             // An empty reply still has its dot on the rail.
             let blocks = replies
@@ -139,7 +193,7 @@ fn same_row(old: Built, at_old: usize, new: Built, at_new: usize) -> bool {
             before.tool_calls[calls.clone()] == after.tool_calls[calls.clone()]
                 && before.pending_permissions == after.pending_permissions
         }
-        Row::User(message) | Row::Notice(message) => {
+        Row::User(message) | Row::Notice(message) | Row::Switch(message) => {
             before.messages[*message] == after.messages[*message]
         }
         Row::Thought(message) => {
@@ -147,8 +201,8 @@ fn same_row(old: Built, at_old: usize, new: Built, at_new: usize) -> bool {
                 && thinking(before, *message) == thinking(after, *message)
         }
         Row::Reply { message, block } => same_block(old.replies, new.replies, *message, *block),
-        // The last row, cheap to measure, and drawn from state outside the snapshot too.
-        Row::Changed => false,
+        // Cheap to measure, and drawn from state outside the snapshot too.
+        Row::Changed | Row::Steps { .. } | Row::Day(_) => false,
     }
 }
 

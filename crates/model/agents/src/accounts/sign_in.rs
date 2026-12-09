@@ -1,10 +1,10 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:37.564884
-//+ Revised: 	2026/11/25 19:50:52.179869
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:37.564884
++ Revised: 	2026/12/02 16:35:23.425266
+*/
 
-//! The command line that starts an agent's own sign-in in the Terminal column.
+//! The command lines that start an agent's own sign-in or sign-out in the Terminal column.
 
 use crate::Provider;
 use std::path::Path;
@@ -18,13 +18,19 @@ use std::path::Path;
 /// `None` when the path can't be typed safely: on Windows, cmd.exe expands `%NAME%` even inside
 /// quotes, so a path containing `%` could run something else.
 pub fn sign_in_command_line(provider: Provider, cli: &Path) -> Option<String> {
+    command_line(cli, provider.sign_in_args())
+}
+
+/// The command line that runs `provider`'s own sign-out, quoted as [`sign_in_command_line`];
+/// `None` when the agent has no sign-out command or the path can't be typed safely.
+pub fn sign_out_command_line(provider: Provider, cli: &Path) -> Option<String> {
+    command_line(cli, provider.sign_out_args()?)
+}
+
+/// `cli` quoted, then `args`.
+fn command_line(cli: &Path, args: &[&str]) -> Option<String> {
     let line = std::iter::once(quote(&cli.to_string_lossy())?)
-        .chain(
-            provider
-                .sign_in_args()
-                .iter()
-                .map(|argument| (*argument).to_owned()),
-        )
+        .chain(args.iter().map(|argument| (*argument).to_owned()))
         .collect::<Vec<_>>()
         .join(" ");
     Some(line)

@@ -1,23 +1,39 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 08:39:25.884327
-//+ Revised: 	2026/11/26 15:30:43.980794
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 08:39:25.884327
++ Revised: 	2026/12/02 16:35:26.804784
+*/
 
 //! One agent's conversation: what was said and done in the order it happened, the decisions
 //! the agent is waiting on, and the message box.
 
+mod attachments;
+mod chat_greeting;
+pub(crate) mod command_menu;
 mod composer;
+pub(crate) mod context_chip;
+pub mod context_meter;
 mod conversation;
+pub mod day_line;
+mod diff_block;
+pub mod diff_decision;
 mod links;
+mod mention_menu;
+pub mod pinned;
 mod press;
+pub(crate) mod queued;
 mod reasoning;
 pub(crate) mod rows;
+pub mod steps_line;
+pub(crate) mod switch_marks;
 #[cfg(test)]
 mod tests;
 mod timeline;
 mod tool_block;
 mod tool_run;
+mod tool_words;
+
+pub use chat_greeting::Greeting;
 
 use super::{
     agent_view::{AgentAction, AgentView},
@@ -26,14 +42,16 @@ use super::{
     markdown_view::{LINK_OUTSIDE_PROJECT, LINK_UNOPENABLE, LinkOpener, Links},
     theme,
 };
-use gpui::{AnyElement, Context, Div, Window, div, prelude::*, rgb};
+use gpui::{Context, Div, Window, div, prelude::*, rgb};
 use links::{ReplyLink, reply_link};
 
 /// An icon beside wrapped text sits a little lower to line up with its first line.
 const ICON_OFFSET: f32 = 2.0;
 
 impl Render for AgentView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Before this frame draws its pictures, so only those it draws stay decoded.
+        self.pictures.release_undrawn(window, cx);
         let error = self.shown_error().map(str::to_owned);
         theme::column()
             .size_full()
@@ -42,7 +60,11 @@ impl Render for AgentView {
             // Decisions the agent is waiting on stay pinned in view, never scrolled away.
             .children(self.sign_in_choices(cx))
             .children(self.permission_panels(cx))
+            .children(self.switch_failure_strip(cx))
             .children(error.map(error_strip))
+            .children(self.queued_messages(cx))
+            .children(self.command_menu_list(cx))
+            .children(self.mention_menu_list(cx))
             .child(self.composer_box(cx))
     }
 }
@@ -98,7 +120,7 @@ impl AgentView {
 }
 
 /// The session's error, above the message box.
-fn error_strip(message: String) -> AnyElement {
+fn error_strip(message: String) -> Div {
     let colors = theme::colors();
     let glyph = div()
         .pt(theme::scaled(ICON_OFFSET))
@@ -117,5 +139,4 @@ fn error_strip(message: String) -> AnyElement {
         .text_color(rgb(colors.error))
         .child(glyph)
         .child(div().flex_1().min_w_0().whitespace_normal().child(message))
-        .into_any_element()
 }

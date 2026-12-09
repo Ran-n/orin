@@ -1,15 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 10:05:00.000000
-//+ Revised: 	2026/11/18 20:57:19.962761
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 10:05:00.000000
++ Revised: 	2026/12/02 16:35:33.706613
+*/
 
 //! The window's own components: the update bar, the terminal and the settings page that hosts
-//! the update and account sections.
+//! the update and account sections, and the Orin account.
 
 use crate::workspace::assembly::Base;
 use crate::{
     agent_list::AccountsSection,
+    orin_account::{AccountService, OrinAccount},
+    orin_account_section::OrinAccountSection,
     settings_page::{PageParts, SettingsPage},
     terminal_panel::TerminalPanel,
     update_actions::{AutomaticChecks, UpdateBar, UpdatesSection},
@@ -49,16 +51,36 @@ pub(super) fn terminal(
     })
 }
 
+/// The Orin account. The test driver keeps its sign-in in memory, never in the user's store.
+pub(super) fn orin_account(base: &Base, cx: &mut Context<Workspace>) -> Entity<OrinAccount> {
+    let service = if base.test_driver {
+        AccountService::for_test_driver()
+    } else {
+        AccountService::system()
+    };
+    cx.new(|cx| OrinAccount::new(base.shared.clone(), base.sender.clone(), service, cx))
+}
+
+/// The sections of Settings › Accounts: the Orin account's card and the agents'.
+pub(super) struct Sections<'a> {
+    pub orin_account: &'a Entity<OrinAccount>,
+    pub accounts: &'a Entity<AccountsSection>,
+}
+
 /// The settings page, with the update and account sections it shows.
 pub(super) fn settings_page(
     base: &Base,
-    accounts: &Entity<AccountsSection>,
+    sections: Sections,
     update_bar: Entity<UpdateBar>,
     cx: &mut Context<Workspace>,
 ) -> Entity<SettingsPage> {
     let updates_section = cx.new(|cx| UpdatesSection::new(update_bar, cx));
+    let account = sections.orin_account.clone();
+    let controls = base.controls.clone();
+    let orin_account = cx.new(|cx| OrinAccountSection::new(account, controls, cx));
     let parts = PageParts {
-        accounts: accounts.clone().into(),
+        orin_account: orin_account.into(),
+        accounts: sections.accounts.clone().into(),
         updates: updates_section.into(),
         window_focus: base.focus.clone(),
         log_path: base.log_path.clone(),

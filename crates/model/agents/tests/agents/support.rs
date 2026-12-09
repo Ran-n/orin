@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:48:13.527293
-//+ Revised: 	2026/11/24 07:47:43.940962
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:48:13.527293
++ Revised: 	2026/12/02 18:01:30.144366
+*/
 
 //! Starting the offline adapter in a mode, and waiting for its session to reach a state.
 
@@ -20,8 +20,28 @@ pub fn spawn(mode: &str, directory: &std::path::Path) -> AgentSession {
     AgentSession::spawn_command(Provider::Claude, command, directory).unwrap()
 }
 
+/// How long a state may take to arrive. A failure detector, not a pause: the wait ends as soon as
+/// the state is there, and a cold fixture start on a loaded machine has taken more than 8 seconds.
+const STATE_LIMIT: Duration = Duration::from_secs(30);
+
+/// How long a process stopped by its job may take to be gone: Windows ends a job's processes
+/// after `TerminateJobObject` returns, and a starved machine has taken seconds to do it.
+const EXIT_LIMIT: Duration = Duration::from_secs(15);
+
 pub fn wait(session: &AgentSession, condition: impl Fn(&AgentSnapshot) -> bool) -> AgentSnapshot {
-    wait_for(session, Duration::from_secs(8), condition)
+    wait_for(session, STATE_LIMIT, condition)
+}
+
+/// Whether `process` is gone, waiting up to the exit limit for it to go.
+pub fn ended(process: u32) -> bool {
+    let deadline = Instant::now() + EXIT_LIMIT;
+    while alive(process) {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    true
 }
 
 pub fn wait_for(

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.045972
-//+ Revised: 	2026/11/24 07:50:42.271052
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.045972
++ Revised: 	2026/12/02 16:35:32.203460
+*/
 
 //! Workbench's agents column: one tab per agent and +, then the selected agent's conversation
 //! with its composer at the bottom.
@@ -13,7 +13,7 @@ use super::super::{
     tab_strip::StripTab,
 };
 use crate::{
-    agent_list::short_label,
+    agent_list::session_name,
     agent_view::status_color,
     assets::Icon,
     controls::{ControlSpec, Emphasis, hint, measured},
@@ -30,12 +30,16 @@ impl Workspace {
     pub fn agents_column_parts(&self, cx: &Context<Self>) -> RegionParts {
         let list = self.agent_list.read(cx);
         let selected = list.selected_session(cx);
-        let tabs = (0..list.agents.len())
+        let tabs = (0..list.project_count())
             .map(|index| self.agent_tab(index, TabState::from(selected == Some(index)), cx))
             .collect();
         let strip = self.tab_strips.agents.row("agent-tabs", tabs);
         RegionParts {
-            header: vec![strip, self.new_agent_tab(cx)],
+            header: vec![
+                strip,
+                self.new_agent_tab(cx),
+                self.history_button(crate::layout::WORKBENCH_HISTORY_ID, cx),
+            ],
             body: self.conversation.clone().into_any_element(),
             panel_ground: false,
         }
@@ -53,10 +57,7 @@ impl Workspace {
         let element = strip_tab_box(SharedString::from(id.clone()), open)
             .tooltip(hint(title))
             .child(status_dot(status_color(snapshot.status)))
-            .child(tab_name(
-                format!("{} {}", short_label(tab.provider), index + 1),
-                open,
-            ))
+            .child(tab_name(session_name(index), open))
             .child(measured(id, !self.closing(cx), &self.controls));
         let element = press_row(element, TAB_PADDING, cx, select_agent(index));
         StripTab {

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 17:01:49.827704
-//+ Revised: 	2026/11/26 10:09:43.155710
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 17:01:49.827704
++ Revised: 	2026/12/02 16:35:23.075647
+*/
 
 //! Idle CPU and idle private bytes of the release app (`docs/design-decisions.md`,
 //! row 8).
@@ -31,12 +31,12 @@ use crate::rendered::driver::AppDriver;
 const IDLE_CPU: &str = "idle_cpu";
 const IDLE_MEMORY: &str = "idle_memory";
 /// Time for start-up work (the first frames, the project scan) to finish before a reading.
-const SETTLE: Duration = Duration::from_secs(8);
+pub(super) const SETTLE: Duration = Duration::from_secs(8);
 /// The length of one CPU reading, long enough to cover several of
 /// GPUI's idle wake-ups.
 const WINDOW: Duration = Duration::from_secs(15);
 /// Fresh runs on each side. The median of an odd count is one run's figure.
-const RUNS: usize = 3;
+pub(super) const RUNS: usize = 3;
 
 /// Orin, idle, costs no more CPU than the empty window plus `IDLE_CPU_MARGIN`.
 pub fn idle_cpu_within_budget() -> Result<()> {
@@ -80,7 +80,7 @@ pub fn idle_memory_within_budget() -> Result<()> {
 }
 
 /// Fresh apps the idle memory is read in; the median of an odd count is one run's figure.
-const MEMORY_RUNS: usize = 5;
+pub(super) const MEMORY_RUNS: usize = 5;
 
 /// One fresh app's private bytes once idle with its terminal at a prompt. `None` when the app is a
 /// debug build.
@@ -109,7 +109,7 @@ fn orin_run() -> Result<Option<f64>> {
 }
 
 /// One run of the empty window: a fresh cloaked window, measured the same way as Orin.
-fn baseline_run(binary: &Path) -> Result<f64> {
+pub(super) fn baseline_run(binary: &Path) -> Result<f64> {
     let mut window = EmptyWindow::start(binary)?;
     let percent = idle_cpu_percent(window.pid())?;
     window.ensure_running()?;
@@ -117,7 +117,7 @@ fn baseline_run(binary: &Path) -> Result<f64> {
 }
 
 /// The CPU one process uses while idle, as a share of one core, over `WINDOW` after `SETTLE`.
-fn idle_cpu_percent(pid: u32) -> Result<Percent> {
+pub(super) fn idle_cpu_percent(pid: u32) -> Result<Percent> {
     thread::sleep(SETTLE);
     let before = sample(pid)?;
     let started = Instant::now();

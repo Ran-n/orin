@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/24 07:50:38.238758
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/02 16:35:32.068506
+*/
 
 //! What each region shows in its header and body: the agents, and the status pill the
 //! conversation and agents share. The conversation and the terminal have their own parts.
@@ -64,8 +64,13 @@ impl Workspace {
             .icon_text(Icon::Plus, "New agent", move |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::NewAgent, anchor), window, cx)
             });
+        let history = if anchor == NEW_AGENT_VIEW_ID {
+            super::history_button::HISTORY_VIEW_ID
+        } else {
+            super::history_button::HISTORY_ID
+        };
         RegionParts {
-            header: vec![new_agent],
+            header: vec![new_agent, self.history_button(history, cx)],
             body: self.agent_list.clone().into_any_element(),
             panel_ground: true,
         }

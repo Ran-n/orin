@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.229400
-//+ Revised: 	2026/11/26 19:08:25.470673
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.229400
++ Revised: 	2026/12/02 16:35:29.662166
+*/
 
 //! The review region's Changes tab: the selected agent's changed files, each with its Git letter
 //! and line counts against the last commit, and the chosen one's diff below them.
@@ -10,6 +10,9 @@
 //! The list follows the selected agent. Counts and diffs are read off the UI thread and read
 //! again when the agent reports another file or something changes on disk.
 
+mod decision;
+#[cfg(test)]
+mod decision_tests;
 mod diff_pane;
 #[cfg(all(test, feature = "test-support"))]
 mod diff_tests;
@@ -22,10 +25,14 @@ mod press_tests;
 #[cfg(test)]
 mod refused_tests;
 mod render;
+mod resolve;
+#[cfg(test)]
+mod resolve_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_outcomes;
+mod window;
 
 use super::{
     controls::Controls,
@@ -64,19 +71,8 @@ struct Listing {
     tracking: Result<Tracking, GitAnswer>,
 }
 
-/// The selected agent as the window tells it: its session and the files it reported changing.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SelectedAgent {
-    pub session: EntityId,
-    pub changed_files: Vec<PathBuf>,
-}
-
-/// What the Changes tab asks of the window.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ChangesEvent {
-    /// Open the file as an editable tab.
-    Open(PathBuf),
-}
+pub use decision::{refused_text, unsaved_text};
+pub use window::{AgentFile, ChangesEvent, SelectedAgent};
 
 pub struct ChangesView {
     shared: Entity<Shared>,
@@ -110,6 +106,10 @@ pub struct ChangesView {
     diff_of: Option<PathBuf>,
     pub stats_generation: u64,
     pub diff_generation: u64,
+    /// The chosen file's Accept or Reject, and the one under way.
+    decision: decision::Decision,
+    pending: Option<window::AgentFile>,
+    pub decision_generation: u64,
 }
 
 impl EventEmitter<ChangesEvent> for ChangesView {}
@@ -161,6 +161,9 @@ impl ChangesView {
             diff_of: None,
             stats_generation: 0,
             diff_generation: 0,
+            decision: decision::Decision::default(),
+            pending: None,
+            decision_generation: 0,
         }
     }
 
@@ -243,6 +246,7 @@ impl ChangesView {
     /// on its way.
     fn forget_files(&mut self) {
         self.files.clear();
+        self.forget_decision();
         self.cursor = None;
         self.counting = Counting::Awaited;
         self.recount = false;
@@ -269,8 +273,11 @@ impl ChangesView {
     /// Show `path`'s diff (as listed, or as the agent reported it) and remember it as this
     /// session's choice; a file not counted yet is shown once it is.
     pub fn choose(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if let Some(listing) = &self.listing {
-            self.chosen.insert(listing.session, path);
+        if let Some(session) = self.listing.as_ref().map(|listing| listing.session) {
+            if self.chosen.get(&session) != Some(&path) {
+                self.forget_decision();
+            }
+            self.chosen.insert(session, path);
             self.diff.reset_scroll();
             self.read_diff(cx);
             cx.notify();

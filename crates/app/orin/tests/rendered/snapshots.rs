@@ -1,12 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:23.068665
-//+ Revised: 	2026/11/24 07:46:34.226808
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:23.068665
++ Revised: 	2026/12/02 16:35:23.106054
+*/
 
 //! Compares a capture with its reviewed baseline, or records it with `ORIN_UPDATE_BASELINES=1`.
+//!
+//! An update run compares first, with the same tolerance, and rewrites only the baselines that
+//! would fail (or are missing), printing `UPDATED <name>` for each so the reviewer knows which
+//! images to look at.
 
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result, ensure};
 use image::{Rgb, RgbImage};
@@ -18,8 +26,7 @@ pub fn assert_snapshot(name: &str, actual: &RgbImage) -> Result<()> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/rendered");
     let baseline = root.join("baselines/windows").join(format!("{name}.png"));
     if env::var("ORIN_UPDATE_BASELINES").as_deref() == Ok("1") {
-        fs::create_dir_all(baseline.parent().context("baseline has no parent")?)?;
-        actual.save(&baseline)?;
+        record(&baseline, name, actual, &mut io::stdout())?;
         return Ok(());
     }
     let expected = image::open(&baseline)
@@ -37,17 +44,65 @@ pub fn assert_snapshot(name: &str, actual: &RgbImage) -> Result<()> {
         actual.dimensions() == expected.dimensions(),
         "snapshot dimensions changed for {name}"
     );
-    let (changed, diff) = difference(&expected, actual);
-    let fraction = changed as f64 / (actual.width() as f64 * actual.height() as f64);
-    if fraction > MAX_CHANGED_FRACTION {
-        diff.save(artifacts.join(format!("{name}-diff.png")))?;
+    let comparison = Comparison::of(&expected, actual);
+    if !comparison.matches() {
+        comparison
+            .diff
+            .save(artifacts.join(format!("{name}-diff.png")))?;
     }
     ensure!(
-        fraction <= MAX_CHANGED_FRACTION,
-        "{name}: {changed} pixels ({:.3}%) changed; inspect actual/diff artifacts",
-        fraction * 100.0
+        comparison.matches(),
+        "{name}: {} pixels ({:.3}%) changed; inspect actual/diff artifacts",
+        comparison.changed,
+        comparison.fraction * 100.0
     );
     Ok(())
+}
+
+/// Writes `actual` over `baseline` only when the compare-mode check would fail or there is no
+/// readable baseline, and reports each write on `out`. Returns whether the image was written.
+fn record(baseline: &Path, name: &str, actual: &RgbImage, out: &mut dyn Write) -> Result<bool> {
+    if baseline_matches(baseline, actual) {
+        return Ok(false);
+    }
+    fs::create_dir_all(baseline.parent().context("baseline has no parent")?)?;
+    actual
+        .save(baseline)
+        .with_context(|| format!("writing baseline {}", baseline.display()))?;
+    writeln!(out, "UPDATED {name}")?;
+    Ok(true)
+}
+
+/// Whether a readable baseline exists that compare mode would accept for `actual`.
+fn baseline_matches(baseline: &Path, actual: &RgbImage) -> bool {
+    let Ok(expected) = image::open(baseline) else {
+        return false;
+    };
+    let expected = expected.into_rgb8();
+    expected.dimensions() == actual.dimensions() && Comparison::of(&expected, actual).matches()
+}
+
+/// How far a capture is from its baseline, with the image that marks the changed pixels.
+struct Comparison {
+    changed: usize,
+    fraction: f64,
+    diff: RgbImage,
+}
+
+impl Comparison {
+    fn of(expected: &RgbImage, actual: &RgbImage) -> Self {
+        let (changed, diff) = difference(expected, actual);
+        let fraction = changed as f64 / (actual.width() as f64 * actual.height() as f64);
+        Self {
+            changed,
+            fraction,
+            diff,
+        }
+    }
+
+    fn matches(&self) -> bool {
+        self.fraction <= MAX_CHANGED_FRACTION
+    }
 }
 
 fn difference(expected: &RgbImage, actual: &RgbImage) -> (usize, RgbImage) {
@@ -71,23 +126,4 @@ fn difference(expected: &RgbImage, actual: &RgbImage) -> (usize, RgbImage) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn snapshot_diff_ignores_small_channel_variation() {
-        let expected = RgbImage::from_pixel(2, 2, Rgb([20, 30, 40]));
-        let actual = RgbImage::from_pixel(2, 2, Rgb([28, 22, 48]));
-        assert_eq!(difference(&expected, &actual).0, 0);
-    }
-
-    #[test]
-    fn snapshot_diff_marks_changed_pixels() {
-        let expected = RgbImage::from_pixel(2, 2, Rgb([20, 30, 40]));
-        let mut actual = expected.clone();
-        actual.put_pixel(1, 0, Rgb([30, 30, 40]));
-        let (changed, diff) = difference(&expected, &actual);
-        assert_eq!(changed, 1);
-        assert_eq!(diff.get_pixel(1, 0), &Rgb([255, 0, 80]));
-    }
-}
+mod tests;

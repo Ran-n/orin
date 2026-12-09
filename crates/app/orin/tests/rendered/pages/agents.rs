@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:30.485085
-//+ Revised: 	2026/11/18 20:07:30.485085
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:30.485085
++ Revised: 	2026/12/02 16:35:22.736318
+*/
 
 //! The agents and their conversation: starting a session, prompting, answering its permission
 //! requests, and its option chips (model, effort, mode).
@@ -20,14 +20,14 @@ pub struct Agents<'a> {
 }
 
 impl Agents<'_> {
-    /// The empty conversation's launcher for `agent`, waiting for the first session to be ready.
-    pub fn start(&mut self, agent: &str) -> Result<Value> {
-        self.app.click(&format!("start-{agent}"))?;
+    /// The empty conversation's Orin button, waiting for the first session to be ready.
+    pub fn start(&mut self) -> Result<Value> {
+        self.app.click("start-orin")?;
         self.app
             .wait_for("session ready", |state| session_status(state, 0) == "Ready")
     }
 
-    /// + New agent › Claude: a second session beside the first.
+    /// + New agent › Orin: a second session beside the first.
     pub fn start_another(&mut self) -> Result<()> {
         agent_flow::start_another(self.app)
     }
@@ -49,10 +49,35 @@ impl Agents<'_> {
 
     /// Start Claude and let it write `src/main.rs`: prompt it, and allow the change it asks for.
     pub fn let_claude_change_main(&mut self) -> Result<()> {
-        self.start("claude")?;
+        self.start()?;
         self.prompt("Please update the main program.")?;
         self.wait_for_permission()?;
         self.allow_once()
+    }
+
+    /// Ask the running session to write `src/main.rs` again and allow it; returns once the file
+    /// holds the agent's text.
+    pub fn let_claude_change_main_again(&mut self) -> Result<()> {
+        self.prompt("Please update the main program again.")?;
+        self.wait_for_permission()?;
+        self.allow_once()?;
+        let main = self.app.fixture_file("src/main.rs");
+        self.app.wait_for("the agent's text is on disk", |_| {
+            std::fs::read_to_string(&main).is_ok_and(|text| text.contains("Created with Orin"))
+        })?;
+        Ok(())
+    }
+
+    /// Start Claude and have it make two changes to `src/main.rs` without asking, as an agent
+    /// allowed to edit does; returns once both are on disk.
+    pub fn make_two_changes(&mut self) -> Result<()> {
+        self.start()?;
+        self.prompt("edit twice")?;
+        let main = self.app.fixture_file("src/main.rs");
+        self.app.wait_for("both changes are on disk", |_| {
+            std::fs::read_to_string(&main).is_ok_and(|text| text.contains("// second change"))
+        })?;
+        Ok(())
     }
 
     /// Open the session's chip for `option` (such as `model`), waiting for `entry` in its menu.

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:51.280619
-//+ Revised: 	2026/11/24 13:11:27.602701
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:51.280619
++ Revised: 	2026/12/02 16:35:26.224921
+*/
 
 //! Settings that Orin could not have written are refused.
 
@@ -85,3 +85,35 @@ fn invalid_paths_providers_window_dimensions_and_schema_are_rejected() {
 mod regions;
 #[path = "validation/text_and_agents.rs"]
 mod text_and_agents;
+
+#[test]
+fn the_chat_windows_place_round_trips_and_a_damaged_one_is_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = SettingsStore::new(directory.path().join("settings.json"));
+    let place = WindowPlace {
+        width: 760.0,
+        height: 820.0,
+        position: Some((40.0, 30.0)),
+        position_scale: Some(1.5),
+        maximized: false,
+    };
+    let mut settings = WorkspaceSettings {
+        chat_window: Some(place),
+        ..WorkspaceSettings::default()
+    };
+    store.save(&settings).unwrap();
+    assert_eq!(store.load().unwrap().chat_window, Some(place));
+    settings.chat_window = Some(WindowPlace {
+        width: f32::NAN,
+        ..place
+    });
+    assert!(settings.validate().is_err());
+    let unopened = WorkspaceSettings::default();
+    let file = serde_json::to_value(&unopened).unwrap();
+    assert!(
+        file.get("chat_window").is_none(),
+        "left out of the file until a chat window opens"
+    );
+    assert_eq!(WindowPlace::default().width, 720.0);
+    assert_eq!(WindowPlace::default().height, 800.0);
+}

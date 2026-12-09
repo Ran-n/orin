@@ -1,24 +1,28 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:19:29.570574
-//+ Revised: 	2026/11/26 15:30:44.636305
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:19:29.570574
++ Revised: 	2026/12/02 16:35:28.776483
+*/
 
 //! One session's row: its status dot (pulsing while it works), its task and agent, one line on
 //! what it is doing or needs, and × to close it.
 
 use super::Selection;
 use crate::{
-    agent_list::{AgentList, AgentTab, pulse, short_label},
+    agent_list::{AgentList, AgentListEvent, pulse, rename::rename_element},
     agent_view::{status_color, status_label},
     assets::Icon,
     controls::{ControlSpec, RING, measured, pressable},
     motion::reduce_motion,
     shared::SharedAccess,
+    shell_data::{Menu, RenameSpot},
     theme,
 };
-use gpui::{AnyElement, Context, Div, SharedString, Stateful, Window, div, prelude::*, px, rgb};
-use orin_agents::{AgentGroup, AgentSnapshot, AgentStatus, Provider};
+use gpui::{
+    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, SharedString, Stateful, Window,
+    div, prelude::*, px, rgb,
+};
+use orin_agents::{AgentGroup, AgentSnapshot, AgentStatus};
 use std::rc::Rc;
 
 const STATUS_DOT_SIZE: f32 = 7.0;
@@ -26,11 +30,20 @@ const ROW_PADDING: f32 = 5.0;
 const ROW_LEFT: f32 = 12.0;
 const ROW_RIGHT: f32 = 4.0;
 
-/// The row being drawn: its session's place, whether it is selected, and its control id.
+mod title;
+#[cfg(all(test, feature = "test-support"))]
+use title::LABEL_MIN;
+use title::title_line;
+
+/// The row being drawn: its session's place, whether it is selected, its control id, and the
+/// name it goes by before it has a task.
 struct Row {
     index: usize,
     selection: Selection,
     id: String,
+    name: String,
+    /// The session has news the user hasn't seen: a bold title and a dot.
+    unread: bool,
 }
 
 /// The dot in the status colour; a working session's dot pulses unless motion is reduced.
@@ -45,6 +58,25 @@ fn status_dot(status: AgentStatus) -> AnyElement {
     }
     // Stepped, redrawn by the list's pulse timer: an animation would redraw every frame.
     dot.opacity(pulse::opacity_now()).into_any_element()
+}
+
+/// The right press that opens the session's menu, hanging from its row.
+fn row_menu(
+    index: usize,
+    anchor: String,
+    cx: &Context<AgentList>,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    cx.listener(move |_, _: &MouseDownEvent, window, cx| {
+        cx.stop_propagation();
+        cx.emit(AgentListEvent::ToggleMenu {
+            menu: Menu::AgentRow {
+                session: index,
+                spot: RenameSpot::Row,
+            },
+            anchor: anchor.clone(),
+            window: window.window_handle().window_id(),
+        });
+    })
 }
 
 /// A row's box, in the colours of the selected row or of the others.
@@ -77,53 +109,12 @@ fn ringed(row: Stateful<Div>) -> Stateful<Div> {
     })
 }
 
-/// The task (or "Claude 1" before there is one) with the agent's short name at the right.
-fn title_line(
-    tab: &AgentTab,
-    snapshot: &AgentSnapshot,
-    number: usize,
-    selection: Selection,
-) -> Div {
-    let title = snapshot
-        .task_title()
-        .unwrap_or_else(|| format!("{} {number}", short_label(tab.provider)));
-    theme::row()
-        .gap_2()
-        .min_w_0()
-        .child(title_text(title, selection))
-        .child(agent_label(tab.provider))
-}
-
-/// The title, in the bright text colour while the row is selected.
-fn title_text(title: String, selection: Selection) -> Div {
-    let colors = theme::colors();
-    let color = if selection == Selection::Selected {
-        colors.text
-    } else {
-        colors.soft_text
-    };
-    theme::clipped(title).flex_1().text_color(rgb(color))
-}
-
-fn agent_label(provider: Provider) -> Div {
-    div()
-        .flex_shrink_0()
-        .text_size(theme::scaled(theme::TINY_TEXT))
-        .text_color(rgb(theme::colors().muted))
-        .child(short_label(provider))
-}
-
 /// The title above the summary line, in the space beside the status dot.
-fn session_text(
-    tab: &AgentTab,
-    snapshot: &AgentSnapshot,
-    number: usize,
-    selection: Selection,
-) -> Div {
+fn session_text(snapshot: &AgentSnapshot, row: &Row) -> Div {
     theme::column()
         .flex_1()
         .min_w_0()
-        .child(title_line(tab, snapshot, number, selection))
+        .child(title_line(snapshot, row))
         .child(summary_line(snapshot))
 }
 
@@ -153,12 +144,29 @@ impl AgentList {
             index,
             selection,
             id: format!("agent-session-{index}"),
+            name: self.default_name(index),
+            unread: self.is_unread(index),
+        };
+        let field = self.rename_field(index, RenameSpot::Row);
+        let renaming = field.is_some();
+        let text = match field {
+            // While it is renamed the row is no button: keys and presses go to the field.
+            Some(field) => theme::column()
+                .flex_1()
+                .min_w_0()
+                .child(rename_element(&cx.entity(), field))
+                .child(summary_line(snapshot)),
+            None => session_text(snapshot, &row),
         };
         let content = row_box(&row.id, selection)
             .child(status_dot(snapshot.status))
-            .child(session_text(tab, snapshot, index + 1, selection))
+            .child(text)
             .child(self.close_button(&row, snapshot.status, cx))
-            .child(measured(row.id, !self.closing(cx), &self.controls));
+            .child(measured(row.id.clone(), !self.closing(cx), &self.controls));
+        if renaming {
+            return content.into_any_element();
+        }
+        let content = content.on_mouse_down(MouseButton::Right, row_menu(index, row.id, cx));
         let select = Rc::new(
             move |list: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 list.select_and_focus(index, window, cx);
@@ -167,8 +175,12 @@ impl AgentList {
         ringed(pressable(content, theme::colors().text, cx, select)).into_any_element()
     }
 
-    /// Pressing a row selects its session and moves the keyboard focus into it.
+    /// Pressing a row selects its session and moves the keyboard focus into it; a chat's brings
+    /// its window to the front instead.
     fn select_and_focus(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index >= self.project_count() {
+            return self.show_chat(index, cx);
+        }
         self.select(index, cx);
         self.focus_selected(window, cx);
     }
@@ -198,3 +210,6 @@ impl AgentList {
         control.icon(Icon::Close, move |list, _, cx| list.close(index, cx))
     }
 }
+
+#[cfg(all(test, feature = "test-support"))]
+mod tests;

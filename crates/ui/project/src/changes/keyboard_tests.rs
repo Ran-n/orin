@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 23:43:28.020295
-//+ Revised: 	2026/11/26 15:30:45.082495
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 23:43:28.020295
++ Revised: 	2026/12/02 16:35:29.892929
+*/
 
 //! The changed files from the keyboard: Tab reaches the list, the arrow keys walk it, and Enter and
 //! Space show a diff.
@@ -118,8 +118,9 @@ fn regression_ctrl_enter_on_the_list_opens_the_marked_file(cx: &mut TestAppConte
     let heard = opened.clone();
     cx.update(|_, cx| {
         cx.subscribe(&view, move |_, event, _| {
-            let ChangesEvent::Open(path) = event;
-            heard.borrow_mut().push(path.clone());
+            if let ChangesEvent::Open(path) = event {
+                heard.borrow_mut().push(path.clone());
+            }
         })
         .detach();
     });

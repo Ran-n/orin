@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:28:12.712776
-//+ Revised: 	2026/11/26 10:09:42.936911
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:28:12.712776
++ Revised: 	2026/12/02 16:35:22.232793
+*/
 
 //! Mission control with two fixture agents, one asking permission: its tile comes first with the
 //! warning border; allowing from the tile lets the agent go on; clicking the other tile opens its
@@ -35,7 +35,7 @@ fn showing_agent(state: &Value) -> bool {
 
 /// Two agents, the second waiting on a permission, in Supervisor where the composer is at hand.
 fn two_agents_one_asking(app: &mut AppDriver) -> Result<()> {
-    app.click("start-claude")?;
+    app.click("start-orin")?;
     app.wait_for("first session ready", |state| status(state, 0) == "Ready")?;
     start_another(app)?;
     app.wait_for("second session ready", |state| {

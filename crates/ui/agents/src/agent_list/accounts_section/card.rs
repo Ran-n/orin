@@ -1,10 +1,11 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:54.385690
-//+ Revised: 	2026/11/26 15:30:44.313188
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:54.385690
++ Revised: 	2026/12/02 16:35:27.272175
+*/
 
-//! Settings › Accounts: the card that shows one agent's sign-in and offers to start it.
+//! Settings › Accounts: the agents' list, one row per agent showing its sign-in and offering to
+//! start it, the rows split by hairlines in one bordered box.
 
 use super::AccountsSection;
 use crate::{
@@ -40,7 +41,25 @@ impl Status {
 }
 
 impl AccountsSection {
-    pub(super) fn account_card(&self, provider: Provider, cx: &Context<Self>) -> AnyElement {
+    /// Every agent's row, in one bordered box.
+    pub(super) fn account_list(&self, cx: &Context<Self>) -> Div {
+        let colors = theme::colors();
+        theme::column()
+            .w_full()
+            .rounded(theme::scaled(theme::RADIUS + 2.))
+            .border_1()
+            .border_color(rgb(colors.border))
+            .bg(rgb(colors.panel))
+            .children(Provider::ALL.iter().enumerate().map(|(index, provider)| {
+                // Each row after the first is split from the one above it by a hairline.
+                self.account_card(*provider, cx).when(index > 0, |row| {
+                    row.border_t_1().border_color(rgb(colors.border))
+                })
+            }))
+    }
+
+    /// One agent's row: its logo, name and status, and its buttons at the right end.
+    fn account_card(&self, provider: Provider, cx: &Context<Self>) -> Stateful<Div> {
         let account = self.agent_list.read(cx).account(provider);
         let missing = account.is_some_and(is_missing);
         let id = format!("account-card-{}", provider_id(provider));
@@ -48,9 +67,9 @@ impl AccountsSection {
             .child(icon(agent_icon(provider), theme::colors().text))
             .child(account_summary(provider, self.sign_in_status(provider, cx)))
             .children(missing.then(|| self.install_guide_button(provider, cx)))
+            .children(self.sign_out_part(provider, cx))
             .child(self.sign_in_button(provider, &id, cx))
             .child(measured(id, Availability::Enabled, &self.controls))
-            .into_any_element()
     }
 
     fn sign_in_status(&self, provider: Provider, cx: &App) -> Status {
@@ -149,19 +168,14 @@ fn no_command_hint(provider: Provider, account: &Account) -> String {
     "Its command couldn't be looked for: choose Check again".to_owned()
 }
 
-/// The card's box: a bordered, filled row, identified by `id`.
+/// An agent's row in the list, identified by `id`.
 fn card_frame(id: &str) -> Stateful<Div> {
-    let colors = theme::colors();
     theme::row()
         .id(SharedString::from(id.to_owned()))
         .relative()
         .gap_3()
-        .px_3()
-        .py_2()
-        .rounded(theme::scaled(theme::RADIUS + 2.))
-        .border_1()
-        .border_color(rgb(colors.border))
-        .bg(rgb(colors.panel))
+        .px_4()
+        .py_3()
 }
 
 /// A signed-out agent is the one to sign in, so its button is the primary action.

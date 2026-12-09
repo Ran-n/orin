@@ -1,13 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:21.490311
-//+ Revised: 	2026/11/25 19:50:51.896186
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:21.490311
++ Revised: 	2026/12/02 16:35:24.502185
+*/
 
 //! The messages of ACP v1 as JSON-RPC 2.0: what Orin sends, and whether what it reads is one.
 //!
 //! Doesn't own: the pipes they travel on (`transport.rs`) or what they do (`engine.rs`).
 
+use crate::{EmbeddedText, Prompt, ResourceLink, attachments};
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
 
@@ -30,11 +31,41 @@ pub(super) fn new_session(cwd: &str, id: u64) -> Value {
     request(id, "session/new", json!({"cwd":cwd,"mcpServers":[]}))
 }
 
-pub(super) fn prompt(id: u64, session: &str, text: &str) -> Value {
+/// Open an earlier session again, the agent replaying its conversation before it answers.
+pub(super) fn load_session(cwd: &str, session: &str, id: u64) -> Value {
+    request(
+        id,
+        "session/load",
+        json!({"sessionId":session,"cwd":cwd,"mcpServers":[]}),
+    )
+}
+
+/// Go on with an earlier session without its conversation being replayed.
+pub(super) fn resume_session(cwd: &str, session: &str, id: u64) -> Value {
+    request(
+        id,
+        "session/resume",
+        json!({"sessionId":session,"cwd":cwd,"mcpServers":[]}),
+    )
+}
+
+/// A message: its text, then one block per image, one link per file it mentions, then the
+/// selected lines, embedded or quoted.
+pub(super) fn prompt(id: u64, session: &str, prompt: &Prompt) -> Value {
+    let mut blocks = vec![json!({"type":"text","text":prompt.text})];
+    blocks.extend(prompt.images.iter().map(attachments::content_block));
+    blocks.extend(prompt.links.iter().map(ResourceLink::content_block));
+    blocks.extend(prompt.embedded.iter().map(EmbeddedText::content_block));
+    blocks.extend(
+        prompt
+            .quoted
+            .iter()
+            .map(|text| json!({"type":"text","text":text})),
+    );
     request(
         id,
         "session/prompt",
-        json!({"sessionId":session,"prompt":[{"type":"text","text":text}]}),
+        json!({"sessionId":session,"prompt":blocks}),
     )
 }
 

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/17 12:38:11.684645
-//+ Revised: 	2026/11/23 16:00:46.621568
+//+ Revised: 	2026/11/29 18:09:38.591385
 // -----------------------------------------------------------------------------
 
 //! A diff far longer than the screen: the window keeps answering, the rows keep their colours,
@@ -18,8 +18,8 @@ use std::{
 
 const LINES: usize = 50_000;
 /// Gruvbox Dark's grounds for added and removed lines (`added_surface`, `removed_surface`).
-const ADDED_SURFACE: [u8; 3] = [0x34, 0x3a, 0x1c];
-const REMOVED_SURFACE: [u8; 3] = [0x44, 0x25, 0x1f];
+const ADDED_SURFACE: [u8; 3] = [0x26, 0x2a, 0x17];
+const REMOVED_SURFACE: [u8; 3] = [0x2c, 0x1a, 0x1a];
 /// Rows drawn with a ground: a few rows' worth of pixels, not a stray one.
 const COLOURED_PIXELS: usize = 2_000;
 const ANSWER_WITHIN: Duration = Duration::from_secs(1);

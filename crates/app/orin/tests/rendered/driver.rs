@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:22.631944
-//+ Revised: 	2026/11/26 15:30:42.514795
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:22.631944
++ Revised: 	2026/12/02 21:37:46.996007
+*/
 
 //! One running Orin under test: starting it, sending it commands, reading its state and quitting it.
 //! Mouse and keyboard messages are posted by `window.rs`; the replies are read by `protocol.rs`.
@@ -32,6 +32,8 @@ mod start;
 /// For the budgets that wait otherwise than the default: the streaming one longer, opening a file
 /// with a finer poll.
 pub use actions::Wait;
+#[cfg(feature = "agent-fixture")]
+pub(crate) use actions::center_of;
 use leftovers::Leftovers;
 pub use leftovers::processes;
 
@@ -94,7 +96,7 @@ impl AppDriver {
         let response = self
             .responses
             .recv_timeout(Duration::from_secs(15))
-            .with_context(|| self.logs())?;
+            .with_context(|| format!("no answer to {command} within 15 s: {}", self.logs()))?;
         ensure!(
             response["id"] == self.sequence,
             "driver response ID mismatch: {response}"

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:37.934249
-//+ Revised: 	2026/11/25 19:50:52.346894
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:37.934249
++ Revised: 	2026/12/02 16:35:24.441913
+*/
 
 //! Reading the options an agent offers, and the request that changes one.
 
@@ -111,4 +111,40 @@ fn unit_set_requests_use_the_method_the_agent_understands() {
     let request = set_request(8, "s", &legacy[0], "a");
     assert_eq!(request["method"], "session/set_model");
     assert_eq!(request["params"], json!({"sessionId": "s", "modelId": "a"}));
+}
+
+/// A mode option offering `values`, the first of them current.
+fn modes(values: &[&str]) -> ConfigOption {
+    ConfigOption {
+        id: "mode".into(),
+        name: "Mode".into(),
+        category: Some(MODE.into()),
+        current: values[0].into(),
+        choices: values
+            .iter()
+            .map(|value| ConfigChoice {
+                value: (*value).into(),
+                name: (*value).into(),
+                description: None,
+            })
+            .collect(),
+        legacy_model: false,
+    }
+}
+
+#[test]
+fn unit_each_engines_asking_mode_is_found_among_its_modes() {
+    let claude = modes(&["acceptEdits", "default", "plan", "bypassPermissions"]);
+    assert!(claude.is_mode() && !claude.is_model());
+    assert_eq!(claude.asking_value(), Some("default"));
+    assert_eq!(
+        modes(&["auto", "read-only", "full-access"]).asking_value(),
+        Some("read-only")
+    );
+    assert_eq!(modes(&["code", "ask", "plan"]).asking_value(), Some("ask"));
+    assert_eq!(
+        modes(&["yolo"]).asking_value(),
+        None,
+        "a mode Orin doesn't know asks nothing of it"
+    );
 }

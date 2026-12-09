@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.149716
-//+ Revised: 	2026/11/26 19:42:18.358165
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.149716
++ Revised: 	2026/12/02 16:35:29.838683
+*/
 
 //! Counting the listed files and reading the chosen one's diff, off the UI thread. An answer
 //! for an earlier request (another agent, an older count) is dropped.

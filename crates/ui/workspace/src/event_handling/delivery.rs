@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/21 19:21:50.814394
-//+ Revised: 	2026/11/24 07:50:34.309387
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/21 19:21:50.814394
++ Revised: 	2026/12/02 16:35:31.782464
+*/
 
 //! Handing each finished operation to the component that waits for it: the project model, an
 //! editor group, the changes, the agents, the terminal and the update bar.
@@ -72,6 +72,7 @@ impl Workspace {
         result: Result<FileContent, ProjectError>,
         cx: &mut Context<Self>,
     ) {
+        self.send_save_finished(group, &result, cx);
         self.update_group(group, |code, cx| code.file_saved(result, cx), cx);
     }
 

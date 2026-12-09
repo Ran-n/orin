@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 10:31:30.046143
-//+ Revised: 	2026/11/25 19:50:51.785410
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 10:31:30.046143
++ Revised: 	2026/12/02 16:35:24.409202
+*/
 
 //! Session options an agent offers (model, reasoning effort, mode), read from ACP.
 //!
@@ -21,8 +21,15 @@ use serde_json::{Value, json};
 /// The most options a session keeps, and the most choices one of them offers.
 const MAX_OPTIONS: usize = 32;
 const MAX_CHOICES: usize = 500;
+/// The category of the option that chooses the model.
+pub const MODEL: &str = "model";
+/// The category of the option that chooses how freely the agent acts (its mode).
+pub const MODE: &str = "mode";
 /// Option categories shown as pickers, in display order.
-pub const SHOWN_CATEGORIES: [&str; 3] = ["model", "thought_level", "mode"];
+pub const SHOWN_CATEGORIES: [&str; 3] = [MODEL, "thought_level", MODE];
+/// The modes in which a tool that changes files asks first, as each engine names it: Claude Code's
+/// and Gemini CLI's `default`, Codex's `read-only`, and the test fixture's `ask`.
+const ASKING_MODES: [&str; 3] = ["default", "read-only", "ask"];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigChoice {
@@ -55,6 +62,22 @@ impl ConfigOption {
         self.choices.iter().any(|choice| choice.value == value)
     }
 
+    /// The option that chooses the model.
+    pub fn is_model(&self) -> bool {
+        self.category.as_deref() == Some(MODEL)
+    }
+
+    /// The option that chooses the agent's mode.
+    pub fn is_mode(&self) -> bool {
+        self.category.as_deref() == Some(MODE)
+    }
+
+    /// The mode it offers in which a tool that changes files asks every time; `None` when it
+    /// offers none Orin knows.
+    pub fn asking_value(&self) -> Option<&'static str> {
+        ASKING_MODES.into_iter().find(|mode| self.offers(mode))
+    }
+
     /// Shown as a picker in the session header.
     pub fn shown(&self) -> bool {
         self.category
@@ -66,9 +89,7 @@ impl ConfigOption {
 /// The options in a `session/new` result, which may list models the older way.
 pub fn from_session(result: &Value) -> Vec<ConfigOption> {
     let mut options = from_config_options(&result["configOptions"]);
-    let has_model = options
-        .iter()
-        .any(|option| option.category.as_deref() == Some("model"));
+    let has_model = options.iter().any(ConfigOption::is_model);
     if !has_model && let Some(model) = from_models(&result["models"]) {
         options.insert(0, model);
     }
@@ -137,9 +158,9 @@ fn from_models(value: &Value) -> Option<ConfigOption> {
     let current = whole_id(&value["currentModelId"])?.to_owned();
     let choices = model_choices(value)?;
     (!choices.is_empty()).then(|| ConfigOption {
-        id: "model".into(),
+        id: MODEL.into(),
         name: "Model".into(),
-        category: Some("model".into()),
+        category: Some(MODEL.into()),
         current,
         choices,
         legacy_model: true,

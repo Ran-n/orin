@@ -1,11 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:22.766174
-//+ Revised: 	2026/11/24 13:11:27.398963
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:22.766174
++ Revised: 	2026/12/02 16:35:23.132615
+*/
 
 //! The app's native window: finding it and posting mouse and keyboard messages to it. The real
 //! pointer and keyboard are never used.
+
+// The other windows are the chat windows, which only the fixture agent opens.
+#[cfg(feature = "agent-fixture")]
+mod others;
 
 use std::{
     sync::Once,

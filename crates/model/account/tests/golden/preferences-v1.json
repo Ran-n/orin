@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "theme": "light",
+  "text_size": 14.0,
+  "layout": "workbench",
+  "markdown_preview": true,
+  "selected_provider": "gemini",
+  "agent_options": {
+    "claude": {
+      "model": "opus"
+    }
+  },
+  "check_updates": false,
+  "keymaps": {
+    "windows": {
+      "show_all_agents": [
+        "ctrl-shift-y"
+      ]
+    },
+    "linux": {},
+    "macos": {
+      "show_all_agents": [
+        "cmd-shift-y"
+      ]
+    }
+  },
+  "agent_chat": {
+    "mentions_leave_out_ignored": false,
+    "send_open_file": false,
+    "send_selection": true,
+    "context_from": "quarter",
+    "hide_history_after": "seven_days",
+    "after_restart": "wait",
+    "send_key": "ctrl_enter",
+    "escape": "closes_menus",
+    "on_send": "stay",
+    "pin_prompt": "off",
+    "conversation_view": "focus",
+    "message_times": "hidden",
+    "before_send": "send_at_once"
+  }
+}

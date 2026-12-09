@@ -4,8 +4,9 @@
 //+ Revised: 	2026/11/26 15:30:46.240513
 // -----------------------------------------------------------------------------
 
-//! An editor tab's right-click menu: split it right or down, or close it. The splits are greyed
-//! while two groups are open (at most two), Close while the tab holds unsaved edits.
+//! An editor tab's right-click menu: split it right or down, mention it in the agent's message, or
+//! close it. The splits are greyed while two groups are open (at most two), Close while the tab
+//! holds unsaved edits, and the mention while no agent session is open.
 
 use super::entry::{Entry, Item};
 use crate::{controls::Availability, shared::SharedAccess, workspace::Workspace};
@@ -80,6 +81,7 @@ impl Workspace {
             && !closing;
         let dirty = self.tab_is_dirty(group, path, cx);
         let mut entries = tab_split_entries(path, Availability::from(can_split));
+        entries.push(self.mention_entry(path, cx));
         entries.push(Entry::Separator);
         entries.push(close_entry(
             group,

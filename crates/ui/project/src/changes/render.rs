@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.308915
-//+ Revised: 	2026/11/26 15:30:45.195585
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.308915
++ Revised: 	2026/12/02 16:35:29.927460
+*/
 
 //! The Changes tab as drawn: a row per changed file (icon, name, folder, Git letter, line counts),
 //! then the chosen file's diff (see `diff_pane`). Double-click a row to open it.
@@ -69,6 +69,21 @@ fn row_box(id: &str, selection: Selection) -> Stateful<Div> {
 
 impl Render for ChangesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.body(window, cx);
+        match self.resolve_button(cx) {
+            Some(button) => theme::column()
+                .size_full()
+                .child(theme::row().px_3().py_1().child(button))
+                .child(div().flex_1().min_h_0().child(body))
+                .into_any_element(),
+            None => body,
+        }
+    }
+}
+
+impl ChangesView {
+    /// The list and the chosen file's diff, or why there is none.
+    fn body(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         if self.listing.is_none() {
             return empty_hint(NO_AGENT);
         }
@@ -148,7 +163,11 @@ impl ChangesView {
             .child(file_name_cell(name, status))
             .child(folder_cell(&file.path))
             .children(status.map(status_letter))
-            .when(self.is_git(), |row| row.child(counts(file.change)))
+            .map(|row| match (self.accepted(file), self.is_git()) {
+                (true, _) => row.child(Self::accepted_cell()),
+                (false, true) => row.child(counts(file.change)),
+                (false, false) => row,
+            })
             .child(measured(id, !self.closing(cx), &self.controls))
             .on_mouse_down(MouseButton::Left, press_row(file.path.clone(), cx))
     }

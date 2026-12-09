@@ -1,10 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:36.872262
-//+ Revised: 	2026/11/25 19:50:55.028412
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:36.872262
++ Revised: 	2026/12/02 16:35:25.982870
+*/
+
 //! Stable schema for workspace choices that survive restarts.
 
+mod account;
+mod agent_chat;
+mod agent_launch;
 mod agents;
 mod appearance;
 mod arrangement;
@@ -26,9 +30,19 @@ mod supervisor;
 mod updates;
 mod validate;
 mod viewer;
+mod window_place;
 mod workbench;
 mod workspace;
 
+pub use account::{AccountSettings, MAX_ACCOUNT_NAME, MAX_DISPLAY_NAME, MAX_SYNCED_DOCUMENT};
+pub use agent_chat::{
+    AfterRestart, AgentChat, BeforeSend, ContextFrom, ConversationView, EscapeKey, HistoryAge,
+    MessageTimes, PinPrompt, SendKey, SendScroll,
+};
+pub use agent_launch::{
+    AgentLaunch, LaunchVariable, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES, NOT_A_NAME, PATH_REFUSED,
+    name_problem,
+};
 pub use agents::AGENT_IDS;
 pub use appearance::{Appearance, Theme};
 pub use arrangement::{Arrangement, DocumentsState, OpenPanels, Squeeze, TerminalState};
@@ -45,6 +59,7 @@ pub use supervisor::SupervisorLayout;
 pub use updates::Updates;
 pub use validate::MAX_TOOL_DIRECTORIES;
 pub use viewer::ViewerMode;
+pub use window_place::WindowPlace;
 pub use workbench::{AgentsPlacement, EditorGroups, SidebarView, SplitDirection, WorkbenchLayout};
 pub use workspace::{
     MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, MAX_AGENTS, MAX_EXPANDED_FOLDERS,

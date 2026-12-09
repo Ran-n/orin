@@ -1,15 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:52.236204
-//+ Revised: 	2026/11/25 19:51:06.952224
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:52.236204
++ Revised: 	2026/12/02 16:35:30.583880
+*/
 
 //! Ctrl shortcuts: select all, the clipboard, undo/redo and save. With no selection, Ctrl+C and
 //! Ctrl+X copy and cut the caret's whole line in a file, as VS Code does.
 
 use super::{Press, TextEditor};
 use crate::editor::EditorAction;
-use gpui::{ClipboardItem, Context};
+use gpui::{ClipboardEntry, ClipboardItem, Context};
 use orin_editor::line_range_of;
 use std::ops::Range;
 
@@ -51,7 +51,11 @@ impl TextEditor {
         line.start..end
     }
 
+    /// A masked field's text never reaches the clipboard: copy and cut do nothing there.
     fn copy(&self, cx: &mut Context<Self>) {
+        if self.is_masked() {
+            return;
+        }
         let copied = &self.buffer().text()[self.clipboard_range()];
         // With nothing to take, the clipboard keeps what it has.
         if copied.is_empty() {
@@ -62,7 +66,7 @@ impl TextEditor {
 
     fn cut(&mut self, cx: &mut Context<Self>) {
         let range = self.clipboard_range();
-        if range.is_empty() {
+        if range.is_empty() || self.is_masked() {
             return;
         }
         self.copy(cx);
@@ -70,11 +74,29 @@ impl TextEditor {
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) {
-        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
+        // A screenshot tool may put text beside the picture: where images are taken, the picture wins.
+        if self.takes_images
+            && let Some(image) = pasted_image(&item)
+        {
+            cx.emit(EditorAction::PastedImage(image));
+            return;
+        }
+        if let Some(text) = item.text() {
             let text = with_line_breaks(&text, self.line_break());
             self.replace(self.buffer().selection(), &text, cx);
         }
     }
+}
+
+/// The first image on the clipboard, if any.
+fn pasted_image(item: &ClipboardItem) -> Option<gpui::Image> {
+    item.entries().iter().find_map(|entry| match entry {
+        ClipboardEntry::Image(image) => Some(image.clone()),
+        ClipboardEntry::String(_) => None,
+    })
 }
 
 /// `text` with every line break as `ending`: programs put theirs on the clipboard, not the file's.

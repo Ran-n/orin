@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:19:29.781064
-//+ Revised: 	2026/11/18 20:07:45.839925
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:19:29.781064
++ Revised: 	2026/12/02 16:35:22.021953
+*/
 
 //! Agents grouped by what they need: one asking permission moves to Needs you and the window
 //! title counts it; Ctrl+2 and Ctrl+J select rows as listed; answering moves it back.
@@ -37,7 +37,7 @@ fn title(state: &Value) -> &str {
 fn second_agent_waiting() -> Result<(AppDriver, Value)> {
     let mut app = AppDriver::start_with_agent()?;
     app.resize(1280, 800)?;
-    app.agents().start("claude")?;
+    app.agents().start()?;
     app.agents().start_another()?;
     app.wait_for("second session ready", |state| {
         status(state, 1) == "Ready" && state["active_agent"] == 1

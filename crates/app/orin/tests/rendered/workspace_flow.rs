@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:51.020734
-//+ Revised: 	2026/11/24 07:46:34.481969
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:51.020734
++ Revised: 	2026/12/02 16:35:23.188806
+*/
 
 //! An open project: every region on screen, the project menu, and the account menu.
 
@@ -82,13 +82,11 @@ pub fn the_workspace_offers_its_controls() -> Result<()> {
     app.shutdown()
 }
 
-/// The empty conversation's launchers are disabled for agents that can't start, and it offers
-/// the way to set them up.
+/// The empty conversation's Orin button is disabled while no agent can run it, and it offers
+/// the way to set one up.
 pub fn unavailable_agents_are_disabled_and_set_up_is_offered() -> Result<()> {
     let (mut app, state) = loaded_workspace(WIDE)?;
-    assert_disabled(&state, "start-claude")?;
-    assert_disabled(&state, "start-codex")?;
-    assert_disabled(&state, "start-gemini")?;
+    assert_disabled(&state, "start-orin")?;
     assert_enabled(&state, "setup-agents")?;
     app.shutdown()
 }
@@ -101,9 +99,9 @@ pub fn file_icons_are_coloured_by_kind_at(viewport: Viewport) -> Result<()> {
     pixels::assert_icon_color(&capture, &state, "file:README.md", [0x83, 0xa5, 0x98])?; // Readme: syntax.link
     pixels::assert_icon_color(&capture, &state, "file:Cargo.toml", [0xfa, 0xbd, 0x2f])?; // Config: syntax.type_name
     pixels::assert_icon_color(&capture, &state, "file:.gitignore", [0xb8, 0xbb, 0x26])?; // Git: syntax.string
-    pixels::assert_icon_color(&capture, &state, "folder:src", [0xb8, 0xbb, 0x26])?; // Source: accent
+    pixels::assert_icon_color(&capture, &state, "folder:src", [0x83, 0xa5, 0x98])?; // Source: accent
     pixels::assert_icon_color(&capture, &state, "folder:tests", [0xfa, 0xbd, 0x2f])?; // Tests: syntax.type_name
-    pixels::assert_label_color(&capture, &state, "folder:target", [0x92, 0x83, 0x74])?; // git.ignored
+    pixels::assert_label_color(&capture, &state, "folder:target", [0xa8, 0x99, 0x84])?; // git.ignored
     app.shutdown()
 }
 
@@ -112,8 +110,8 @@ pub fn an_opened_well_known_folder_keeps_its_colour() -> Result<()> {
     let (mut app, _) = loaded_workspace(WIDE)?;
     let state = app.explorer().reveal("src/main.rs")?;
     let capture = app.capture_settled()?;
-    pixels::assert_icon_color(&capture, &state, "folder:src", [0xb8, 0xbb, 0x26])?;
-    pixels::assert_icon_color(&capture, &state, "file:src/main.rs", [0xfc, 0x68, 0x57])?; // Code: syntax.keyword
+    pixels::assert_icon_color(&capture, &state, "folder:src", [0x83, 0xa5, 0x98])?;
+    pixels::assert_icon_color(&capture, &state, "file:src/main.rs", [0xfb, 0x49, 0x34])?; // Code: syntax.keyword
     app.explorer().toggle_folder("src")?;
     app.explorer().wait_without_file("src/main.rs")?;
     app.shutdown()
@@ -156,8 +154,9 @@ pub fn account_menu_lists_agent_sign_ins_and_opens_accounts() -> Result<()> {
             "account-menu-agent-gemini",
         ],
     )?;
-    // Settings sync is a placeholder and must look disabled.
-    assert_disabled(&state, "account-menu-sync")?;
+    // Signed out, the Orin account offers its sign-in, which opens Settings › Accounts.
+    assert_enabled(&state, "account-menu-sign-in")?;
+    assert_control_absent(&state, "account-menu-sign-out")?;
     assert_screen(&mut app, &state, "account-menu-1280")?;
     app.click("account-menu-manage")?;
     let state = app.wait_for("accounts settings", |state| {

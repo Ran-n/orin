@@ -1,14 +1,14 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 00:13:04.763520
-//+ Revised: 	2026/11/24 07:48:36.087919
+//+ Revised: 	2026/11/29 03:04:34.636467
 // -----------------------------------------------------------------------------
 
 //! The conversation as a timeline, as Claude Code draws it in VS Code: each step of the agent is a
 //! row on a thin rail with a status dot, and the user's message is a full-width box with the time
 //! it was sent above it.
 
-use crate::theme;
+use crate::{agent_details::tool_text::Fold, theme};
 use gpui::{AnyElement, Div, div, prelude::*, px, rgb};
 use std::time::SystemTime;
 
@@ -69,14 +69,44 @@ pub fn notice(text: &str) -> AnyElement {
         .into_any_element()
 }
 
-/// The user's message: a full-width box with the time it was sent, right-aligned above it.
-pub fn user_box(text: &str, sent: Option<SystemTime>) -> AnyElement {
+/// The lines of the user's message shown until "Show more" is pressed, as the extension for
+/// VS Code cuts a long message.
+pub const USER_LINES: usize = 8;
+/// So many characters stand for the same height when the lines are long and wrap.
+const USER_CHARS: usize = 800;
+
+/// What of the user's message `text` shows: all of it when expanded, otherwise its first
+/// `USER_LINES` lines up to `USER_CHARS`; and whether anything is left out.
+pub fn shown_message(text: &str, fold: Fold) -> (String, bool) {
+    if fold == Fold::Expanded {
+        return (text.to_owned(), false);
+    }
+    let lines: Vec<&str> = text.lines().take(USER_LINES + 1).collect();
+    let mut shown = lines[..lines.len().min(USER_LINES)].join("\n");
+    let mut cut = lines.len() > USER_LINES;
+    if let Some((end, _)) = shown.char_indices().nth(USER_CHARS) {
+        shown.truncate(end);
+        cut = true;
+    }
+    if cut {
+        shown.push('…');
+    }
+    (shown, cut)
+}
+
+/// The user's message: a full-width box with the time it was sent, right-aligned above it, and
+/// under its text what goes with it (its images, "Show more").
+pub fn user_box(
+    text: &str,
+    sent: Option<SystemTime>,
+    below: impl IntoIterator<Item = AnyElement>,
+) -> AnyElement {
     theme::column()
         .flex_shrink_0()
         .mt_2()
         .gap_1()
         .children(sent_time(sent))
-        .child(message_box(text))
+        .child(message_box(text).children(below))
         .into_any_element()
 }
 
@@ -116,8 +146,43 @@ pub fn local_time(at: SystemTime) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::local_time;
+    use super::{USER_LINES, local_time, shown_message};
+    use crate::agent_details::tool_text::Fold;
     use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn unit_a_message_past_eight_lines_is_cut_until_opened() {
+        let long = (1..=9)
+            .map(|line| line.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (shown, cut) = shown_message(&long, Fold::Collapsed);
+        assert!(cut);
+        assert_eq!(shown.lines().count(), USER_LINES);
+        assert!(shown.ends_with("8…"), "{shown}");
+        assert_eq!(shown_message(&long, Fold::Expanded), (long.clone(), false));
+    }
+
+    #[test]
+    fn unit_a_short_message_is_shown_whole() {
+        let three = "a\nb\nc";
+        assert_eq!(
+            shown_message(three, Fold::Collapsed),
+            (three.to_owned(), false)
+        );
+        let eight = ["x"; 8].join("\n");
+        assert_eq!(
+            shown_message(&eight, Fold::Collapsed),
+            (eight.clone(), false)
+        );
+    }
+
+    #[test]
+    fn unit_one_very_long_line_is_cut_too() {
+        let line = "word ".repeat(400);
+        let (shown, cut) = shown_message(&line, Fold::Collapsed);
+        assert!(cut && shown.chars().count() == 801, "{}", shown.len());
+    }
 
     #[test]
     fn unit_local_time_reads_like_a_clock() {

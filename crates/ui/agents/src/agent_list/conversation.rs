@@ -1,14 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:18.521956
-//+ Revised: 	2026/11/24 07:48:37.018461
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:18.521956
++ Revised: 	2026/12/02 16:35:27.517428
+*/
 
 //! The selected session's conversation across the region's width, with its model, effort and
 //! mode inside the message box; before any session runs, the agent launchers.
 
 mod empty;
 mod options;
+
+pub use options::attach_chips;
 
 use super::AgentList;
 use crate::{
@@ -17,7 +19,6 @@ use crate::{
     theme,
 };
 use gpui::{Context, Entity, ScrollHandle, Window, prelude::*};
-use options::SessionOptions;
 
 pub struct ConversationPane {
     shared: Entity<Shared>,
@@ -58,11 +59,7 @@ impl Render for ConversationPane {
                 .into_any_element();
         };
         let view = self.list.read(cx).agents[selected].view.clone();
-        if view.read(cx).chips.is_none() {
-            let list = self.list.clone();
-            let options = cx.new(|cx| SessionOptions::new(list, view.downgrade(), cx));
-            view.update(cx, |view, _| view.chips = Some(options.into()));
-        }
+        attach_chips(&self.list, &view, cx);
         theme::column()
             .flex_1()
             .min_h_0()

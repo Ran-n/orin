@@ -1,14 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.387607
-//+ Revised: 	2026/11/25 19:50:55.303536
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.387607
++ Revised: 	2026/12/02 16:35:26.134429
+*/
 
 //! Everything Orin remembers about the workspace between runs.
 
 use super::{
-    Appearance, FindSettings, Keymap, Layout, Page, SCHEMA_VERSION, SettingsSection, Updates,
-    ViewerMode,
+    AccountSettings, AgentChat, Appearance, FindSettings, Keymap, Layout, Page, SCHEMA_VERSION,
+    SettingsSection, Updates, ViewerMode, WindowPlace,
+    agent_launch::AgentLaunch,
     agents::DEFAULT_AGENT,
     migrate::{migrate_v1, migrate_v2},
     newest::NewestLimit,
@@ -74,6 +75,9 @@ pub struct WorkspaceSettings {
     pub position_scale: Option<f32>,
     /// Open maximized; the size and place are those it returns to. Absent in older files.
     pub maximized: bool,
+    /// Where the last chat window was; left out of the file until one has opened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_window: Option<WindowPlace>,
     pub expanded_folders: Vec<PathBuf>,
     /// Where the folder's files were last scrolled, the newest last; absent in older files.
     pub scroll_lines: Vec<ScrolledFile>,
@@ -88,6 +92,16 @@ pub struct WorkspaceSettings {
     /// What Settings › Keyboard's search box holds; left out of the file while empty.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub keyboard_search: String,
+    /// Who is signed in to the optional Orin account, for the first frame; absent in older files,
+    /// and left out of the file while signed out with the sync on.
+    #[serde(skip_serializing_if = "AccountSettings::is_empty")]
+    pub account: AccountSettings,
+    /// Settings › Agents; absent in older files, which load with its defaults.
+    pub agent_chat: AgentChat,
+    /// Settings › Agents › Launch, by agent id; left out of the file while empty, and kept on
+    /// this computer (never synced), since a value may be a secret.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_launch: BTreeMap<String, AgentLaunch>,
 }
 
 impl Default for WorkspaceSettings {
@@ -114,6 +128,7 @@ impl Default for WorkspaceSettings {
             position: None,
             position_scale: None,
             maximized: false,
+            chat_window: None,
             expanded_folders: Vec::new(),
             scroll_lines: Vec::new(),
             tree_row: 0,
@@ -121,6 +136,9 @@ impl Default for WorkspaceSettings {
             find: FindSettings::default(),
             keymap: Keymap::default(),
             keyboard_search: String::new(),
+            account: AccountSettings::default(),
+            agent_chat: AgentChat::default(),
+            agent_launch: BTreeMap::new(),
         }
     }
 }

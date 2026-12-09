@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:36.778380
-//+ Revised: 	2026/11/26 17:05:49.129342
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:36.778380
++ Revised: 	2026/12/02 16:35:28.474534
+*/
 
 //! Sessions in the list: closing them, and choosing them from the keyboard.
 
@@ -30,7 +30,7 @@ pub(super) fn shared(background: Background, cx: &mut TestAppContext) -> Entity<
 }
 
 /// A list with an open project and Claude installed.
-fn empty_list(shared: &Entity<Shared>) -> AgentList {
+pub(super) fn empty_list(shared: &Entity<Shared>) -> AgentList {
     let installed = ProviderStatus {
         available: true,
         executable: None,
@@ -56,10 +56,13 @@ fn empty_list(shared: &Entity<Shared>) -> AgentList {
 }
 
 /// Start `count` sessions; the last one is shown.
-fn start(list: &mut AgentList, count: usize, cx: &mut Context<AgentList>) {
+pub(super) fn start(list: &mut AgentList, count: usize, cx: &mut Context<AgentList>) {
     for _ in 0..count {
         let started = AgentStarted {
-            generation: 1,
+            place: crate::shell_data::Workplace::Project(crate::shell_data::ShellFolder {
+                root: "project".into(),
+                generation: 1,
+            }),
             provider: Provider::Claude,
             result: Ok(session()),
         };
@@ -220,7 +223,10 @@ fn regression_a_start_that_failed_in_a_closed_folder_is_not_reported_in_the_next
         }));
         list.launching = true;
         let failed = AgentStarted {
-            generation: 1,
+            place: crate::shell_data::Workplace::Project(crate::shell_data::ShellFolder {
+                root: "project".into(),
+                generation: 1,
+            }),
             provider: Provider::Claude,
             result: Err(anyhow::anyhow!("not found")),
         };

@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/16 17:05:10.685485 )
-[//]: # (+ Revised: 	2026/11/25 17:32:14.447403 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 17:05:10.685485
++ Revised: 	2026/12/02 22:03:00.673550
+-->
 
 # Backlog
 
@@ -13,18 +13,19 @@ against the code as it is then.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **8** | **6** |
+| **8** | **7** |
 
-Next backlog number: 8
+Next backlog number: 10
 
 ## Index
 
-- [B1. Accept or discard an agent's change to a file](#b1-accept-or-discard-an-agents-change-to-a-file)
 - [B2. Search files, agents and commands from the title bar](#b2-search-files-agents-and-commands-from-the-title-bar)
 - [B4. Open several projects in one window](#b4-open-several-projects-in-one-window)
 - [B5. Edit files with Vim keys](#b5-edit-files-with-vim-keys)
 - [B6. Share one list-selection type between the project and settings crates](#b6-share-one-list-selection-type-between-the-project-and-settings-crates)
 - [B7. Sign in without sending the password to the service](#b7-sign-in-without-sending-the-password-to-the-service)
+- [B8. Make Workbench look like VS Code](#b8-make-workbench-look-like-vs-code)
+- [B9. Say "Ask Orin anything…" in a chat window's message box](#b9-say-ask-orin-anything-in-a-chat-windows-message-box)
 
 ## Using the backlog
 
@@ -55,21 +56,6 @@ Next backlog number: 8
 ```
 
 ---
-
-## B1. Accept or discard an agent's change to a file
-
-**Added:** 2026-11-16
-**Why:** the review's Changes tab shows what an agent changed, but acting on it means leaving Orin for Git.
-The layout proposal (ADR-011) showed **Accept file / Edit / Discard** under the diff.
-**Goal:** accept (stage) or discard an agent's change to one file from the Changes tab.
-
-### Notes
-- Discard needs a decision first: Orin keeps no copy of a file from before the agent's edit, so restoring from
-  `HEAD` would also throw away the user's own uncommitted edits to that file. Options: snapshot each file before an
-  agent's first write (ACP `fs/write_text_file` if Orin offers file-system access, see the open-areas table), or
-  restore from `HEAD` with an inline confirmation that says so.
-- `crates/model/project/src/git/` has no write operations yet (only `git_diff`, `git_status`).
-- Confirmation inline, no dialog (owner rule).
 
 ## B2. Search files, agents and commands from the title bar
 
@@ -146,3 +132,33 @@ Cloudflare nor the service ever sees it. Nothing changes on screen.
   has to send its password once more to move over, or recover.
 - Skipping Cloudflare was considered and not recommended: it needs an open port, which exposes the home address, and loses
   Cloudflare's protection.
+
+## B8. Make Workbench look like VS Code
+
+**Added:** 2026-12-01
+**Why:** the owner looked at Workbench with the tree, an edited file, Orin's chat and the terminal on one screen and said
+"that doesn't look like VS Code". Workbench was built as "VS Code without its icon bar" (ADR-011, Settings › Layout).
+The visible differences:
+- No activity bar: the thin icon column at the far left that switches Explorer, Search, Source Control and Agents.
+- The terminal opens as a column on the right; it has to be docked by hand to sit under the editor, and its panel has
+  no Problems or Output tabs.
+- No menu row (File, Edit, View…) in the title bar, and the status bar is not coloured.
+- File / Unstaged / Staged buttons sit above the code, which VS Code doesn't have.
+- The chat column is wider than VS Code's Copilot Chat side bar and uses Orin's own message-box style.
+**Goal:** a user coming from VS Code recognises Workbench at once.
+
+### Notes
+- Open question, waiting on the owner: which of the differences above to change. Asked on 2026-12-01 with four options
+  (activity bar, terminal as bottom panel, chat as right side bar, VS Code chrome); no choice was made.
+- `crates/app/orin/tests/rendered/layout_flow/workbench*.rs` and the `layout-workbench-*` baselines show today's look.
+
+## B9. Say "Ask Orin anything…" in a chat window's message box
+
+**Added:** 2026-12-01
+**Why:** a plain chat window (Ctrl+Shift+N) greets with "Ask Orin anything", but its message box still says "Give this
+agent an intention…", the project agents' wording.
+**Goal:** an empty chat's message box reads "Ask Orin anything…"; project agents keep their wording.
+
+### Notes
+- Offered to the owner on 2026-12-01, not yet confirmed.
+- The `chat-window-*` baselines change; `crates/ui/agents/src/agent_layout/chat_greeting.rs` holds the greeting.

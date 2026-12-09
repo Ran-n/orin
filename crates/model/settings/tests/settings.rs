@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:37.389561
-//+ Revised: 	2026/11/25 19:50:55.360742
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:37.389561
++ Revised: 	2026/12/02 16:35:26.163440
+*/
 
 //! The settings model and its file, through the public API: choices, layouts, migration, validation
 //! and saving. Nothing here draws a window.
@@ -10,15 +10,19 @@
 use std::fs;
 
 use orin_settings::{
-    AGENT_IDS, AgentsPlacement, Appearance, Arrangement, FindSettings, Keymap, LayoutKind,
-    MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, MAX_AGENTS, MAX_RECENT_PROJECTS, MIN_TERMINAL_HEIGHT,
-    OpenPanels, Page, RegionId, ReviewTab, ScrolledFile, SettingsError, SettingsSection,
-    SettingsStore, SidebarView, SplitDirection, SupervisorLayout, TerminalDock, Theme, Updates,
-    ViewerMode, WorkbenchLayout, WorkspaceSettings,
+    AGENT_IDS, AgentChat, AgentsPlacement, Appearance, Arrangement, ContextFrom, FindSettings,
+    HistoryAge, Keymap, LayoutKind, MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, MAX_AGENTS,
+    MAX_RECENT_PROJECTS, MIN_TERMINAL_HEIGHT, OpenPanels, Page, RegionId, ReviewTab, ScrolledFile,
+    SettingsError, SettingsSection, SettingsStore, SidebarView, SplitDirection, SupervisorLayout,
+    TerminalDock, Theme, Updates, ViewerMode, WindowPlace, WorkbenchLayout, WorkspaceSettings,
 };
 use std::path::PathBuf;
 use tempfile::TempDir;
 
+#[path = "settings/account.rs"]
+mod account;
+#[path = "settings/agent_chat.rs"]
+mod agent_chat;
 #[path = "settings/arrangements.rs"]
 mod arrangements;
 #[path = "settings/byte_order_mark.rs"]

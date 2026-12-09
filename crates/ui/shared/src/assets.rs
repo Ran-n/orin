@@ -1,13 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:18:28.933335
-//+ Revised: 	2026/11/17 21:40:28.916562
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:18:28.933335
++ Revised: 	2026/12/02 16:35:30.246023
+*/
 
 //! Embedded images: the approved mascot, the Breren logo and the interface icons, so a built app
-//! needs no asset folder.
+//! needs no asset folder; and the cache of pictures resampled per size the mascot and the
+//! account's picture share.
 
 mod branding;
+pub mod frames;
 mod icons;
 mod mascot;
 #[cfg(test)]

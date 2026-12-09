@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:22.358859
-//+ Revised: 	2026/11/25 19:50:50.880627
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:22.358859
++ Revised: 	2026/12/02 16:35:21.708448
+*/
 
 //! The rendered UI suite's entry: one `#[test]` per scenario, all opt-in. The scenarios live in
 //! `rendered/`, the driver that runs the real app in `rendered/driver.rs`.
@@ -80,6 +80,12 @@ fn closing_the_last_document_removes_its_region() -> Result<()> {
 #[ignore = "requires an interactive Windows desktop and native GPU rendering"]
 fn documents_are_drawn_beside_the_listing() -> Result<()> {
     rendered::documents_flow::documents_are_drawn_beside_the_listing()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn the_listing_and_the_editor_share_the_hard_gruvbox_ground() -> Result<()> {
+    rendered::settings_flow::the_listing_and_the_editor_share_the_hard_gruvbox_ground()
 }
 
 #[test]

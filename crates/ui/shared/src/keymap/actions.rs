@@ -1,16 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:21.991473
-//+ Revised: 	2026/11/24 07:49:16.932459
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:21.991473
++ Revised: 	2026/12/02 16:35:30.991831
+*/
 
 //! The one table of every action a key can run, grouped as Settings › Keyboard lists them.
 
 use crate::actions::{
-    CloseTab, DefaultTextSize, LargerText, NewAgent, NextAgentNeedingYou, NextTab, OpenProject,
-    OpenSettings, PreviousTab, Quit, RefreshProject, SelectAgent1, SelectAgent2, SelectAgent3,
-    SelectAgent4, SelectAgent5, SelectAgent6, SelectAgent7, SelectAgent8, SelectAgent9,
-    ShowAllAgents, ShowChanges, ShowFiles, SmallerText, SplitEditorRight, ToggleAgents,
+    CloseTab, DefaultTextSize, FocusComposer, FocusLastMessage, LargerText, MentionInAgent,
+    NewAgent, NewChat, NextAgentNeedingYou, NextTab, OpenProject, OpenSettings, PreviousTab, Quit,
+    RefreshProject, ReopenClosedSession, SelectAgent1, SelectAgent2, SelectAgent3, SelectAgent4,
+    SelectAgent5, SelectAgent6, SelectAgent7, SelectAgent8, SelectAgent9, ShowAllAgents,
+    ShowChanges, ShowFiles, SmallerText, SplitEditorRight, ToggleAgents, ToggleFocusView,
     ToggleMarkdownPreview, ToggleReview, ToggleTerminal, ToggleWideReview,
 };
 use gpui::KeyBinding;
@@ -98,8 +99,13 @@ macro_rules! shortcuts {
 
 shortcuts! {
     "new_agent", "Start an agent", Agents, NewAgent, ["ctrl-n"], ["cmd-n"];
+    "new_chat", "Start a chat in its own window", Agents, NewChat, ["ctrl-shift-n"], ["cmd-shift-n"];
     "next_agent_needing_you", "Go to the next agent that needs you", Agents, NextAgentNeedingYou, ["ctrl-j"], ["cmd-j"];
     "show_all_agents", "Show All agents", Agents, ShowAllAgents, ["ctrl-shift-a"], ["cmd-shift-a"];
+    "reopen_closed_session", "Reopen the closed session", Agents, ReopenClosedSession, ["ctrl-shift-t"], ["cmd-shift-t"];
+    "focus_composer", "Go to the message box and back", Agents, FocusComposer, ["ctrl-shift-i"], ["cmd-escape"];
+    "focus_last_message", "Go to the last message", Agents, FocusLastMessage, [], [];
+    "toggle_focus_view", "Show only messages and replies (focus view)", Agents, ToggleFocusView, ["ctrl-alt-f"], ["ctrl-alt-f"];
     "select_agent_1", "Select agent 1", Agents, SelectAgent1, ["ctrl-1"], ["cmd-1"];
     "select_agent_2", "Select agent 2", Agents, SelectAgent2, ["ctrl-2"], ["cmd-2"];
     "select_agent_3", "Select agent 3", Agents, SelectAgent3, ["ctrl-3"], ["cmd-3"];
@@ -109,6 +115,7 @@ shortcuts! {
     "select_agent_7", "Select agent 7", Agents, SelectAgent7, ["ctrl-7"], ["cmd-7"];
     "select_agent_8", "Select agent 8", Agents, SelectAgent8, ["ctrl-8"], ["cmd-8"];
     "select_agent_9", "Select agent 9", Agents, SelectAgent9, ["ctrl-9"], ["cmd-9"];
+    "mention_in_agent", "Mention the file in the agent's message", Agents, MentionInAgent, ["alt-k"], ["alt-k"];
     "toggle_agents", "Show or hide the side region", Layout, ToggleAgents, ["ctrl-b"], ["cmd-b"];
     "toggle_review", "Show or hide the review", Layout, ToggleReview, ["ctrl-alt-b"], ["alt-cmd-b"];
     "toggle_wide_review", "Widen the review over the conversation", Layout, ToggleWideReview, ["ctrl-shift-enter"], ["cmd-shift-enter"];

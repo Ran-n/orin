@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.954123
-//+ Revised: 	2026/11/17 20:25:18.091094
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.954123
++ Revised: 	2026/12/02 16:35:22.656596
+*/
 
 //! Workbench's conversations: with "Tabs in the editor" the agents column goes, Ctrl+N starts an
 //! agent from the Agents view, and its conversation opens as an editor tab; opening a file shows
@@ -23,11 +23,9 @@ fn has(state: &Value, id: &str) -> bool {
         .is_some_and(|controls| controls.iter().any(|control| control["id"] == id))
 }
 
-/// Start Claude with Ctrl+N; its conversation opens as the editor's tab.
+/// Start Orin with Ctrl+N, which starts it at once; its conversation opens as the editor's tab.
 fn start_in_a_tab(app: &mut AppDriver) -> Result<Value> {
     app.press("ctrl-n")?;
-    app.wait_for("the new agent menu", |state| has(state, "new-agent-claude"))?;
-    app.click("new-agent-claude")?;
     app.wait_for("the conversation as an editor tab", |state| {
         state["agent_sessions"][0]["status"] == "Ready"
             && has(state, "conversation-tab-0")

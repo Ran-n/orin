@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 23:51:56.038204
-//+ Revised: 	2026/11/27 02:29:55.832196
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 23:51:56.038204
++ Revised: 	2026/12/02 16:35:31.813197
+*/
 
 //! Apply the results of opening and closing the project folder.
 
@@ -74,7 +74,7 @@ impl Workspace {
             }
             // Nor the turn of an agent that started working meanwhile.
             Ok((project, _, watch))
-                if agents == WorkingAgents::Hold && self.agent_list.read(cx).busy(cx) =>
+                if agents == WorkingAgents::Hold && self.agent_list.read(cx).project_busy(cx) =>
             {
                 self.drop_watch(watch, cx);
                 let open = FolderChange::Open(project.root().to_owned());

@@ -9,6 +9,8 @@
 //! ([`ExplorerEvent::Open`]), which picks the editor group.
 
 mod keyboard;
+#[cfg(all(test, feature = "test-support"))]
+mod menu_tests;
 mod place;
 mod row;
 #[cfg(all(test, feature = "test-support"))]
@@ -42,6 +44,8 @@ const NOT_READ: &str = "Not read yet.";
 pub enum ExplorerEvent {
     /// Open the project file at this path in the active editor.
     Open(PathBuf),
+    /// Open the right-click menu of the row for this path, hanging from the control `anchor`.
+    Menu { path: PathBuf, anchor: String },
 }
 
 pub struct Explorer {

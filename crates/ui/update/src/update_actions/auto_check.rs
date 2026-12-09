@@ -1,21 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:49:02.285464
-//+ Revised: 	2026/11/26 15:30:45.794535
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:49:02.285464
++ Revised: 	2026/12/02 16:35:31.286489
+*/
 
-//! Settings › Updates: the switch that turns automatic checks on and off, and the words that
+//! Settings › Updates: the checkbox that turns automatic checks on and off, and the words that
 //! say what it does. Shown by the Updates section, which owns its place on the page.
 
-use crate::{
-    assets::Icon,
-    controls::{ControlSpec, Controls, Emphasis},
-    widgets::setting,
-};
-use gpui::{AnyElement, Context, div, prelude::*};
+use crate::controls::{ControlSpec, Controls, Tick, checkbox_with_help};
+use gpui::{AnyElement, Context, prelude::*};
 use orin_update::target::release_target;
 
-/// What the automatic-checks switch shows: the setting, and whether the window is closing.
+/// What the automatic-checks checkbox shows: the setting, and whether the window is closing.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct AutoCheckState {
     /// Automatic checks are on in the settings.
@@ -29,22 +25,9 @@ impl AutoCheckState {
         released() && !self.closing
     }
 
-    /// The switch is selected while checks are on in a released build.
-    fn emphasis(self) -> Emphasis {
-        if self.automatic && released() {
-            Emphasis::Selected
-        } else {
-            Emphasis::Normal
-        }
-    }
-
     /// A ticked box while checks are on in a released build, an empty one otherwise.
-    fn icon(self) -> Icon {
-        if self.automatic && released() {
-            Icon::Checked
-        } else {
-            Icon::Unchecked
-        }
+    fn tick(self) -> Tick {
+        Tick::from(self.automatic && released())
     }
 }
 
@@ -60,17 +43,18 @@ pub(super) fn automatic_checks_setting<T: 'static>(
     cx: &Context<T>,
     toggle: impl Fn(&mut T, &mut Context<T>) + 'static,
 ) -> AnyElement {
-    let switch = automatic_switch(state, controls, cx, toggle);
-    setting(
-        "Check for updates automatically",
+    let checkbox = automatic_checkbox(state, controls, cx, toggle);
+    checkbox_with_help(
+        checkbox,
         "Once a day, Orin asks GitHub and GitLab for its newest release. Nothing about you or \
          your projects is sent. Off means Orin only checks when you press Check now.",
-        div().flex().child(switch).into_any_element(),
+        Vec::new(),
     )
+    .into_any_element()
 }
 
-/// The on/off switch for automatic checks: usable only in a released build, and selected while on.
-fn automatic_switch<T: 'static>(
+/// The checkbox for automatic checks: usable only in a released build, and ticked while on.
+fn automatic_checkbox<T: 'static>(
     state: AutoCheckState,
     controls: &Controls,
     cx: &Context<T>,
@@ -78,19 +62,16 @@ fn automatic_switch<T: 'static>(
 ) -> AnyElement {
     ControlSpec::new("update-auto", controls, cx)
         .enabled(state.enabled())
-        .emphasis(state.emphasis())
-        .tooltip("Check for updates automatically")
-        .icon_text(
-            state.icon(),
+        .checkbox(
+            state.tick(),
             "Check for updates automatically",
             move |view, _, cx| toggle(view, cx),
         )
-        .into_any_element()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AutoCheckState, Icon, released};
+    use super::{AutoCheckState, Tick, released};
 
     #[test]
     fn regression_a_source_build_shows_automatic_checks_unticked() {
@@ -99,7 +80,6 @@ mod tests {
             automatic: true,
             closing: false,
         };
-        let ticked = matches!(state.icon(), Icon::Checked);
-        assert_eq!(ticked, released());
+        assert_eq!(state.tick() == Tick::On, released());
     }
 }

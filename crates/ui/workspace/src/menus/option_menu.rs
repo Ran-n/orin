@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.494178
-//+ Revised: 	2026/11/24 04:40:08.761066
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.494178
++ Revised: 	2026/12/02 16:35:32.840166
+*/
 
 //! The choices for one option of an agent session, such as its model.
 
@@ -15,22 +15,30 @@ use gpui::{Context, Window};
 use orin_agents::{ConfigChoice, ConfigOption};
 
 /// One choice of an agent's option: choosing it sets the option to that value.
+/// One of the session's own choices for `option`, the current one ticked.
+pub(super) fn choice_item(
+    session: usize,
+    option: &ConfigOption,
+    choice: &ConfigChoice,
+    availability: Availability,
+) -> Item {
+    let item = Item::new(
+        format!("agent-option-{}-{}", option.id, choice.value),
+        choice.name.clone(),
+        set_option_action(session, option, choice),
+    );
+    item.checked(choice.value == option.current)
+        .enabled(availability)
+        .tooltip(choice.description.clone())
+}
+
 fn choice_entry(
     session: usize,
     option: &ConfigOption,
     choice: &ConfigChoice,
     availability: Availability,
 ) -> Entry {
-    let item = Item::new(
-        format!("agent-option-{}-{}", option.id, choice.value),
-        choice.name.clone(),
-        set_option_action(session, option, choice),
-    );
-    Entry::Item(
-        item.checked(choice.value == option.current)
-            .enabled(availability)
-            .tooltip(choice.description.clone()),
-    )
+    Entry::Item(choice_item(session, option, choice, availability))
 }
 
 /// The action that sets `option` to the choice's value for the agent in `session`.
@@ -75,6 +83,9 @@ impl Workspace {
             .iter()
             .find(|option| option.id == option_id)?;
         let availability = Availability::from(snapshot.takes_options() && !self.closing(cx));
+        if option.is_model() {
+            return Some(self.model_entries(session, availability, cx));
+        }
         let mut entries = vec![Entry::Label(option.name.clone().into())];
         entries.extend(choice_entries(session, option, availability));
         Some(entries)

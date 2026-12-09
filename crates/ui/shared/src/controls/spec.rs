@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.697496
-//+ Revised: 	2026/11/25 19:51:05.950178
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.697496
++ Revised: 	2026/12/02 16:35:30.464650
+*/
 
 //! A control's description, and the pressable element built from it.
 
@@ -15,6 +15,8 @@ use crate::theme;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, Window, div, prelude::*, px, rgb};
 use std::rc::Rc;
 
+/// The least a shrinking control narrows to: a letter or two, "…" and its arrow.
+const SHRUNK_MIN_WIDTH: f32 = 56.0;
 /// The height of a [`ControlSpec::large`] control at the default text size.
 const LARGE_HEIGHT: f32 = 32.0;
 /// The padding a large control adds on each side.
@@ -27,6 +29,9 @@ pub enum Width {
     Fit,
     /// The available width, with content at the start, as in a list of sections.
     Fill,
+    /// As wide as its content while there is room; given less, it narrows and its label ends
+    /// with "…", whatever icon follows it staying whole.
+    Shrink,
 }
 
 /// Everything a control needs besides its content.
@@ -84,6 +89,12 @@ impl<'a, 'b, T: 'static> ControlSpec<'a, 'b, T> {
     /// Fill the available width with content at the start, as in a list of sections.
     pub fn full_width(mut self) -> Self {
         self.width = Width::Fill;
+        self
+    }
+
+    /// Narrow with the room it is given, its label ending with "…", as a chip in a full row does.
+    pub fn shrinks(mut self) -> Self {
+        self.width = Width::Shrink;
         self
     }
 
@@ -150,12 +161,18 @@ impl<'a, 'b, T: 'static> ControlSpec<'a, 'b, T> {
     fn frame(self, content: AnyElement, horizontal_padding: f32) -> Stateful<Div> {
         let (background, foreground, _) = self.emphasis.colors(self.availability);
         let (height, text, padding) = self.size(horizontal_padding);
+        let shrinks = self.width == Width::Shrink;
         box_for(self.id.clone(), self.width)
             .gap_1()
             .h(theme::scaled(height))
             .min_w(theme::scaled(height))
             .px(px(padding))
-            .flex_shrink_0()
+            .when(!shrinks, |control| control.flex_shrink_0())
+            .when(shrinks, |control| {
+                control
+                    .overflow_hidden()
+                    .min_w(theme::scaled(SHRUNK_MIN_WIDTH))
+            })
             .rounded(theme::scaled(theme::RADIUS))
             .when_some(background, |control, color| control.bg(rgb(color)))
             .text_color(rgb(foreground))
@@ -186,6 +203,6 @@ fn box_for(id: String, width: Width) -> Stateful<Div> {
         .items_center();
     match width {
         Width::Fill => control.w_full().justify_start(),
-        Width::Fit => control.justify_center(),
+        Width::Fit | Width::Shrink => control.justify_center(),
     }
 }

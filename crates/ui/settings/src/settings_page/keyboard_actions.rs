@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:49:02.026986
-//+ Revised: 	2026/11/27 00:13:37.079761
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:49:02.026986
++ Revised: 	2026/12/02 16:35:30.133007
+*/
 
 //! Changing shortcuts in Settings › Keyboard: recording a key, settling a clash, and putting the
 //! defaults back. Each change is bound and saved at once.
@@ -119,9 +119,7 @@ impl SettingsPage {
     }
 
     fn rebind(&mut self, cx: &mut Context<Self>) {
-        let keymap = self.settings(cx).keymap.clone();
-        keymap::apply(&keymap, cx);
-        tracing::info!(target: "orin::keymap", changed = keymap.overrides.len(), "Shortcuts changed");
+        self.rebind_shortcuts(cx);
         self.changed(cx);
     }
 }

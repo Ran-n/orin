@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.068452
-//+ Revised: 	2026/11/26 15:30:45.028451
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.068452
++ Revised: 	2026/12/02 16:35:29.808794
+*/
 
 //! The chosen changed file's diff under its path, with the button that opens the file to edit, and
 //! the diff's own keys: Up, Down, Page Up, Page Down, Home and End scroll it. Also the reason when
@@ -26,8 +26,17 @@ const OPEN_KEY: &str = "ctrl-enter";
 const DIFF_AREA_ID: &str = "changes-diff-area";
 
 impl ChangesView {
-    /// The chosen file's path, and the button that opens it in an editable tab.
+    /// The chosen file's path, the button that opens it in an editable tab, Accept and Reject;
+    /// under them, what Reject asks or why a decision failed.
     pub(super) fn diff_header(&self, file: &ChangedFile, cx: &Context<Self>) -> AnyElement {
+        theme::column()
+            .flex_shrink_0()
+            .child(self.header_row(file, cx))
+            .children(self.decision_line(file))
+            .into_any_element()
+    }
+
+    fn header_row(&self, file: &ChangedFile, cx: &Context<Self>) -> Div {
         let colors = theme::colors();
         let openable = Availability::from(self.openable(&file.path, cx));
         theme::row()
@@ -40,7 +49,7 @@ impl ChangesView {
             .border_color(rgb(colors.border))
             .child(diff_title(&file.path, openable))
             .child(self.open_button(file.path.clone(), openable, cx))
-            .into_any_element()
+            .children(self.decision_controls(file, cx))
     }
 
     /// The button that opens the chosen file to edit, enabled while the file can be opened.

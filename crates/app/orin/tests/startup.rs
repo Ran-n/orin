@@ -1,12 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 15:04:14.375749
-//+ Revised: 	2026/11/24 11:25:44.689907
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 15:04:14.375749
++ Revised: 	2026/12/02 16:35:23.218408
+*/
 
 //! The command-line options Orin accepts and the ones it refuses.
 
-use orin::startup::Options;
+use orin::startup::{ChatAtStart, Options};
 use std::ffi::OsString;
 
 #[test]
@@ -48,4 +48,17 @@ fn contract_startup_parses_paths_switches_and_rejects_incomplete_arguments() {
         assert!(parse(&args).is_err(), "{args:?}");
     }
     assert_eq!(parse(&[]).unwrap(), Options::default());
+}
+
+#[test]
+fn contract_chat_opens_a_chat_window_with_or_without_a_project() {
+    let parse = |args: &[&str]| Options::parse(args.iter().map(OsString::from));
+    assert_eq!(parse(&["--chat"]).unwrap().chat, ChatAtStart::Open);
+    let both = parse(&["--project", "folder", "--chat"]).unwrap();
+    assert_eq!(
+        (both.chat, both.project.is_some()),
+        (ChatAtStart::Open, true)
+    );
+    assert_eq!(parse(&[]).unwrap().chat, ChatAtStart::None);
+    assert!(orin::startup::HELP.contains("--chat"), "--help names it");
 }

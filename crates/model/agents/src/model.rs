@@ -1,20 +1,24 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:21.271627
-//+ Revised: 	2026/11/24 07:47:19.576363
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:21.271627
++ Revised: 	2026/12/02 16:35:24.204631
+*/
 
 //! What a session's conversation is made of: messages, tool calls, the plan, the approvals and
 //! sign-ins it waits on, and the snapshot that holds them all.
 //!
 //! Doesn't own: how any of it changes (`state.rs`, `updates.rs`, `permissions.rs`).
 
-use std::{path::PathBuf, time::SystemTime};
+use std::{path::PathBuf, sync::Arc, time::SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+mod usage;
+pub use usage::{ContextUsage, Cost};
+
 use super::{
     Provider,
+    attachments::ImageAttachment,
     options::{ConfigOption, OptionResult},
 };
 
@@ -38,6 +42,9 @@ pub enum MessageRole {
     /// Something Orin says about the session itself, such as that the agent's memory of the
     /// conversation above was lost.
     Notice,
+    /// The conversation moved to another engine here: "Switched to GPT-5 · ChatGPT", with the
+    /// time it did.
+    Switch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +59,9 @@ pub struct AgentMessage {
     /// run. Only reasoning records it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished: Option<SystemTime>,
+    /// Images the user sent with the message.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<ImageAttachment>,
 }
 
 impl AgentMessage {
@@ -62,6 +72,7 @@ impl AgentMessage {
             text: text.into(),
             started: None,
             finished: None,
+            attachments: Vec::new(),
         }
     }
 
@@ -85,15 +96,14 @@ pub struct ToolCall {
     pub content: Vec<String>,
     pub locations: Vec<PathBuf>,
     pub diff_paths: Vec<PathBuf>,
+    /// The changes the call made or proposes, file by file, as the agent reported them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diffs: Vec<ToolDiff>,
     pub raw_input: Option<serde_json::Value>,
     pub raw_output: Option<serde_json::Value>,
     /// How many messages the conversation held when this call first appeared: the call is
     /// shown after that many messages, where it happened, rather than below the whole reply.
     pub after_message: usize,
-    /// The size of `raw_input` and `raw_output` as JSON, measured when they are set so the
-    /// conversation's size can be checked on every streamed chunk without serialising them again.
-    #[serde(skip)]
-    pub raw_bytes: usize,
     /// `content` holds text the agent meant to be read, so the same text in `raw_output` isn't
     /// kept beside it.
     #[serde(skip)]
@@ -103,11 +113,23 @@ pub struct ToolCall {
     pub shortened: bool,
 }
 
-impl ToolCall {
-    /// Measure `raw_input` and `raw_output` again after either changed.
-    pub(super) fn measure_raw(&mut self) {
-        self.raw_bytes = self.raw_input.as_ref().map_or(0, json_len)
-            + self.raw_output.as_ref().map_or(0, json_len);
+/// A file's text before and after a call's change, as ACP's `diff` content carries it; the text
+/// before is empty for a new file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolDiff {
+    pub path: String,
+    pub old_text: String,
+    pub new_text: String,
+}
+
+impl ToolDiff {
+    /// The bytes it holds, for the call's output budget.
+    pub fn len(&self) -> usize {
+        self.path.len() + self.old_text.len() + self.new_text.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }
 
@@ -117,6 +139,17 @@ impl ToolCall {
 pub struct PlanEntry {
     pub content: String,
     pub status: String,
+}
+
+/// A slash command the agent offers (ACP `available_commands_update`), run by sending
+/// `/name` and any input as an ordinary message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AvailableCommand {
+    /// The name without its `/`.
+    pub name: String,
+    pub description: String,
+    /// What to type after the name, such as "query"; `None` for a command that takes no input.
+    pub hint: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,12 +179,17 @@ pub struct AgentSnapshot {
     pub provider: Provider,
     pub status: AgentStatus,
     pub session_id: Option<String>,
-    pub messages: Vec<AgentMessage>,
-    pub tool_calls: Vec<ToolCall>,
+    /// Shared, so a snapshot copies pointers rather than text, and an unchanged entry compares
+    /// equal by address: copying and comparing a long conversation stays cheap.
+    pub messages: Vec<Arc<AgentMessage>>,
+    pub tool_calls: Vec<Arc<ToolCall>>,
     /// The agent's current plan; each plan update replaces the whole list.
     pub plan: Vec<PlanEntry>,
     pub pending_permissions: Vec<PendingPermission>,
     pub changed_files: Vec<PathBuf>,
+    /// The changed files the developer accepted, as reported; a file changed again leaves it.
+    #[serde(default)]
+    pub reviewed_files: Vec<PathBuf>,
     pub error: Option<String>,
     pub stop_reason: Option<String>,
     pub auth_methods: Vec<AuthMethod>,
@@ -160,6 +198,38 @@ pub struct AgentSnapshot {
     /// How the latest option changes ended.
     #[serde(default)]
     pub option_results: Vec<OptionResult>,
+    /// The agent said it reads images sent with a message (ACP `promptCapabilities.image`).
+    #[serde(default)]
+    pub prompt_images: bool,
+    /// The agent said it takes files' text embedded in a message (ACP
+    /// `promptCapabilities.embeddedContext`), so selected lines go as `resource` blocks.
+    #[serde(default)]
+    pub prompt_embedded: bool,
+    /// The slash commands the agent offers, in its order; each update replaces the whole list.
+    #[serde(default)]
+    pub commands: Vec<AvailableCommand>,
+    /// The model's context window in tokens, from the engine's latest usage report; `None` until
+    /// it sends one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<u64>,
+    /// How full the context is, from the latest well-formed usage report; `None` until one
+    /// arrives, and for agents that never send one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ContextUsage>,
+    /// How the agent can open this session again once it is closed.
+    #[serde(default)]
+    pub reopen: crate::Reopen,
+    /// The agent is replaying an earlier conversation (`session/load`), so the user's messages
+    /// come from it rather than from what Orin sent.
+    #[serde(default)]
+    pub replaying: bool,
+    /// The name the user gave the session, shown in place of any other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The name the agent gave the session (ACP `session_info_update`), shown until the user
+    /// names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_title: Option<String>,
 }
 
 /// The length of `value` as compact JSON, measured without building the string.

@@ -1,13 +1,21 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:17:17.437264
-//+ Revised: 	2026/11/24 11:25:43.204980
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:17:17.437264
++ Revised: 	2026/12/02 16:35:21.671866
+*/
 
 //! Command-line options shared by the desktop app and its test driver.
 
 use orin_update::install::AFTER_OPTION;
 use std::{ffi::OsString, path::PathBuf};
+
+/// Whether `--chat` asked for a chat window as Orin starts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChatAtStart {
+    #[default]
+    None,
+    Open,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
@@ -16,6 +24,8 @@ pub struct Options {
     pub test_driver: bool,
     /// The Orin this one replaces after an update, which has to end first; not for people to use.
     pub after: Option<u32>,
+    /// Whether a chat with Orin opens in a window of its own, with or without a project.
+    pub chat: ChatAtStart,
     pub help: bool,
     pub version: bool,
 }
@@ -31,6 +41,7 @@ impl Options {
                 // Older versions pass it to the one they install: never remove it.
                 Some(AFTER_OPTION) => options.after = Some(next_process(&mut arguments)?),
                 Some("--test-driver") => options.test_driver = true,
+                Some("--chat") => options.chat = ChatAtStart::Open,
                 Some("--help" | "-h") => options.help = true,
                 Some("--version" | "-V") => options.version = true,
                 _ => return Err("Unknown option. Run orin --help to see available options."),
@@ -58,4 +69,4 @@ fn next_process(arguments: &mut impl Iterator<Item = OsString>) -> Result<u32, &
         .ok_or("This option needs a process number.")
 }
 
-pub const HELP: &str = "Orin — From intention to creation.\n\nUsage: orin [--project PATH] [--settings FILE]\n\n  --project PATH   Open a project folder\n  --settings FILE  Use a workspace settings file\n  --help           Show this help\n  --version        Show the application version\n";
+pub const HELP: &str = "Orin — From intention to creation.\n\nUsage: orin [--project PATH] [--settings FILE] [--chat]\n\n  --project PATH   Open a project folder\n  --settings FILE  Use a workspace settings file\n  --chat           Open a chat with Orin in its own window\n  --help           Show this help\n  --version        Show the application version\n";

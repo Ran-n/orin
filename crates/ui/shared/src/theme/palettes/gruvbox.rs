@@ -1,60 +1,62 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/18 12:27:38.595277
-//+ Revised: 	2026/11/24 07:50:24.883598
+//+ Revised: 	2026/11/29 18:09:38.165737
 // -----------------------------------------------------------------------------
 
-//! The Gruvbox palettes, dark and light, at medium contrast.
+//! The Gruvbox palettes: dark at hard contrast, light at medium.
 
 use super::super::palette::{GitColors, Palette, SyntaxColors};
 
-/// Gruvbox dark, medium contrast (bg0 `#282828`), by Pavel Pertsev (MIT).
+/// Gruvbox dark, hard contrast (bg0_h `#1d2021`), by Pavel Pertsev (MIT).
 pub const GRUVBOX_DARK: Palette = Palette {
-    background: 0x282828,
-    panel: 0x32302f,
-    raised: 0x3c3836,
-    hover: 0x45403d,
+    background: 0x1d2021,
+    panel: 0x1d2021,
+    raised: 0x282828,
+    hover: 0x3c3836,
     active: 0x504945,
-    border: 0x45403d,
+    border: 0x3c3836,
     text: 0xebdbb2,
     soft_text: 0xd5c4a1,
     muted: 0xbdae93,
     faint: 0x928374,
-    accent: 0xb8bb26,
-    accent_hover: 0xc8cb3e,
-    on_accent: 0x282828,
+    accent: 0x83a598,
+    accent_hover: 0x8ec07c,
+    on_accent: 0x1d2021,
     walnut: 0xfabd2f,
-    // Not a Gruvbox colour: its bright red (`fb4934`) is its lightest, at 4.3:1 on the window and
-    // 3.8:1 on a panel. This is that red, light enough to read; keywords and deleted files too.
-    error: 0xfc6857,
-    error_surface: 0x44251f,
-    added_surface: 0x343a1c,
-    removed_surface: 0x44251f,
+    error: 0xfb4934,
+    // Not Gruvbox colours: grounds for errors and diff lines, dark enough on `#1d2021` for the
+    // red (4.81:1) and the blue accent (5.47:1) to read on them.
+    error_surface: 0x2c1a1a,
+    added_surface: 0x262a17,
+    removed_surface: 0x2c1a1a,
     warning: 0xfe8019,
-    disabled_bg: 0x2e2c2b,
+    disabled_bg: 0x242526,
     disabled_text: 0x665c54,
-    selection: 0x83a59840,
-    cursor: 0xebdbb280,
+    selection: 0x689d6a40,
+    cursor: 0xebdbb2ff,
     syntax: SyntaxColors {
+        // fg4, not gray (`928374`): gray reads 4.47:1 on the window, under the 4.5 code needs; fg4 5.90:1.
         comment: 0xa89984,
         string: 0xb8bb26,
-        keyword: 0xfc6857,
+        keyword: 0xfb4934,
         number: 0xd3869b,
         constant: 0xd3869b,
-        function: 0x8ec07c,
+        function: 0xb8bb26,
         type_name: 0xfabd2f,
         variable: 0x83a598,
         operator: 0xfe8019,
         tag: 0x83a598,
-        attribute: 0xfabd2f,
-        heading: 0xfe8019,
+        attribute: 0x8ec07c,
+        heading: 0xb8bb26,
         link: 0x83a598,
     },
     git: GitColors {
         modified: 0xfabd2f,
         added: 0xb8bb26,
-        deleted: 0xfc6857,
+        deleted: 0xfb4934,
         conflict: 0xd3869b,
+        // fg4, not gray (`928374`): file names need 4.5:1, and gray reads 4.47:1 on the window; fg4 5.90:1.
         ignored: 0xa89984,
     },
 };

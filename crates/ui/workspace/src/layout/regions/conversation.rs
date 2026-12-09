@@ -1,10 +1,11 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 11:10:00.000000
-//+ Revised: 	2026/11/25 19:51:10.449947
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 11:10:00.000000
++ Revised: 	2026/12/02 16:35:32.094515
+*/
 
-//! The conversation region: the selected session's name, its status, and Stop while it works.
+//! The conversation region: the selected session's name, its status ("Switching…" while it
+//! moves to another engine), and Stop while it works.
 
 use crate::{
     agent_view::{status_color, status_label},
@@ -16,6 +17,7 @@ use crate::{
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context, prelude::*};
+use orin_agents::AgentStatus;
 
 impl Workspace {
     /// The selected session's status as a pill, with Stop while it works.
@@ -34,17 +36,15 @@ impl Workspace {
     /// The session's name and status pill, with Stop while its turn runs.
     fn conversation_header(&self, index: usize, cx: &Context<Self>) -> Vec<AnyElement> {
         let list = self.agent_list.read(cx);
-        let snapshot = &list.agents[index].view.read(cx).snapshot;
-        let (status, busy) = (snapshot.status, snapshot.is_busy());
-        let name = format!(
-            "{} {}",
-            crate::agent_list::short_label(list.agents[index].provider),
-            index + 1
-        );
-        let mut header = vec![
-            header_title(&name),
-            self.status_pill(status_label(status), status_color(status)),
-        ];
+        let view = list.agents[index].view.read(cx);
+        let (status, busy) = (view.snapshot.status, view.snapshot.is_busy());
+        let name = crate::agent_list::session_name(index);
+        let pill = match view.switching_to() {
+            // Moving to another engine reads as work under way; the message box names the model.
+            Some(_) => self.status_pill("Switching…", status_color(AgentStatus::Working)),
+            None => self.status_pill(status_label(status), status_color(status)),
+        };
+        let mut header = vec![header_title(&name), pill];
         if busy {
             header.push(self.stop_control(index, cx));
         }

@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:40.909398
-//+ Revised: 	2026/11/26 10:09:45.222883
+//+ Revised: 	2026/11/29 03:04:38.121193
 // -----------------------------------------------------------------------------
 
 //! The driver's reader thread: one JSON request per line of stdin. It blocks on stdin, so an idle
@@ -136,6 +136,7 @@ mod tests {
             width: None,
             height: None,
             keys: None,
+            paths: Vec::new(),
         }
     }
 

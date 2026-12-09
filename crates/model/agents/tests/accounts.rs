@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 09:16:12.638044
-//+ Revised: 	2026/11/24 07:47:37.423608
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 09:16:12.638044
++ Revised: 	2026/12/02 16:35:25.327786
+*/
 
 //! Agent sign-in status read from each agent's own CLI, using stand-in CLIs in a temporary folder.
 
@@ -10,7 +10,7 @@ use orin_agents::{
     Provider,
     accounts::{
         self, CliOutput, Environment, SignIn, claude_status, codex_status, gemini_status,
-        sign_in_command_line,
+        sign_in_command_line, sign_out_command_line,
     },
 };
 use std::{fs, path::Path};
@@ -267,4 +267,27 @@ fn sign_in_runs_each_agents_own_login_through_the_checked_cli() {
             r"'/tmp/it'\''s/codex' login"
         );
     }
+}
+
+#[test]
+fn sign_out_runs_each_agents_own_logout_quoted_as_the_sign_in() {
+    let folder = Path::new("/opt/my agents");
+    let claude = folder.join("claude");
+    let quoted = sign_in_command_line(Provider::Claude, &claude).unwrap();
+    let program = quoted.strip_suffix(" auth login").unwrap();
+    assert_eq!(
+        sign_out_command_line(Provider::Claude, &claude).unwrap(),
+        format!("{program} auth logout")
+    );
+    let codex = folder.join("codex");
+    let program = sign_in_command_line(Provider::Codex, &codex).unwrap();
+    let program = program.strip_suffix(" login").unwrap();
+    assert_eq!(
+        sign_out_command_line(Provider::Codex, &codex).unwrap(),
+        format!("{program} logout")
+    );
+    assert_eq!(
+        sign_out_command_line(Provider::Gemini, &folder.join("gemini")),
+        None
+    );
 }

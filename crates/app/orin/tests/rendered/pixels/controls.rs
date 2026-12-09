@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.111572
-//+ Revised: 	2026/11/25 20:09:03.037209
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.111572
++ Revised: 	2026/12/02 18:04:51.354933
+*/
 
 //! Every control the driver reports is really drawn, whole, and not painted over.
 
@@ -29,7 +29,7 @@ pub fn assert_visible_controls(image: &RgbImage, state: &Value) -> Result<()> {
 
 /// What lies in a strip that scrolls sideways, where one at its end is cut until it is scrolled
 /// to: the prefixes of their ids.
-const SCROLLING_STRIPS: [&str; 8] = [
+const SCROLLING_STRIPS: [&str; 7] = [
     // The editor's and the documents region's tabs, and the × of each.
     "editor-tab",
     "close-editor-tab",
@@ -41,8 +41,6 @@ const SCROLLING_STRIPS: [&str; 8] = [
     // Mission control's tabs, All agents among them, and the × of each.
     "mission-tab-",
     "close-mission-tab-",
-    // An agent's model, effort and mode, beside its message box.
-    "agent-option-chip-",
 ];
 
 /// Whether `control` lies in a strip that scrolls sideways.
@@ -149,13 +147,18 @@ pub(super) fn is_menu(id: &str) -> bool {
         "project-menu",
         "new-agent-menu",
         "tab-menu",
+        "file-menu",
+        "history-menu",
+        "agent-row-menu",
+        // The message pinned above its reply floats over the rows it covers.
+        "conversation-pinned-message",
     ]
     .contains(&id)
         || id.starts_with("agent-option-menu-")
         || id.starts_with("region-actions-")
 }
 
-/// Regions, session rows, the open file's tab, account cards, file rows (with their Git badge),
+/// Regions, session rows, the open file's tab, account cards (the Orin account's too), file rows (with their Git badge),
 /// editor and conversation tabs (with their ×), recent-folder rows,
 /// the Welcome page, the Markdown preview (its links), the drawer with the regions above it, and
 /// open menus contain other controls by design; only leaves must not overlap.
@@ -164,7 +167,10 @@ pub(super) fn is_container(id: &str) -> bool {
     region
         || [
             "agent-session-",
+            // A history menu row holds its × to forget it.
+            "history-session-",
             "account-card-",
+            "orin-account-card",
             "file:",
             "folder:",
             "editor-tab",
@@ -188,11 +194,30 @@ pub(super) fn is_container(id: &str) -> bool {
 /// A control drawn inside an open menu, so it may lie over what the menu covers.
 pub(super) fn in_menu(id: &str) -> bool {
     id.starts_with("account-menu-")
+        || id == "file-mention"
+        || id == "file-resolve-conflicts"
+        // The history menu's search, rows and their ×, and a session row's menu.
+        || id == "history-search"
+        || id.starts_with("history-session-")
+        || id.starts_with("history-remove-")
+        || id.starts_with("agent-row-")
         || (id.starts_with("tab-") && id != "tab-menu")
         || (id.starts_with("agent-option-") && !id.starts_with("agent-option-chip-"))
+        // The model menu's engine headings and the models of other engines.
+        || id.starts_with("agent-model-")
 }
 
+/// How many rows' worth of pixels a drawn window differs from its corner by, at least.
+const DRAWN_ROWS: usize = 12;
+/// The same for a window that is mostly empty by design, such as a chat before anything is said.
+pub const SPARSE_ROWS: usize = 4;
+
 pub fn assert_real_pixels(image: &RgbImage) -> Result<()> {
+    assert_drawn_rows(image, DRAWN_ROWS)
+}
+
+/// The capture is really drawn: at least `rows` rows' worth of its pixels differ from its corner.
+pub fn assert_drawn_rows(image: &RgbImage, rows: usize) -> Result<()> {
     let first = image.get_pixel(0, 0);
     let varying = image
         .pixels()
@@ -204,7 +229,7 @@ pub fn assert_real_pixels(image: &RgbImage) -> Result<()> {
                 .any(|(left, right)| left.abs_diff(right) > 12)
         })
         .count();
-    if varying <= image.width() as usize * 12 {
+    if varying <= image.width() as usize * rows {
         // Keep what was captured, so a blank window can be told from one drawn wrong.
         let artifacts = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/rendered/artifacts/windows");

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:39:09.448204
-//+ Revised: 	2026/11/25 19:51:05.453842
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:39:09.448204
++ Revised: 	2026/12/02 16:35:30.495257
+*/
 
 //! A native multiline editor reused by files and agent prompt drafts.
 
@@ -15,6 +15,7 @@ pub mod highlight;
 mod history;
 mod input;
 mod keys;
+mod masked;
 mod measure;
 mod motion;
 mod paint;
@@ -28,6 +29,7 @@ mod view;
 pub use caret::Place;
 pub use direction::{CaretEnd, Step, Vertical, WrapSide};
 pub use disk_state::DiskState;
+pub use masked::{BULLET, Reveal};
 
 use crate::{controls::Controls, drawn_scale::DrawnScale};
 use gpui::{Bounds, Context, EventEmitter, FocusHandle, Pixels, ScrollHandle};
@@ -49,6 +51,9 @@ pub enum EditorAction {
     Submit,
     /// The find query or its case toggle changed, to be remembered.
     FindChanged(FindSettings),
+    /// An image was pasted into an editor that takes images (`takes_images`); its owner decides
+    /// whether to attach it.
+    PastedImage(gpui::Image),
 }
 
 pub struct TextEditor {
@@ -97,6 +102,16 @@ pub struct TextEditor {
     pub last_find: FindSettings,
     /// What an empty prompt reads until the user types (its owner sets it); a file shows nothing.
     pub placeholder: &'static str,
+    /// What a prompt shows after its text in the placeholder's colour while the caret is at the
+    /// end, such as what a picked command takes; its owner sets it and takes it away.
+    pub ghost: Option<String>,
+    /// A pasted image is offered to the owner (`EditorAction::PastedImage`) instead of its text;
+    /// only a prompt that sends images sets it.
+    pub takes_images: bool,
+    /// The key that submits a prompt: Enter unless its owner chooses Ctrl+Enter.
+    pub send_key: orin_settings::SendKey,
+    /// A password or recovery code: drawn as bullets, its text kept apart ([`masked`]).
+    masked: Option<masked::Hidden>,
 }
 
 impl TextEditor {
@@ -148,6 +163,10 @@ impl TextEditor {
             find: None,
             last_find: FindSettings::default(),
             placeholder: "",
+            ghost: None,
+            takes_images: false,
+            send_key: orin_settings::SendKey::Enter,
+            masked: None,
         }
     }
     pub fn buffer(&self) -> &EditorBuffer {
@@ -192,6 +211,11 @@ impl TextEditor {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Result<(), orin_editor::EditorError> {
+        if self.is_masked() {
+            return self
+                .replace_masked(range, text, cx)
+                .inspect_err(|error| self.refuse(error, cx));
+        }
         if let Err(error) = self.buffer_mut().replace(range, text) {
             self.refuse(&error, cx);
             return Err(error);

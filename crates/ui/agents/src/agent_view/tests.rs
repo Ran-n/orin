@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------
 //+ Authors: 	Ran# <ran.hash@proton.me>
 //+ Created: 	2026/11/16 12:25:39.570086
-//+ Revised: 	2026/11/24 07:48:41.633567
+//+ Revised: 	2026/11/29 18:34:14.356833
 // -----------------------------------------------------------------------------
 
 //! Replies parsed as Markdown only where they changed, and a word and colour for every status.
@@ -10,6 +10,7 @@ use super::*;
 use orin_agents::{AgentMessage, MessageRole};
 use orin_markdown::Block;
 use std::rc::Rc;
+use std::sync::Arc;
 
 fn message(role: MessageRole, text: &str) -> AgentMessage {
     AgentMessage::new(role, text)
@@ -17,11 +18,14 @@ fn message(role: MessageRole, text: &str) -> AgentMessage {
 
 #[test]
 fn unit_only_changed_replies_are_parsed_again() {
-    let first = vec![
+    let first: Vec<Arc<AgentMessage>> = vec![
         message(MessageRole::User, "**not parsed**"),
         message(MessageRole::Agent, "# Title"),
         message(MessageRole::Agent, "streaming"),
-    ];
+    ]
+    .into_iter()
+    .map(Arc::new)
+    .collect();
     let parsed = parsed_replies(&[], Vec::new(), &first);
     assert_eq!(parsed.len(), 3);
     assert!(
@@ -31,8 +35,10 @@ fn unit_only_changed_replies_are_parsed_again() {
     assert!(matches!(parsed[1].blocks[0], Block::Heading(1, _)));
 
     let mut second = first.clone();
-    second[2].text.push_str(" more\n\n- item");
-    second.push(message(MessageRole::Thought, "thinking"));
+    Arc::make_mut(&mut second[2])
+        .text
+        .push_str(" more\n\n- item");
+    second.push(message(MessageRole::Thought, "thinking").into());
     let kept = parsed[1].blocks.clone();
     let updated = parsed_replies(&first, parsed, &second);
     assert_eq!(updated.len(), 4);

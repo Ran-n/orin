@@ -1,22 +1,26 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 18:18:25.596996
-//+ Revised: 	2026/11/26 18:24:03.072582
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 18:18:25.596996
++ Revised: 	2026/12/02 16:35:32.121231
+*/
 
 //! The sidebar's Source Control: every changed file in the project, staged ones first, or why
 //! there is nothing to list.
 
 use crate::{
-    controls::{icon, measured, reveals_focus},
+    controls::{ControlSpec, icon, measured, reveals_focus},
     file_icons::file_icon,
     layout::{RowPadding, empty_hint, press_row, tab_look::file_name},
+    menus::{Menu, MenuPress},
     project_model::{GitAnswer, ProjectModel},
     shared::SharedAccess,
     theme,
     workspace::Workspace,
 };
-use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, rgb};
+use gpui::{
+    AnyElement, Context, Div, MouseButton, MouseDownEvent, SharedString, Stateful, div, prelude::*,
+    rgb,
+};
 use orin_project::FileStatus;
 use orin_settings::ViewerMode;
 use std::{
@@ -123,6 +127,7 @@ impl Workspace {
             .overflow_y_scroll()
             .py_1();
         reveals_focus(list, &self.page_scrolls.source_control)
+            .children(self.resolve_row(cx))
             .children(self.scm_group(
                 ScmGroup {
                     title: "Staged",
@@ -153,6 +158,20 @@ impl Workspace {
         rows
     }
 
+    /// Resolve with agent, while any file is in conflict.
+    fn resolve_row(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if self.conflicted_files(cx).is_empty() {
+            return None;
+        }
+        let button = ControlSpec::new("scm-resolve-conflicts", &self.controls, cx)
+            .enabled(!self.closing(cx))
+            .tooltip("Ask the agent to resolve the merge conflicts")
+            .text("Resolve with agent", |view, window, cx| {
+                view.resolve_with_agent(None, window, cx)
+            });
+        Some(theme::row().px_3().py_1().child(button).into_any_element())
+    }
+
     fn scm_heading(&self, title: &str, count: usize) -> AnyElement {
         let colors = theme::colors();
         theme::row()
@@ -179,10 +198,20 @@ impl Workspace {
             .child(name_cell(name, name_color))
             .child(folder_cell(folder))
             .children(status.map(scm_status_mark))
-            .child(measured(id, !self.closing(cx), &self.controls));
+            .child(measured(id.clone(), !self.closing(cx), &self.controls));
+        let menu = Menu::FileRow {
+            path: path.to_path_buf(),
+        };
         press_row(row, RowPadding::THREE, cx, move |view, _, cx| {
             view.open_diff_tab(target.clone(), mode, cx)
         })
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |view, _: &MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                view.toggle_menu(MenuPress::new(menu.clone(), &id), window, cx);
+            }),
+        )
         .into_any_element()
     }
 
@@ -197,36 +226,4 @@ impl Workspace {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GIT_FAILED, GIT_REFUSED, NO_FOLDER, NOT_GIT, OPENING, READING, no_git_hint};
-    use crate::{
-        project_model::{GitAnswer, ProjectModel},
-        shared::Shared,
-    };
-    use gpui::{AppContext, TestAppContext};
-    use orin_project::Project;
-    use orin_settings::WorkspaceSettings;
-
-    #[gpui::test]
-    fn regression_source_control_says_why_it_lists_nothing(cx: &mut TestAppContext) {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let shared = cx.new(|_| Shared::new(WorkspaceSettings::default(), None));
-        let (sender, _receiver) = crate::events::channel();
-        let model = cx.new(|_| ProjectModel::new(shared, sender));
-        model.update(cx, |model, _| {
-            assert_eq!(no_git_hint(model), NO_FOLDER);
-            model.loading = true;
-            assert_eq!(no_git_hint(model), OPENING);
-            model.loading = false;
-            model.project = Some(Project::open(folder.path()).expect("the folder opens"));
-            assert_eq!(no_git_hint(model), READING);
-            model.git_answer = GitAnswer::Arrived;
-            assert_eq!(no_git_hint(model), NOT_GIT);
-            model.git_answer = GitAnswer::Failed;
-            assert_eq!(no_git_hint(model), GIT_FAILED);
-            // A read no worker took isn't Git that failed.
-            model.git_answer = GitAnswer::Refused;
-            assert_eq!(no_git_hint(model), GIT_REFUSED);
-        });
-    }
-}
+mod tests;

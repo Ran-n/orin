@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 18:02:55.147012
-//+ Revised: 	2026/11/24 07:47:38.459728
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 18:02:55.147012
++ Revised: 	2026/12/02 18:01:31.253069
+*/
 
 //! What goes wrong with an adapter, and that the session says which.
 
@@ -138,7 +138,7 @@ fn integration_unresponsive_cancellation_times_out_and_reaps_the_process() {
     assert!(state.error.unwrap().contains("did not respond in time"));
     let process = session.process_id();
     session.stop().unwrap();
-    assert!(!support::alive(process));
+    assert!(support::ended(process));
 }
 
 #[test]
