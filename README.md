@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.694237
-+ Revised: 	2026/12/02 16:35:21.573903
++ Revised: 	2026/12/09 23:02:01.389986
 -->
 
 <div align="center">
@@ -47,6 +47,7 @@ Orin puts the agents in the middle and arranges everything else around supervisi
 - **Supervision first.** Follow, compare, and review several agents' work at once.
 - **Vendor-neutral.** You start one agent, Orin, whose model picker lists the models of every agent CLI you are signed in to (Claude Code, Codex, Gemini CLI), so you pick the best model for each task, and can move a conversation to another one mid-way.
 - **Uses the agents you already have.** No model or subscription of its own, and an Orin account is optional: it runs the CLIs you have installed and signed in to.
+- **Everything its own CLI takes.** Paste a screenshot, mention a file with `@`, run the agent's own `/` commands, queue the next message while it works, and see how full its context is.
 - **You stay in charge.** When an agent wants to change a file or run a command, it waits for your answer.
 - **Review and edit in place.** See each agent's changes as diffs and fix a line by hand without opening another editor.
 - **Chats beside the work.** Ctrl+Shift+N opens a chat with Orin in its own window, without a project, for a question that has nothing to do with it.

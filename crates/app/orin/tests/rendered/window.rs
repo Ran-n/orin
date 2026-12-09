@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.766174
-+ Revised: 	2026/12/09 22:24:44.087424
++ Revised: 	2026/12/09 22:59:55.509099
 */
 
 //! The app's native window: finding it and posting mouse and keyboard messages to it. The real
@@ -213,6 +213,7 @@ impl AppWindow {
     }
 
     /// Escape, queued behind what `type_text` posted, as `enter` is.
+    #[cfg(feature = "agent-fixture")]
     pub fn escape(&self) -> Result<()> {
         self.key(0x01B, 0x01)
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.631944
-+ Revised: 	2026/12/09 21:33:58.802532
++ Revised: 	2026/12/09 22:59:55.476790
 */
 
 //! One running Orin under test: starting it, sending it commands, reading its state and quitting it.
@@ -121,6 +121,7 @@ impl AppDriver {
     /// For a live session on the tester's own agent account, whose replies can name them (Claude
     /// Code's `/compact` summary names its transcript in their home folder): the state is no
     /// longer checked for their name, and the window refuses every capture instead.
+    #[cfg(feature = "agent-fixture")]
     pub fn go_live(&mut self) {
         self.window.live.set(true);
     }
