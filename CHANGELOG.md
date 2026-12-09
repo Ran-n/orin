@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/09 23:02:01.507466
++ Revised: 	2026/12/09 23:16:20.064086
 -->
 
 
@@ -68,7 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Fixed Orin starting on an engine you aren't signed in to (such as Codex) when started in the first second after launch, before the sign-ins were checked
+- Fixed Orin starting on an engine you aren't signed in to (such as Codex) when started with its button, menu or Ctrl+N in the first second after launch: the button now waits, greyed, until the sign-ins are checked
 - Fixed stopping an agent or terminal on macOS failing with "Cannot stop session process" when its last processes exited at that moment
 - Fixed a change an agent reported through another spelling of the open folder (a link, `..`, a Windows short name such as `RUNNER~1`) being called outside the folder instead of opening
 

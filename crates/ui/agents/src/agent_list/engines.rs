@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.237148
-+ Revised: 	2026/12/02 16:35:27.647971
++ Revised: 	2026/12/09 23:11:59.238039
 */
 
 //! Orin, the one agent people start, and the engines (the agents' CLIs) it runs on: which of them
@@ -10,7 +10,7 @@
 //! Doesn't own: starting a session on an engine (`sessions.rs`) or the models each engine offers
 //! (`models.rs`).
 
-use super::{AgentList, provider_id};
+use super::{AgentList, launch::CHECKING_SIGN_INS, provider_id};
 use crate::shared::SharedAccess;
 use gpui::{App, Context};
 use orin_agents::{AgentSnapshot, Provider, accounts::SignIn};
@@ -93,9 +93,12 @@ impl AgentList {
             })
     }
 
-    /// Why Orin can't start now, in words for its greyed-out entry; `None` when it can.
+    /// Why Orin can't start now, in words for its greyed-out entry; `None` when it can. Only the
+    /// user's own start waits for the sign-ins: a session restored or reopened names its engine, and
+    /// a chat opened with `--chat` starts at once, as before.
     pub fn orin_block(&self, cx: &App) -> Option<String> {
         match self.orin_engine(cx) {
+            Some(engine) if self.checking_sign_ins(engine) => Some(CHECKING_SIGN_INS.to_owned()),
             Some(engine) => self.launch_block(engine, cx),
             None => Some(NO_ENGINE.to_owned()),
         }

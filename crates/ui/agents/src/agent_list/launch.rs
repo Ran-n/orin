@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 04:53:37.362519
-+ Revised: 	2026/12/09 21:36:36.067073
++ Revised: 	2026/12/09 23:11:59.209194
 */
 
 //! Whether an agent can start now, and if not, why, in words for its greyed-out button: in the
@@ -82,7 +82,7 @@ impl AgentList {
 
     /// While the sign-ins are being checked, an unchecked engine would count as ready, so a start
     /// in the first second after launch could pick one that is signed out.
-    fn checking_sign_ins(&self, provider: Provider) -> bool {
+    pub(super) fn checking_sign_ins(&self, provider: Provider) -> bool {
         self.accounts.is_none() && self.accounts_checking && !self.stands_in(provider)
     }
 
@@ -109,10 +109,6 @@ impl AgentList {
                 "The project is still opening".to_owned(),
             ),
             (self.launching, "Another agent is starting".to_owned()),
-            (
-                self.checking_sign_ins(provider),
-                CHECKING_SIGN_INS.to_owned(),
-            ),
         ];
         blocks
             .into_iter()

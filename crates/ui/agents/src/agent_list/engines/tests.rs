@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.374556
-+ Revised: 	2026/12/09 21:36:36.033147
++ Revised: 	2026/12/09 23:11:59.265276
 */
 
 //! Which engine an Orin session starts on, why Orin can't start, and what its sessions are called.
@@ -72,7 +72,9 @@ fn regression_nothing_starts_while_the_sign_ins_are_checked(cx: &mut TestAppCont
         list.accounts = None;
         list.accounts_checking = true;
         assert_eq!(list.orin_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
-        assert_eq!(list.chat_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
+        // A session restored or reopened names its engine, so it starts while the check runs.
+        assert_eq!(list.launch_block(Provider::Codex, cx), None);
+        assert_ne!(list.chat_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
         list.accounts_checking = false;
         sign_in(list, &[Provider::Claude]);
         assert_eq!(list.orin_block(cx), None);

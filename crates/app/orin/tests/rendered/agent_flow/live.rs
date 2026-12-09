@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 16:24:46.581450
-+ Revised: 	2026/12/09 21:33:58.894160
++ Revised: 	2026/12/09 23:14:54.530537
 */
 
 //! One run against a real Claude Code session, opt-in with `ORIN_LIVE_AGENT=claude`: Orin's agent
@@ -32,15 +32,66 @@ pub fn a_live_claude_code_session_takes_every_feature() -> Result<()> {
         ..LaunchOptions::default()
     })?;
     app.go_live();
+    let fixture = app.fixture_file("README.md");
+    let transcripts = fixture.parent().map(transcript_folder).transpose()?;
+    let result = every_feature(&mut app).and_then(|()| app.shutdown());
+    drop(app);
+    // Claude Code keeps each folder's conversations in your profile; this scratch folder is
+    // gone, so its transcript goes too.
+    if let Some(folder) = transcripts.filter(|folder| folder.is_dir()) {
+        std::fs::remove_dir_all(&folder).with_context(|| {
+            format!(
+                "remove Claude Code's transcript of the test at {}",
+                folder.display()
+            )
+        })?;
+    }
+    result
+}
+
+fn every_feature(app: &mut AppDriver) -> Result<()> {
     app.resize(1280, 800)?;
     app.workspace().wait_loaded()?;
-    on_claude(&mut app)?;
-    picture_described(&mut app)?;
-    mention_read(&mut app)?;
-    commands_listed_and_compact_runs(&mut app)?;
-    usage_reported(&mut app)?;
-    reopened_with_its_messages(&mut app)?;
-    app.shutdown()
+    on_claude(app)?;
+    picture_described(app)?;
+    mention_read(app)?;
+    commands_listed_and_compact_runs(app)?;
+    usage_reported(app)?;
+    reopened_with_its_messages(app)
+}
+
+/// Where Claude Code keeps the conversations it had in `folder`: `~/.claude/projects/`, under
+/// the folder's path with every character but a letter or digit made a dash.
+fn transcript_folder(folder: &std::path::Path) -> Result<PathBuf> {
+    let home = std::env::var_os("USERPROFILE").context("USERPROFILE is set")?;
+    Ok(PathBuf::from(home)
+        .join(".claude")
+        .join("projects")
+        .join(transcript_name(folder)))
+}
+
+fn transcript_name(folder: &std::path::Path) -> String {
+    let dash_unless_alphanumeric = |character: char| {
+        if character.is_ascii_alphanumeric() {
+            character
+        } else {
+            '-'
+        }
+    };
+    folder
+        .to_string_lossy()
+        .chars()
+        .map(dash_unless_alphanumeric)
+        .collect()
+}
+
+#[test]
+fn unit_a_folders_transcripts_are_named_as_claude_code_names_them() {
+    let folder = std::path::Path::new(r"C:\Users\Public\orin-tests\.tmp3BzBcN\fixture");
+    assert_eq!(
+        transcript_name(folder),
+        "C--Users-Public-orin-tests--tmp3BzBcN-fixture"
+    );
 }
 
 /// The folder on this computer's search path that holds Node.js's `npx`, which fetches the
@@ -83,8 +134,9 @@ fn last_reply(state: &Value) -> String {
 
 /// Start Orin's agent and, unless it chose Claude Code itself, move it to Claude's first model.
 fn on_claude(app: &mut AppDriver) -> Result<()> {
+    // Greyed for the second the sign-ins take to check.
     app.wait_for_with("the launch button", waited(), |state| {
-        has(state, "start-orin")
+        super::enabled(state, "start-orin") == Some(true)
     })?;
     app.click("start-orin")?;
     let state = app.wait_for_with("the first session ready", waited(), |state| {
