@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.149716
-+ Revised: 	2026/12/02 16:35:29.838683
++ Revised: 	2026/12/09 22:47:19.671835
 */
 
 //! Counting the listed files and reading the chosen one's diff, off the UI thread. An answer
@@ -120,9 +120,17 @@ impl ChangesView {
         let sender = self.sender.clone();
         let started = self.try_submit(
             move || {
+                let started = std::time::Instant::now();
                 let result = answered("change count", project.root(), || {
                     count(&project, reported, tracking)
                 });
+                tracing::debug!(
+                    target: "orin::desktop",
+                    generation,
+                    ok = result.is_ok(),
+                    elapsed_ms = started.elapsed().as_millis() as u64,
+                    "changed files counted"
+                );
                 if sender.send(Event::ChangeStats { generation, result }).is_err() {
                     tracing::debug!(target: "orin::desktop", "the window closed while changes were counted");
                 }
@@ -211,9 +219,17 @@ impl ChangesView {
         let sender = self.sender.clone();
         let started = self.try_submit(
             move || {
+                let started = std::time::Instant::now();
                 let result = answered("changed file diff", project.root(), || {
                     diff(&project, &file.path, tracking)
                 });
+                tracing::debug!(
+                    target: "orin::desktop",
+                    generation,
+                    ok = result.is_ok(),
+                    elapsed_ms = started.elapsed().as_millis() as u64,
+                    "changed file diff read"
+                );
                 if sender.send(Event::ChangeDiff { generation, result }).is_err() {
                     tracing::debug!(target: "orin::desktop", "the window closed while a diff was read");
                 }

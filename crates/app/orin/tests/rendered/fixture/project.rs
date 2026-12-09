@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 21:26:02.412713
-+ Revised: 	2026/12/09 21:26:02.412713
++ Revised: 	2026/12/09 22:02:16.216855
 */
 
 //! The made-up project every rendered test opens: a few files of different kinds, staged in Git
@@ -17,10 +17,10 @@ use std::{
 pub fn create_fixture(scratch: &Path) -> Result<PathBuf> {
     let fixture = scratch.join("fixture");
     write_files(&fixture)?;
-    for args in [
-        vec!["init", "--initial-branch=main", "--quiet"],
-        vec!["add", "."],
-    ] {
+    // A test that starts Orin again in the same scratch folder finds the repository made already.
+    let init =
+        (!fixture.join(".git").exists()).then(|| vec!["init", "--initial-branch=main", "--quiet"]);
+    for args in init.into_iter().chain([vec!["add", "."]]) {
         let status = Command::new("git")
             .current_dir(&fixture)
             // Whatever this computer's Git does with line endings, quietly.

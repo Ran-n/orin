@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.766174
-+ Revised: 	2026/12/09 21:33:58.831567
++ Revised: 	2026/12/09 22:24:44.087424
 */
 
 //! The app's native window: finding it and posting mouse and keyboard messages to it. The real
@@ -206,20 +206,24 @@ impl AppWindow {
         Ok(())
     }
 
+    /// Enter, queued behind what `type_text` posted. A key sent through the driver instead
+    /// (`AppDriver::press`) can overtake typed text the window hasn't read yet.
     pub fn enter(&self) -> Result<()> {
+        self.key(0x0D, 0x1C)
+    }
+
+    /// Escape, queued behind what `type_text` posted, as `enter` is.
+    pub fn escape(&self) -> Result<()> {
+        self.key(0x01B, 0x01)
+    }
+
+    /// One press of the key with virtual-key code `key` and scan code `scan`.
+    fn key(&self, key: usize, scan: isize) -> Result<()> {
+        let down = 1 | (scan << 16);
+        let up = down | 0xC000_0000u32 as isize;
         unsafe {
-            PostMessageW(
-                Some(self.handle),
-                WM_KEYDOWN,
-                WPARAM(0x0D),
-                LPARAM(0x001C0001),
-            )?;
-            PostMessageW(
-                Some(self.handle),
-                WM_KEYUP,
-                WPARAM(0x0D),
-                LPARAM(0xC01C0001u32 as isize),
-            )?;
+            PostMessageW(Some(self.handle), WM_KEYDOWN, WPARAM(key), LPARAM(down))?;
+            PostMessageW(Some(self.handle), WM_KEYUP, WPARAM(key), LPARAM(up))?;
         }
         Ok(())
     }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/09 21:38:33.023257
++ Revised: 	2026/12/09 22:53:53.256781
 -->
 
 
@@ -47,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The log (at debug level) times each read of the review's changed files and diffs, and names an answer dropped as outdated, so a review stuck on "Loading…" can be traced
 - Changed: + New agent starts Orin, whose model picker lists the models of every signed-in agent, grouped as Claude, ChatGPT and Gemini
 - Changed agent rows and Mission control tiles to show only the model beside the task, the model giving way first in a narrow row and both ending with "…" instead of being cut mid-letter
 - Fixed menus near the window's foot running over the status bar: a menu now stays inside the window, opening upward or scrolling when it is long

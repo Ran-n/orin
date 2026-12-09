@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/09 21:38:38.027897
++ Revised: 	2026/12/09 22:53:27.290242
 -->
 
 # TODO
@@ -246,6 +246,8 @@ rerun, and 6 times in a row under full CPU load. If Orin can miss the last chang
 Control and the Changes view show an old state until something else changes.
 **Goal:** after any outside Git command, Orin's Git status matches `git status` once the changes settle, every time.
 
+**Progress (2026-12-09, evening):** not caught again. The full rendered suite passed (173 tests; only the two idle-CPU budgets failed, for want of the empty-window baseline build, item 89), and `merge_conflicts_are_sent_to_a_new_agent` passed 20 runs in a row with every core kept busy by a scratch `multiprocessing` burner. That loop caught a related shape once in `a_session_is_renamed_from_its_right_click_menu`: after the agent's edit the review listed `src/main.rs` (+3) but its diff stayed "Loading…" for the test's 10 s, with nothing logged after a Git status read. The diff's generation bookkeeping (`crates/ui/project/src/changes/fetch.rs`, `is_change_current` in `crates/ui/workspace/src/event_handling.rs`) reads correctly, so it was either a `git diff` slowed past 10 s by the saturated machine or an answer dropped. Both are now logged at `debug` (`changed files counted` / `changed file diff read` with `elapsed_ms`, and `an outdated answer was dropped` with its kind): loop with `ORIN_LOG=orin=debug` and the burner until it recurs, then read which.
+
 ### Behaviour
 - A merge, commit, checkout or reset run in a terminal outside Orin is reflected in Orin's Git status within the
   watcher's settle time (`SETTLE` 250 ms, at most `LONGEST_WAIT` 2 s, in `crates/ui/shared/src/project_model/watching.rs`)
@@ -304,6 +306,9 @@ error names the request, and find its cause.
 
 **Progress (2026-12-09):** the no-answer shape came back once, in the live Claude Code run above, on a machine kept at 85–100% by other projects: `{"command":"state","id":1932}` had no answer within 15 s, about three minutes into the run, with nothing logged meanwhile (the last line was a failed model probe, 3 min before). Earlier requests were answered every 100 ms, so the UI thread stalled rather than started slowly. A stack sampler for the UI thread (dbghelp `StackWalk64` once a second, symbols from the PDBs beside `orin.exe` and in `deps/`) was written for the next catch; it was not yet running then. The full-suite run of that day under the same load also failed `ctrl_enter_sends_when_chosen_in_settings`, `mission_control_shows_every_agent_as_a_tile_and_answers_from_it`, `review_accept_stages_and_reject_undoes_a_changed_file`, `review_changes_belong_to_the_selected_agent` and `editor_native_input_saves_undoes_and_preserves_external_conflicts`; the run was stopped for low memory before their logs were printed, so rerun them alone first.
 
+**Progress (2026-12-09, evening):** the five tests that failed under the morning's load passed in the full suite. `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` passed 20 loaded runs in a row (one busy process per core); neither shape came back. A chat window the driver can't read is now logged (`a chat window left out of the state`) instead of silently left out. The same loops caught `editor_ctrl_s_saves_the_edits` once with Enter applied before the typed text (`"
+fn helper() {}fn main…"`): typed characters are posted to the window, while `AppDriver::press` goes through the driver's pipe and can overtake them. Enter and Escape after typed text now go through the window (`AppWindow::enter`/`escape`) in the editor and rename tests.
+
 ### Behaviour
 - A chat window that has opened is in the driver's `chat_windows` state once its agent is ready.
 - Orin answers the driver's first request within its limit on a busy machine, or the limit is shown to be too short.
@@ -344,6 +349,8 @@ run with "native app did not shut down cleanly". The process was still running 1
 - "Threads lifted for the exit" lifted 12 threads and refused none, and "Orin exited" came at 19:46:16.24.
 The process then lived about 6 s more. The machine was busy with other builds. The test passed on its rerun.
 **Goal:** a quit ends the process within the driver's 10 s on a busy machine, or the blocked work is named and fixed.
+
+**Progress (2026-12-09, evening):** `editor_ctrl_s_saves_the_edits` quit within the driver's limit in 20 loaded runs (every core busy). Not caught again.
 
 ### Behaviour
 - Quitting while a background job or the shell is busy still ends the process promptly: the blocked workers are left

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:34:15.817650
-//+ Revised: 	2026/11/24 07:46:32.223495
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:34:15.817650
++ Revised: 	2026/12/09 22:24:44.144988
+*/
 
 //! Scenarios of editing a file: typing, undo, saving, find, and a conflict with the disk.
 
@@ -144,7 +144,7 @@ pub fn programmer_keys() -> Result<()> {
     let mut app = source_open()?;
     app.editor().go_to_start()?;
     app.editor().type_text("fn helper() {}")?;
-    app.editor().press("enter")?;
+    app.window.enter()?;
     app.editor()
         .wait_for_text("typed helper with closed pairs", |text| {
             text.starts_with("fn helper() {}\nfn main() {")

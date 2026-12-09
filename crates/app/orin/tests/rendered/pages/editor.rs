@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:30.723963
-//+ Revised: 	2026/11/18 20:07:30.723963
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:30.723963
++ Revised: 	2026/12/09 22:24:44.116218
+*/
 
 //! The editor of the open file: its text, its keys, and its find bar.
 
@@ -72,7 +72,7 @@ impl Editor<'_> {
     pub fn make_programmer_edits(&mut self) -> Result<Value> {
         self.go_to_start()?;
         self.type_text("fn helper() {}")?;
-        self.press("enter")?;
+        self.app.window.enter()?;
         self.wait_for_text("typed helper", |text| {
             text.starts_with("fn helper() {}\nfn main() {")
         })?;

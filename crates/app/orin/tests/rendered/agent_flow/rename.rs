@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:19.916709
-+ Revised: 	2026/12/02 21:57:51.724803
++ Revised: 	2026/12/09 22:24:44.172763
 */
 
 //! Renaming a session: a right-click on its row opens Rename and Close, Rename turns the title
@@ -69,7 +69,7 @@ fn escape_keeps_the_name(app: &mut AppDriver) -> Result<()> {
     app.click("agent-row-rename")?;
     app.wait_for("the name field", |state| has(state, FIELD))?;
     app.window.type_text("Something else")?;
-    app.press("escape")?;
+    app.window.escape()?;
     let state = app.wait_for("the field left", |state| !has(state, FIELD))?;
     ensure!(
         session(&state).is_some_and(|agent| agent["title"] == NAME),

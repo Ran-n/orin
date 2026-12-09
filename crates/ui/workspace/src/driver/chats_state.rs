@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:33.805870
-+ Revised: 	2026/12/02 16:35:31.627739
++ Revised: 	2026/12/09 21:41:23.829722
 */
 
 //! The chat windows as the test driver reads them: each chat's folder, its window's title and
@@ -15,7 +15,12 @@ impl Workspace {
     pub(super) fn chats_state(&self, cx: &App) -> Value {
         let list = self.agent_list.read(cx);
         let windows = self.chats.iter().filter_map(|(folder, window)| {
-            let chat = window.read(cx).ok()?;
+            let chat = window
+                .read(cx)
+                .inspect_err(|error| {
+                    tracing::warn!(target: "orin::driver", %error, "a chat window left out of the state: it can't be read");
+                })
+                .ok()?;
             let view = list.chat_view(folder);
             let controls = view.map(|view| {
                 let controls = view.read(cx).controls.borrow();

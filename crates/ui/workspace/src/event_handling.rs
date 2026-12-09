@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:31.748897
++ Revised: 	2026/12/09 22:47:55.880884
 */
 
 //! Apply completed operations on the GPUI thread, rejecting stale results.
@@ -23,6 +23,10 @@ impl Workspace {
     pub fn apply_event(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_current(&event, cx) {
             self.dispatch(event, window, cx);
+        } else {
+            // An answer to a request since replaced; named, so an answer awaited and never
+            // shown can be told from one that was dropped.
+            tracing::debug!(target: "orin::desktop", event = outdated_kind(&event), "an outdated answer was dropped");
         }
         cx.notify();
     }
@@ -195,5 +199,42 @@ fn editor_generation(event: &Event) -> Option<(u64, usize, bool)> {
             generation, group, ..
         } => Some((*generation, *group, false)),
         _ => None,
+    }
+}
+
+/// The kind of an answer [`Workspace::is_current`] can find outdated, for the log.
+fn outdated_kind(event: &Event) -> &'static str {
+    match event {
+        Event::ProjectClosed { .. } => "project closed",
+        Event::Project { .. } => "project",
+        Event::Git { .. } => "git status",
+        Event::Directory { .. } => "directory",
+        Event::ChangeStats { .. } => "change count",
+        Event::ChangeDiff { .. } => "changed file diff",
+        Event::ChangeDecided { .. } => "change decision",
+        Event::File { .. } => "file",
+        Event::Diff { .. } => "editor diff",
+        Event::FileSaved { .. } => "file saved",
+        Event::FileObserved { .. } => "file observed",
+        _ => "other",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Event, outdated_kind};
+
+    #[test]
+    fn unit_an_outdated_answer_is_named_by_its_kind() {
+        let diff = Event::ChangeDiff {
+            generation: 1,
+            result: Ok(String::new()),
+        };
+        assert_eq!(outdated_kind(&diff), "changed file diff");
+        let count = Event::ChangeStats {
+            generation: 1,
+            result: Ok(Vec::new()),
+        };
+        assert_eq!(outdated_kind(&count), "change count");
     }
 }
