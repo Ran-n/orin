@@ -1,12 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.270555
-//+ Revised: 	2026/11/30 03:59:39.385637
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.270555
++ Revised: 	2026/12/10 00:31:51.116602
+*/
 
 //! The account client, worker and contract, through the public API, against local stand-ins of the
 //! service: no test reaches a real one.
 
+#[path = "account/card_profile.rs"]
+mod card_profile;
+#[path = "account/card_states.rs"]
+mod card_states;
 #[path = "account/client.rs"]
 mod client;
 #[path = "account/contract.rs"]
@@ -15,18 +19,32 @@ mod contract;
 mod contract_preferences;
 #[path = "account/contract_profile.rs"]
 mod contract_profile;
+#[path = "account/document_compose.rs"]
+mod document_compose;
+#[path = "account/endpoint_paths.rs"]
+mod endpoint_paths;
 #[path = "account/faults.rs"]
 mod faults;
 #[path = "account/network.rs"]
 mod network;
+#[path = "account/picture_cache.rs"]
+mod picture_cache;
+#[path = "account/picture_fetch.rs"]
+mod picture_fetch;
+#[path = "account/picture_setup.rs"]
+mod picture_setup;
 #[path = "account/profile.rs"]
 mod profile;
 #[path = "account/replay.rs"]
 mod replay;
 #[path = "account/sync.rs"]
 mod sync;
+#[path = "account/sync_states.rs"]
+mod sync_states;
 #[path = "account/worker.rs"]
 mod worker;
+#[path = "account/worker_requests.rs"]
+mod worker_requests;
 
 use orin_account::{
     AccountClient, Secret,

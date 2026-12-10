@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:50:00.412454
-+ Revised: 	2026/12/02 16:35:24.911308
++ Revised: 	2026/12/10 00:35:22.082472
 */
 
 //! The session's state in memory, with no adapter: what each message from an agent does to it.
@@ -25,11 +25,14 @@ mod late_updates;
 mod plan_updates;
 mod refusals;
 mod replay;
+mod review_and_state;
 mod session_updates;
 mod shutdown;
 mod summary;
 mod thought;
 mod tool_limits;
+mod transport_writes;
+mod update_edges;
 mod usage;
 mod wire;
 
@@ -38,6 +41,38 @@ fn working() -> AgentSnapshot {
     state.status = AgentStatus::Working;
     state.session_id = Some("session".into());
     state
+}
+
+/// A process that runs for a minute unless it is ended.
+pub(crate) fn sleeping_child() -> std::process::Child {
+    #[cfg(windows)]
+    let mut command = {
+        let mut command = std::process::Command::new("ping");
+        command.args(["-n", "60", "127.0.0.1"]);
+        command
+    };
+    #[cfg(unix)]
+    let mut command = {
+        let mut command = std::process::Command::new("sleep");
+        command.arg("60");
+        command
+    };
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    orin_process::configure(&mut command);
+    command.spawn().unwrap()
+}
+
+/// A session with no threads, whose process tree holds `child`: ending or dropping the session
+/// ends the child, and the caller waits on it.
+pub(crate) fn idle_session() -> (crate::AgentSession, std::process::Child) {
+    let child = sleeping_child();
+    let tree = std::sync::Arc::new(orin_process::ProcessTree::attach_child(&child).unwrap());
+    let (events, _receiver) = std::sync::mpsc::sync_channel(1);
+    let session = crate::AgentSession::unstarted(Provider::Claude, events, tree, child.id());
+    (session, child)
 }
 
 fn permission(option: &str) -> Value {

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/09 23:16:20.064086
++ Revised: 	2026/12/10 01:04:37.305613
 -->
 
 
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-09
+## [0.5.0] - 2026-12-10
 
 ### Added
 
@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Changed the tests: more of the Orin account's worker, pictures and sync, update checks, Git status and the agents' attachments, images, mentions, updates and model probes are tested, and two tests no longer fail on a slow or macOS machine
 - The log (at debug level) times each read of the review's changed files and diffs, and names an answer dropped as outdated, so a review stuck on "Loading…" can be traced
 - Changed: + New agent starts Orin, whose model picker lists the models of every signed-in agent, grouped as Claude, ChatGPT and Gemini
 - Changed agent rows and Mission control tiles to show only the model beside the task, the model giving way first in a narrow row and both ending with "…" instead of being cut mid-letter
@@ -68,6 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fixed four dependency advisories by updating serde_json to 1.0.157 and curve25519-dalek to 5.1.0
 - Fixed Orin starting on an engine you aren't signed in to (such as Codex) when started with its button, menu or Ctrl+N in the first second after launch: the button now waits, greyed, until the sign-ins are checked
 - Fixed stopping an agent or terminal on macOS failing with "Cannot stop session process" when its last processes exited at that moment
 - Fixed a change an agent reported through another spelling of the open folder (a link, `..`, a Windows short name such as `RUNNER~1`) being called outside the folder instead of opening

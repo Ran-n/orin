@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.349437
-//+ Revised: 	2026/11/25 19:50:54.865281
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.349437
++ Revised: 	2026/12/10 00:25:48.938894
+*/
 
 //! Git status of a real repository: the branch, changes, and ignored folders.
 
@@ -159,5 +159,17 @@ fn regression_a_repositorys_fsmonitor_program_never_runs() {
     assert!(
         !marker.exists(),
         "Orin ran the repository's fsmonitor program"
+    );
+}
+
+#[test]
+fn integration_a_status_git_refuses_is_an_error_with_its_reason_not_an_empty_status() {
+    let repository = repository();
+    fs::write(repository.path().join(".git/index"), "not an index").unwrap();
+    let project = Project::open(repository.path()).unwrap();
+    let error = project.git_status().unwrap_err();
+    assert!(
+        matches!(&error, ProjectError::Git(message) if message.contains("index")),
+        "{error}"
     );
 }

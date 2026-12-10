@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:51.971702
-+ Revised: 	2026/12/02 16:35:23.730490
++ Revised: 	2026/12/10 00:35:22.261582
 */
 
 //! Moving a conversation to another engine: the new engine's session, once started, is given the
@@ -14,6 +14,8 @@
 //!
 //! Doesn't own: the handoff's text (`handoff.rs`) or how the conversations join (`carry.rs`).
 
+#[cfg(test)]
+mod step_tests;
 #[cfg(test)]
 mod tests;
 

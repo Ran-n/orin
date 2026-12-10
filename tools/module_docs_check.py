@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 17:01:15.143119
-Revised: 2026/11/26 06:49:01.781802
+Revised: 2026/12/10 00:19:24.609279
 
 Check that every Rust source file says what it is: a `//!` module summary. Run from anywhere:
 
@@ -36,9 +36,17 @@ def rust_files(folder: Path) -> list[Path]:
 
 def has_summary(text: str) -> bool:
     """Whether `text` opens with a module summary. Rust takes one only at the head of a file, after blank lines,
-    line comments (the file header) and inner attributes; inside a block comment or after an item it doesn't count."""
+    comments (the file header, a line or a `/* */` block) and inner attributes; inside a block comment or after an
+    item it doesn't count."""
+    in_block = False
     for line in text.splitlines():
         stripped = line.strip()
+        if in_block:
+            in_block = "*/" not in stripped
+            continue
+        if stripped.startswith("/*") and not stripped.startswith("/*!"):
+            in_block = "*/" not in stripped[2:]
+            continue
         if stripped.startswith(SUMMARY_MARK):
             return True
         if stripped and not stripped.startswith(("//", "#![")):

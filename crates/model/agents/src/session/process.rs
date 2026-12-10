@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 02:28:17.281972
-//+ Revised: 	2026/11/24 07:47:26.654488
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 02:28:17.281972
++ Revised: 	2026/12/10 00:35:22.322221
+*/
 
 //! The adapter process: started under a process tree that can stop all of it, and waited on by
 //! a thread of its own that tells the engine when it exits.
@@ -59,4 +59,40 @@ pub(super) fn watch_exit(
     };
     tree.leader_reaped();
     transport::send(&events, &shutdown, exit);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    /// A process that runs for a minute unless it is ended.
+    fn long_child() -> Child {
+        #[cfg(windows)]
+        let mut command = {
+            let mut command = Command::new("ping");
+            command.args(["-n", "60", "127.0.0.1"]);
+            command
+        };
+        #[cfg(unix)]
+        let mut command = {
+            let mut command = Command::new("sleep");
+            command.arg("60");
+            command
+        };
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        orin_process::configure(&mut command);
+        command.spawn().unwrap()
+    }
+
+    #[test]
+    fn regression_an_adapter_that_cannot_be_supervised_is_stopped_and_reaped() {
+        let mut child = long_child();
+        stop_unsupervised(&mut child);
+        // Reaped: the status is already known, so nothing is left running.
+        assert!(child.try_wait().unwrap().is_some());
+    }
 }

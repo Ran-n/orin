@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:34.964641
-//+ Revised: 	2026/11/30 03:59:34.964641
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:34.964641
++ Revised: 	2026/12/10 00:18:33.379694
+*/
 
 //! The document and the merge: what is read from the settings and nothing else, what a newer
 //! Orin's fields and values come to, and the merge's rules, with properties over random changes.
@@ -12,10 +12,15 @@ use orin_settings::{LayoutKind, Theme, WorkspaceSettings};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
+/// Absolute on every system, as the settings' check wants: a `D:/` path isn't on Linux or macOS.
+fn private_project() -> std::path::PathBuf {
+    std::env::temp_dir().join("private").join("project")
+}
+
 fn settings() -> WorkspaceSettings {
     WorkspaceSettings {
-        project: Some("D:/private/project".into()),
-        tool_directories: vec!["C:/secret/tools".into()],
+        project: Some(private_project()),
+        tool_directories: vec![std::env::temp_dir().join("secret").join("tools")],
         ..WorkspaceSettings::default()
     }
 }
@@ -55,7 +60,7 @@ fn unit_a_document_applied_changes_the_synced_settings_only() {
     );
     assert_eq!(
         settings.project.as_deref(),
-        Some(std::path::Path::new("D:/private/project"))
+        Some(private_project().as_path())
     );
 }
 

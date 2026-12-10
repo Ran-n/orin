@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:37.499458
-//+ Revised: 	2026/11/24 07:46:34.738019
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:37.499458
++ Revised: 	2026/12/10 00:35:22.350672
+*/
 
 //! Running an agent's CLI to ask for its sign-in status.
 
@@ -90,5 +90,35 @@ mod decoding {
             decode(vec![0xff, 0xfe]),
             Err("The status command returned unreadable text.".to_owned())
         );
+    }
+}
+
+#[cfg(test)]
+mod failures {
+    use super::*;
+    use std::path::Path;
+
+    fn no_path() -> Environment {
+        Environment {
+            path: None,
+            home: None,
+            gemini_api_key: false,
+        }
+    }
+
+    #[test]
+    fn unit_a_status_command_that_cannot_run_says_it_could_not_finish() {
+        let error = run(Path::new("orin-no-such-status-cli"), &[], &no_path()).unwrap_err();
+        assert_eq!(
+            error,
+            "The status check could not finish. Try again after checking the CLI."
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unit_a_batch_status_command_with_unsafe_arguments_is_refused_before_it_runs() {
+        let error = run(Path::new("orin-status.cmd"), &["a%PATH%b"], &no_path()).unwrap_err();
+        assert_eq!(error, "The status command could not be started.");
     }
 }

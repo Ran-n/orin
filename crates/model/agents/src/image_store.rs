@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 23:10:24.615685
-+ Revised: 	2026/12/02 16:35:24.117978
++ Revised: 	2026/12/10 00:35:22.171609
 */
 
 //! Where sent images wait while their session is open: `<temp>/orin-<pid>/images/<session>/`,
@@ -11,6 +11,8 @@
 //! start deletes the folders a crashed Orin left. Doesn't own: writing one image
 //! (`attachments.rs`) or when a quit runs (the workspace's shutdown).
 
+#[cfg(test)]
+mod removal_tests;
 #[cfg(test)]
 mod tests;
 

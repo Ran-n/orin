@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.714067
-//+ Revised: 	2026/11/24 07:48:15.243085
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.714067
++ Revised: 	2026/12/10 00:24:23.286503
+*/
 
 //! Tests of what a check decides from the sources' answers, with fakes standing in for the forges.
 
@@ -14,6 +14,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
+mod messages;
 mod releases;
 
 struct Fake {

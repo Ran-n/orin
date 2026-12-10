@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.798853
-+ Revised: 	2026/12/02 16:35:20.798853
++ Revised: 	2026/12/10 00:39:13.583836
 */
 
 //! The keyboard on the conversation's rows: Go to the last message rings the last row, Up moves
@@ -58,7 +58,13 @@ fn component_go_to_the_last_message_rings_the_reply_and_up_moves(cx: &mut TestAp
 fn component_ctrl_c_copies_the_replys_source(cx: &mut TestAppContext) {
     let (view, cx) = exchange(cx);
     last_row(&view, cx);
-    cx.simulate_keystrokes("ctrl-c");
+    // The platform's own copy key: Cmd+C on macOS.
+    let copy = if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    };
+    cx.simulate_keystrokes(copy);
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(REPLY));
 }

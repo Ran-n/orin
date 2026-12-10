@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:26.386240
-//+ Revised: 	2026/11/24 07:47:58.332190
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:26.386240
++ Revised: 	2026/12/10 00:25:14.247805
+*/
 
 //! The Supervisor layout's regions: agents | conversation | review | documents, with the terminal
 //! as a column of its own at the right (the default) or in a drawer.
@@ -170,5 +170,24 @@ impl Arrangement for SupervisorLayout {
 
     fn review_pane_mut(&mut self) -> Option<&mut ReviewPane> {
         Some(&mut self.pane)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RegionId, SHRINK_THEN_HIDE_AGENTS, Squeeze, shrink_then_hide};
+
+    /// The orders are built at compile time; run here, so a change to them is seen.
+    #[test]
+    fn unit_every_region_narrows_before_the_given_one_steps_aside() {
+        let order = shrink_then_hide(RegionId::Documents);
+        assert_eq!(order[..4], SHRINK_THEN_HIDE_AGENTS[..4]);
+        assert_eq!(order[4], Squeeze::Hide(RegionId::Documents));
+        assert_eq!(SHRINK_THEN_HIDE_AGENTS[4], Squeeze::Hide(RegionId::Agents));
+        assert!(
+            order[..4]
+                .iter()
+                .all(|squeeze| matches!(squeeze, Squeeze::Shrink(_)))
+        );
     }
 }

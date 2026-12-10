@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 01:24:47.591288
-+ Revised: 	2026/12/02 16:35:33.930756
++ Revised: 	2026/12/10 00:54:21.179037
 */
 
 //! What the shell does for Accept and Reject, in Changes and on one change in a conversation: it
@@ -160,8 +160,8 @@ fn plain(path: &Path) -> &Path {
 
 #[cfg(test)]
 mod tests {
-    use super::{inside, plain};
-    use std::path::{Path, PathBuf};
+    use super::plain;
+    use std::path::Path;
 
     #[test]
     fn unit_a_canonical_drive_path_matches_the_plain_one() {
@@ -176,8 +176,12 @@ mod tests {
         );
     }
 
+    /// Windows paths: elsewhere `\\?\` and `C:` mean nothing to `Path`.
+    #[cfg(windows)]
     #[test]
     fn regression_a_reported_path_is_found_under_a_canonical_root() {
+        use super::inside;
+        use std::path::PathBuf;
         // As the agent fixture reports it, under the root as the project holds it: the unsaved
         // tab check never matched, and Reject undid a change under a tab's unsaved edits.
         let reported = Path::new(r"C:\Users\Public\orin-tests\.tmp1\fixture\src/main.rs");

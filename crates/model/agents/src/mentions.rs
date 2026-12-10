@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:50.032208
-//+ Revised: 	2026/11/30 05:41:50.032208
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:50.032208
++ Revised: 	2026/12/10 00:35:22.202035
+*/
 
 //! Files and folders mentioned with `@` in a message: found in its text (`@src/app.rs`, or
 //! `@"docs/my notes.md"` for a path with a space), and sent beside it as ACP `resource_link`
@@ -146,5 +146,7 @@ fn encoded(path: &str) -> String {
     out
 }
 
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod tests;

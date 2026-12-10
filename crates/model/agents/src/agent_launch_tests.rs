@@ -1,8 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.205130
-+ Revised: 	2026/12/02 16:35:20.205130
++ Revised: 	2026/12/10 00:19:55.967645
 */
+
+//! How an agent's launch settings shape its command: the variables it starts with, and the
+//! program it starts through.
 
 use super::{Launch, NO_SUCH_PROGRAM};
 use std::{ffi::OsString, path::PathBuf};

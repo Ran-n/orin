@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.109951
-//+ Revised: 	2026/11/30 03:59:39.247560
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.109951
++ Revised: 	2026/12/10 00:31:51.061416
+*/
 
 //! The requests themselves, run one at a time off the window's thread. The worker alone holds the
 //! token: it reads it from the credential store the first time it needs it, keeps it there after
@@ -129,6 +129,8 @@ pub struct Worker {
 mod profile;
 mod requests;
 mod sync;
+#[cfg(test)]
+mod tests;
 
 impl Worker {
     pub fn new(client: AccountClient, store: Arc<dyn CredentialStore>) -> Self {

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 17:01:15.463198
-Revised: 2026/11/26 06:49:01.844273
+Revised: 2026/12/10 00:19:47.188411
 
 Tests for tools/module_docs_check.py. Run: python -m unittest discover -s tools
 """
@@ -55,6 +55,13 @@ class ModuleDocsCheckTests(unittest.TestCase):
         with self.assertLogs("module_docs_check", level="ERROR") as logs:
             self.assertEqual(module_docs_check.check([self.folder]), 1)
         self.assertEqual(len(logs.records), 2)
+
+    def test_a_summary_after_a_block_comment_header_counts(self) -> None:
+        self.write(
+            "lib.rs", "/*\n+ Authors: \tSomeone\n*/\n\n//! What this module does.\n"
+        )
+        self.write("one_line.rs", "/* header */\n//! What this one does.\n")
+        self.assertEqual(module_docs_check.check([self.folder]), 0)
 
     def test_build_output_and_other_files_are_skipped(self) -> None:
         self.write("lib.rs", WITH_SUMMARY)

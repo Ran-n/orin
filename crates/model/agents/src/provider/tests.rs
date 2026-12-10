@@ -1,13 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.067068
-+ Revised: 	2026/12/02 16:35:24.591637
++ Revised: 	2026/12/10 00:35:22.231905
 */
 
 //! Finding each agent's adapter, or `npx` to fetch it, on a search path.
 
 use super::*;
-use std::{ffi::OsString, fs, path::Path};
+use crate::Launch;
+use std::{
+    ffi::{OsStr, OsString},
+    fs,
+    path::Path,
+};
 
 /// A stand-in program named `name` in `directory`; it is never run.
 fn stand_in(directory: &Path, name: &str) {
@@ -129,4 +134,41 @@ fn unit_each_engine_is_found_again_by_its_id_and_named_for_its_models() {
     );
     let names = Provider::ALL.map(Provider::models_name);
     assert_eq!(names, ["Claude", "ChatGPT", "Gemini"]);
+}
+
+#[test]
+fn unit_a_stand_in_is_told_which_engine_it_speaks_for() {
+    let command = Provider::Gemini
+        .stand_in_launched(Path::new("fixture"), &Launch::on_path(None))
+        .unwrap();
+    let told = command
+        .get_envs()
+        .find(|(name, _)| *name == OsStr::new(STAND_IN_ENV))
+        .and_then(|(_, value)| value);
+    assert_eq!(told, Some(OsStr::new("gemini")));
+}
+
+#[test]
+fn unit_a_stand_in_launch_with_a_missing_wrapper_is_refused() {
+    let launch = Launch {
+        wrapper: Some("orin-no-such-wrapper".into()),
+        ..Launch::default()
+    };
+    assert!(
+        Provider::Claude
+            .stand_in_launched(Path::new("fixture"), &launch)
+            .is_err()
+    );
+}
+
+#[test]
+fn unit_an_adapter_fetched_by_npx_starts_as_a_download_and_an_installed_one_does_not() {
+    let directory = tempfile::tempdir().unwrap();
+    stand_in(directory.path(), "npx");
+    let launch = Launch::on_path(Some(&path_of(directory.path())));
+    let (_, source) = Provider::Claude.command_in(&launch).unwrap();
+    assert_eq!(source, AdapterSource::Download);
+    stand_in(directory.path(), "claude-agent-acp");
+    let (_, source) = Provider::Claude.command_in(&launch).unwrap();
+    assert_eq!(source, AdapterSource::Installed);
 }

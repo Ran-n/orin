@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:29.581525
-+ Revised: 	2026/12/02 16:35:23.482748
++ Revised: 	2026/12/10 00:35:22.140979
 */
 
 //! Images are known by their bytes, held to the API's limits, and sent as ACP image blocks.

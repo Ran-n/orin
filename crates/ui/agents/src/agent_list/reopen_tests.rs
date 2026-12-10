@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:04:45.692302
-+ Revised: 	2026/12/02 16:35:28.276876
++ Revised: 	2026/12/10 00:38:53.442113
 */
 
 //! Reopening a closed session from the list: what closing remembers, the 20 kept, the session
@@ -15,6 +15,7 @@ use super::{
 use crate::shell_data::ShellFolder;
 use gpui::{Entity, TestAppContext};
 use orin_agents::{Provider, Reopen, Start};
+use orin_process::background::Workers;
 use std::path::PathBuf;
 
 /// Close the session at `index` after its agent said it is `id` and can be opened again `reopen`.
@@ -64,6 +65,11 @@ fn component_closing_remembers_how_to_open_the_session_again(cx: &mut TestAppCon
 #[gpui::test]
 fn component_the_21st_closed_session_drops_the_oldest(cx: &mut TestAppContext) {
     let shared = shared(Background::Working, cx);
+    // Room for every ending at once: with the usual four, a slow worker refused some closes, and
+    // only the ones it took were remembered.
+    shared.update(cx, |shared, _| {
+        shared.workers = Some(Workers::new(1, MAX_CLOSED + 1).expect("a worker starts"));
+    });
     let list = list_of(0, &shared, cx);
     for round in 0..=MAX_CLOSED {
         list.update(cx, |list, cx| super::session_tests::start(list, 1, cx));

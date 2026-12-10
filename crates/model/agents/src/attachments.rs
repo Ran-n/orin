@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:29.430874
-+ Revised: 	2026/12/02 16:35:23.453530
++ Revised: 	2026/12/10 00:35:22.110643
 */
 
 //! Images sent with a message: which files are images an agent can read, the limits on them, how
@@ -10,6 +10,8 @@
 //! The type is read from the file's first bytes, never its name: a `.png` that holds text would
 //! otherwise reach the agent as a broken image.
 
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod tests;
 
