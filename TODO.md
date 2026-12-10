@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/10 07:41:19.813610
++ Revised: 	2026/12/10 14:11:18.581824
 -->
 
 # TODO
@@ -12,14 +12,13 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **6** | **7** |
+| **5** | **7** |
 
 Next item number: 102
 
 ## Index
 
 - [38. Run the rendered UI tests on Linux and macOS](#38-run-the-rendered-ui-tests-on-linux-and-macos)
-- [60. Run the account service on the owner's home server](#60-run-the-account-service-on-the-owners-home-server)
 - [89. Rerun the idle budgets and the real-input tests on a quiet machine](#89-rerun-the-idle-budgets-and-the-real-input-tests-on-a-quiet-machine)
 - [99. Find why the Git status stayed stale after an outside merge](#99-find-why-the-git-status-stayed-stale-after-an-outside-merge)
 - [100. Find why the chat-window test fails one run in three](#100-find-why-the-chat-window-test-fails-one-run-in-three)
@@ -127,74 +126,6 @@ mouse or keyboard and without showing the window.
 
 ### Done when
 - [ ] The rendered suite passes on Windows, Linux and macOS with reviewed baselines, in CI.
-
-## 60. Run the account service on the owner's home server
-
-**Why:** items 58 and 59 run only on a developer's computer. The owner wants the service on the small home server that
-already runs another one, whose memory must stay free.
-**Goal:** `https://api.orin.breren.com` answers, restarts by itself, is backed up, and stays within a memory budget.
-
-### Behaviour
-- Follows "Adding a service" in the owner's home-server notes (global memory, `reference_pi_server.md`), which also hold
-  the addresses and access. Those never go into either repository.
-- Its own system user, systemd unit, loopback port, PostgreSQL role and database (in the PostgreSQL already running) and
-  backups. Nothing of the other service's is read or changed.
-- `MemoryHigh=64M` and `MemoryMax=96M`, so a leak ends this service and never the neighbour.
-- A nightly dump, the newest 14 kept.
-- Updating is one command, which keeps the previous binary and puts it back when `/healthz` doesn't answer in 30 s.
-
-### Out of scope
-- Other hosts, containers, a staging server, a status page.
-
-### Implementation
-1. `orin-backend/.github/workflows/release.yml`: on a tag, build `aarch64-unknown-linux-musl` and
-   `x86_64-unknown-linux-musl` (static, so they don't depend on the server's libc), named
-   `orin-backend-<version>-linux-<arch>-portable`, with `.b3` and `.minisig`. A server has no window, so no installer and
-   no in-app updater: record that departure from `feedback_build_matrix.md`; step 4 replaces both.
-2. `orin-backend/packaging/linux/orin-backend.service`: `EnvironmentFile` readable only by root and the service's user,
-   the memory limits, `Restart=on-failure`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`,
-   `PrivateTmp=yes`, `RestrictAddressFamilies=AF_INET AF_UNIX`, an empty `CapabilityBoundingSet=`.
-3. `orin-backend/packaging/linux/backup.{service,timer,sh}`: `pg_dump -Fc` of its own database, mode 0600, 14 kept; a failed
-   dump fails the unit, so `systemctl --failed` shows it.
-4. `orin-backend/packaging/linux/deploy.sh`: takes a binary, checks its signature and BLAKE3, installs it beside the old
-   one, switches, waits for `/healthz`, rolls back on failure. The host is an argument, never in the file.
-5. Ask with AskUserQuestion before the first deployment: it makes the service public. Then check the server's free
-   memory and taken ports, and use the first free port from 8090.
-6. Add the hostname to the existing tunnel as the notes describe, validate, restart, and check the neighbour still answers.
-7. Cloudflare: a rate-limiting rule on `/v1/sessions` and `/v1/accounts*`; no caching of `/v1/*`.
-
-### Tests
-- `packaging/linux/test-deploy.sh`, in CI against a scratch folder: installs, rolls back on a failing health check, refuses
-  a wrong signature. `shellcheck` on every script; `systemd-analyze verify` on the units.
-- On the server, results in the reply: register, sign in, upload and delete through the public name; stop PostgreSQL and
-  see 503, start it and see it recover; a reboot brings the service back; a dump restored into a scratch database has
-  the same row counts.
-
-### Docs
-- `orin-backend/docs/deployment.md`, without private details. A line for the service in the owner's home-server notes.
-  Changelog (there): "Deployment scripts for a small Linux server."
-
-### Progress (2026-12-02)
-- Deployed 2026-11-29 (0.1.0, built locally, not from a tag: `orin-backend` has no commits or remotes yet); steps
-  1–6 are in `orin-backend` (`packaging/linux/`, `packaging/cloudflare/worker.js`, `docs/deployment.md`).
-- Checked: `/healthz` 200 through the public name; register, second sign-in, picture upload and read, preferences
-  save, account delete and the dead token's 401, all through the public name; peak resident memory 21 MiB
-  (`VmHWM`) after 3 days, 616 MiB available on the host; nightly dumps present, the newest restored into a scratch
-  database with equal row counts (then dropped); `test-deploy.sh` passes on the server itself (install, upgrade,
-  rollback on a failing health check, refused signature) in a scratch root.
-- 2026-12-10: the tag-built 0.1.0 (`orin-backend` now has public remotes) is deployed. A signed release that never
-  answers (`orin-sign sign-other`) was deployed on purpose: `deploy.sh` exited 1, `current` went back to 0.1.0 and the
-  public `/healthz` kept answering 200. The run showed that the rollback message named the wrong release, which is now
-  fixed and covered in `test-deploy.sh`.
-- Left: step 7's Cloudflare rate-limit rule is unchecked. The PostgreSQL-stop and reboot checks would take down the
-  neighbour too, so they need the owner's go-ahead and a quiet moment.
-
-### Done when
-- [x] `https://api.orin.breren.com/healthz` answers 200 from outside the home network.
-- [x] A day after deployment its resident memory is under 40 MiB and the neighbour has the free memory its notes ask for.
-- [x] A backup was restored, and a rollback was tried.
-- [ ] The Cloudflare rate-limit rule on `/v1/sessions` and `/v1/accounts*` answers 429 past its limit.
-- [ ] With PostgreSQL stopped the service answers 503 and recovers when it starts; after a reboot it runs again.
 
 ## 89. Rerun the idle budgets and the real-input tests on a quiet machine
 

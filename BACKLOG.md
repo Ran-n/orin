@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 17:05:10.685485
-+ Revised: 	2026/12/09 21:38:38.055046
++ Revised: 	2026/12/10 14:11:18.625608
 -->
 
 # Backlog
@@ -13,7 +13,7 @@ against the code as it is then.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **6** | **7** |
+| **5** | **7** |
 
 Next backlog number: 10
 
@@ -126,9 +126,9 @@ Cloudflare nor the service ever sees it. Nothing changes on screen.
 - Sign-in becomes two requests. The server keeps each one's state for a short time, limited in number, and an unknown
   username must get an answer that looks like a real one, so sign-in still doesn't tell who has an account.
 - The service can no longer check the password's length or that it differs from the username: only the app can.
-- The server gains a long-lived secret setup. Losing it locks every account out, so it must be in the backups (item 60).
+- The server gains a long-lived secret setup. Losing it locks every account out, so it must be in the service's nightly backups.
 - Recovery codes are sent today as well; decide whether they go through OPAQUE too.
-- It changes the sign-in routes and the accounts table, so it is cheapest before item 58 is built. Afterwards each account
+- It changes the sign-in routes and the accounts table, and accounts already exist, so each account
   has to send its password once more to move over, or recover.
 - Skipping Cloudflare was considered and not recommended: it needs an open port, which exposes the home address, and loses
   Cloudflare's protection.
