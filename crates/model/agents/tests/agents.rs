@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:23.707470
-+ Revised: 	2026/12/02 16:35:25.356283
++ Revised: 	2026/12/10 11:03:08.415652
 */
 
 //! Agent sessions over a real subprocess speaking ACP: the offline fixture, never a vendor's CLI.
@@ -13,6 +13,8 @@ mod commands;
 mod conversation;
 #[path = "agents/failures.rs"]
 mod failures;
+#[path = "agents/images.rs"]
+mod images;
 #[path = "agents/lifecycle.rs"]
 mod lifecycle;
 #[path = "agents/mentions.rs"]

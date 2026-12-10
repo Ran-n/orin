@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/10 08:14:07.372595
++ Revised: 	2026/12/10 11:05:55.693712
 -->
 
 
@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - An image sent in one chat while another chat closed could stay in memory instead of moving to its file: the closing chat removed the shared images folder the new one had just made
+- Tests: the snapshot test waits for the agent's commands, which arrive after the session is ready, before calling the session idle
 - Tests: the terminal test that types a command beside a running program waits for the shell to finish starting, so a `.bashrc` that runs programs of its own no longer fails it
 
 ## [0.5.0] - 2026-12-10
