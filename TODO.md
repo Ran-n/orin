@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/09 22:53:27.290242
++ Revised: 	2026/12/10 07:41:19.813610
 -->
 
 # TODO
@@ -182,14 +182,19 @@ already runs another one, whose memory must stay free.
   (`VmHWM`) after 3 days, 616 MiB available on the host; nightly dumps present, the newest restored into a scratch
   database with equal row counts (then dropped); `test-deploy.sh` passes on the server itself (install, upgrade,
   rollback on a failing health check, refused signature) in a scratch root.
-- Left: a rollback of the live service waits for the first tag-built release (`orin-sign` signs only Orin's own
-  assets, so a deliberately broken release can't be signed by hand); step 7's Cloudflare rate-limit rule is unchecked; the PostgreSQL-stop and reboot
-  checks would take down the neighbour too, so they need the owner's go-ahead and a quiet moment.
+- 2026-12-10: the tag-built 0.1.0 (`orin-backend` now has public remotes) is deployed. A signed release that never
+  answers (`orin-sign sign-other`) was deployed on purpose: `deploy.sh` exited 1, `current` went back to 0.1.0 and the
+  public `/healthz` kept answering 200. The run showed that the rollback message named the wrong release, which is now
+  fixed and covered in `test-deploy.sh`.
+- Left: step 7's Cloudflare rate-limit rule is unchecked. The PostgreSQL-stop and reboot checks would take down the
+  neighbour too, so they need the owner's go-ahead and a quiet moment.
 
 ### Done when
 - [x] `https://api.orin.breren.com/healthz` answers 200 from outside the home network.
 - [x] A day after deployment its resident memory is under 40 MiB and the neighbour has the free memory its notes ask for.
-- [ ] A backup was restored, and a rollback was tried. (Restore done; live rollback left, see Progress.)
+- [x] A backup was restored, and a rollback was tried.
+- [ ] The Cloudflare rate-limit rule on `/v1/sessions` and `/v1/accounts*` answers 429 past its limit.
+- [ ] With PostgreSQL stopped the service answers 503 and recovers when it starts; after a reboot it runs again.
 
 ## 89. Rerun the idle budgets and the real-input tests on a quiet machine
 
