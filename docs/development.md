@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/10 07:33:26.849112
++ Revised: 	2026/12/10 09:00:32.737303
 -->
 
 
@@ -592,4 +592,9 @@ they do, a stolen key can still sign for them, so ship that release at once.
    (`gh release upload vX.Y.Z *.minisig *.sig`).
 6. Attach the same 36 files (each asset with its `.b3`, `.minisig` and `.sig`) to the GitLab release (`glab release create vX.Y.Z <files>`) and the Codeberg release.
    GitLab must have every asset, `.b3`, `.minisig` and `.sig`: the updater asks it on every check, alongside GitHub.
+   Codeberg is only a mirror the updater never reads, and its file space (1500 MiB, shared by every repository of the
+   account) is nearly full. When it refuses an upload with 413, free Orin's older Codeberg release files, oldest first.
+   Never touch its newest release. Upload what fits, portables first. Never leave a file there without its `.b3`,
+   `.minisig` and `.sig`. End the notes with a line pointing to GitHub and GitLab for the rest. Since 0.5.0, only the
+   three portables fit.
 7. Publish the GitHub draft. Orin's update check only sees published, non-pre-release releases.
