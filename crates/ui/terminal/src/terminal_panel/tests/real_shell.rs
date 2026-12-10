@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 06:49:01.095472
-//+ Revised: 	2026/11/26 07:06:48.831505
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 06:49:01.095472
++ Revised: 	2026/12/10 07:45:15.868455
+*/
 
 //! The terminal with a real shell behind it: replaced and stale shells stop off the UI thread,
 //! and a command is never typed into a program the shell runs.
@@ -80,12 +80,18 @@ fn regression_a_command_is_not_typed_into_a_program_the_shell_runs(cx: &mut Test
             panel.session().cloned().unwrap()
         })
     });
+    // The shell's own start runs programs too (Ubuntu's .bashrc runs dircolors and lesspipe), so
+    // the wait counts only once the line has printed its marker: the shell has started by then.
     let wait: &[u8] = if cfg!(windows) {
-        b"ping -n 30 127.0.0.1 > NUL\r"
+        b"echo ORIN_WAITING & ping -n 30 127.0.0.1 > NUL\r"
     } else {
-        b"sleep 30\r"
+        b"echo ORIN_WAITING; sleep 30\r"
     };
     session.lock().unwrap().write(wait).unwrap();
+    wait_until("the marker prints", || {
+        let text = session.lock().unwrap().snapshot().text;
+        text.lines().any(|line| line.trim() == "ORIN_WAITING")
+    });
     wait_until("the program runs", || {
         !session.lock().unwrap().is_idle().unwrap()
     });

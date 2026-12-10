@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 23:10:24.615685
-+ Revised: 	2026/12/10 00:35:22.171609
++ Revised: 	2026/12/10 08:14:13.278682
 */
 
 //! Where sent images wait while their session is open: `<temp>/orin-<pid>/images/<session>/`,
@@ -26,7 +26,10 @@ use crate::{
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 /// The folder of the process's folder that holds the sessions' images.
@@ -35,6 +38,16 @@ const IMAGES: &str = "images";
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 /// What the sweep calls the folders it deletes, in its log lines.
 const KIND: &str = "image";
+/// Held while a session's folder is made and while a closed session removes the emptied folders
+/// above its own, which all sessions share: unheld, a closing session removed the images folder
+/// another had just made, so that one's folder couldn't be made and its image stayed in memory.
+static SHARED_FOLDERS: Mutex<()> = Mutex::new(());
+
+fn shared_folders() -> std::sync::MutexGuard<'static, ()> {
+    SHARED_FOLDERS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
 
 /// This Orin process's folder in the system's temporary folder.
 pub fn process_folder() -> PathBuf {
@@ -86,6 +99,12 @@ impl ImageFolder {
         &self.folder
     }
 
+    /// Make the folder, and the folders above it that a closing session may be removing.
+    pub(crate) fn create(&self) -> io::Result<()> {
+        let _shared = shared_folders();
+        create_private(&self.folder)
+    }
+
     /// Delete the folder and its images, then the folders above it that are left empty. Failures
     /// are logged: the quit or the next start deletes what is left.
     pub(crate) fn remove(&self) {
@@ -93,6 +112,7 @@ impl ImageFolder {
             tracing::warn!(target: "orin::agents", %error, path = %self.folder.display(), "A closed session's images could not be deleted");
             return;
         }
+        let _shared = shared_folders();
         for parent in &self.parents {
             match fs::remove_dir(parent) {
                 Ok(()) => {}
@@ -136,7 +156,7 @@ impl SessionImages {
     }
 
     fn spill(&mut self, image: &mut ImageAttachment) -> io::Result<()> {
-        create_private(self.folder.path())?;
+        self.folder.create()?;
         self.written += 1;
         let name = format!("{}.{}", self.written, attachments::extension(&image.mime));
         image.spill(&self.folder.path().join(name))

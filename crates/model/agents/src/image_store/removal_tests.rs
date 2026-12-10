@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:31:43.317669
-+ Revised: 	2026/12/10 00:58:33.564112
++ Revised: 	2026/12/10 08:12:54.479886
 */
 
 //! Deleting a session's image folder: the folders above it that go with it, what stays when another
@@ -99,4 +99,37 @@ fn regression_a_dead_processs_folder_that_cannot_be_deleted_is_counted_out_and_k
     let removed = sweep_in(temp.path(), |_| false, KIND).unwrap();
     assert_eq!(removed, 0);
     assert!(dead.is_dir());
+}
+
+#[test]
+fn regression_a_closing_session_does_not_fail_another_s_first_image() {
+    // A session closing removed the shared images folder just after a new session had made it,
+    // so that session's folder couldn't be made and its image stayed in memory.
+    let base = tempfile::tempdir().unwrap();
+    let images = base.path().join("images");
+    let closing = ImageFolder {
+        folder: images.join("closing"),
+        parents: vec![images.clone()],
+    };
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !stop.load(Ordering::Relaxed) {
+                closing.remove();
+            }
+        });
+        for session in 0..2000 {
+            let opening = ImageFolder {
+                folder: images.join(session.to_string()),
+                parents: vec![images.clone()],
+            };
+            let made = opening.create();
+            let _ = fs::remove_dir(opening.path());
+            if let Err(error) = made {
+                stop.store(true, Ordering::Relaxed);
+                panic!("session {session}'s folder wasn't made: {error}");
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+    });
 }
