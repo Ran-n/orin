@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/10 01:04:37.305613
++ Revised: 	2026/12/10 07:33:26.879736
 -->
 
 
@@ -12,6 +12,10 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Added `orin-sign sign-other`, which signs files that aren't Orin's own (the account service's binaries) with the release key, in a form Orin's updater never accepts
 
 ## [0.5.0] - 2026-12-10
 

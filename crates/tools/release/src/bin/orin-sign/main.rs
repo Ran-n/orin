@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/14 12:09:01.976775
-//+ Revised: 	2026/11/25 19:51:02.725553
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/14 12:09:01.976775
++ Revised: 	2026/12/10 07:32:39.002194
+*/
 
 //! Sign release assets, so Orin's updater can tell the maintainer's files from anyone else's.
 //!
@@ -14,6 +14,9 @@
 //! - `orin-sign verify <asset>...` checks both files of each asset against the keys Orin is
 //!   built with.
 //! - `orin-sign keys` prints the keys Orin is built with, as `minisign -P` takes them.
+//! - `orin-sign sign-other <secret-file> <file>...` writes `<file>.minisig` next to each file
+//!   that isn't one of Orin's own assets, such as the account service's binaries, in minisign's
+//!   format with a trusted comment Orin's updater never accepts.
 //!
 //! `<secret-file>` may be `-` for `public` and `sign`, so the key never rests in a file: in a
 //! terminal it is asked for and pasted without being shown (copy it from a password manager);
@@ -22,6 +25,7 @@
 
 mod assets;
 mod keys;
+mod others;
 
 use orin_update::{
     release::UpdateError,
@@ -35,6 +39,7 @@ const USAGE: &str = "Usage:
   orin-sign sign <secret-file> <asset>...
   orin-sign verify <asset>...
   orin-sign keys
+  orin-sign sign-other <secret-file> <file>...
 <secret-file> may be - to paste the key unseen, or to pipe it in.";
 
 fn main() -> ExitCode {
@@ -61,6 +66,10 @@ fn run(arguments: &[&str]) -> Result<(), String> {
             each(assets, |asset| assets::verify_asset(asset, &RELEASE_KEYS))
         }
         ["keys"] => keys::keys(),
+        ["sign-other", secret, files @ ..] if !files.is_empty() => {
+            let secret = keys::read_secret(Path::new(secret))?;
+            each(files, |file| others::sign_other(&secret, file))
+        }
         _ => Err(USAGE.to_owned()),
     }
 }

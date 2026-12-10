@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:38.520496
-//+ Revised: 	2026/11/27 02:04:48.715901
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:38.520496
++ Revised: 	2026/12/10 07:32:39.038959
+*/
 
 //! Signing a release asset, and checking the signatures beside one.
 
@@ -79,7 +79,10 @@ struct Placed {
 /// temporary file in the same folder, and only then renamed into place. A rename that fails takes
 /// back the ones already placed, and puts back the signatures they replaced. The paths placed come
 /// back only once all are, so none is named that a failure then took back.
-fn write_all_beside(asset: &Path, files: [(String, String); 2]) -> Result<Vec<PathBuf>, String> {
+pub(crate) fn write_all_beside(
+    asset: &Path,
+    files: impl IntoIterator<Item = (String, String)>,
+) -> Result<Vec<PathBuf>, String> {
     let staged = files
         .into_iter()
         .map(|(name, text)| stage(asset, &name, &text))

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/09 23:15:41.086205
++ Revised: 	2026/12/10 07:33:26.849112
 -->
 
 
@@ -524,11 +524,14 @@ is a backup. The README publishes both in minisign's form, and a test fails if t
 file: the signing key in the KeePass database used for releases, the backup somewhere separate (another database, or
 offline), so one loss or theft never takes both. Shipped builds only install what one of these keys signed.
 
-`orin-sign` (`cargo run --bin orin-sign --`) has five commands: `keygen <secret-file>` makes a
+`orin-sign` (`cargo run --bin orin-sign --`) has six commands: `keygen <secret-file>` makes a
 key and prints its public half (it never overwrites a file, and on Linux and macOS only you can read the new one), `public <secret-file>` prints it again (in hex, as
 `RELEASE_KEYS` holds it, then as `minisign -P` takes it), `sign <secret-file> <asset>...` writes each
 `<asset>.minisig` and `<asset>.sig`, `verify <asset>...` checks both against `RELEASE_KEYS`, and `keys` prints
 `RELEASE_KEYS` in minisign's form.
+`sign-other <secret-file> <file>...` signs files that aren't Orin's own, such as the account service's binaries: it
+writes only `<file>.minisig`, whose trusted comment starts `orin-file-v1`, so `minisign -Vm <file> -p <key>` accepts it and
+Orin's updater, which wants `orin-release-v2`, never does. It refuses Orin's own asset names and `.b3`, `.minisig` and `.sig` files.
 `<secret-file>` may be `-`, which is how a release is signed, so the key never rests in a file. Run in a terminal,
 `orin-sign` then asks for the key: copy the entry's password in KeePassXC, paste it at the prompt (it isn't shown) and
 press Enter.
