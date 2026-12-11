@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/10 14:11:18.581824
++ Revised: 	2026/12/11 11:35:20.597878
 -->
 
 # TODO
@@ -140,6 +140,14 @@ busy through the whole session, so neither the budgets nor `desktop_real` were r
 threads lifted to normal priority before the process ends, `orin_process::exit`) changes no idle measurement, but a
 `resources` run that timed a quit may now end sooner.
 
+**Progress (2026-12-11):** `desktop_real` passed, all 16 tests, through the scheduled task (deleted afterwards). Its first
+run failed `desktop_real_drop_a_picture_on_the_avatar`, which had never run before. The shell refused its
+`<fixture>/../dropped.png` as an invalid parameter. Once that was fixed, the drag loop, on a thread that never got the
+press, didn't see the release and spun forever. The press now lands on a small window of the dragging thread, as in File
+Explorer, and a drag that doesn't end is cancelled and fails. Left: the budgets, once the machine is quiet. A Python job
+of another project kept it 13–17% busy all morning. The release build needs `GPUI_FXC_PATH` on this computer (SDK
+10.0.22000.0).
+
 ### Behaviour
 - Before measuring, the computer's total CPU stays under 5% for a minute with no build running; until it does, wait.
 - The resource budgets run one at a time on the release build, as in `docs/development.md` › Resource budgets.
@@ -167,7 +175,7 @@ threads lifted to normal priority before the process ends, `orin_process::exit`)
 
 ### Done when
 - [ ] Three runs on a quiet computer have every budget within its limit.
-- [ ] Every `desktop_real` test passes, and the scheduled task is gone.
+- [x] Every `desktop_real` test passes, and the scheduled task is gone.
 
 ---
 
@@ -183,6 +191,8 @@ Control and the Changes view show an old state until something else changes.
 **Goal:** after any outside Git command, Orin's Git status matches `git status` once the changes settle, every time.
 
 **Progress (2026-12-09, evening):** not caught again. The full rendered suite passed (173 tests; only the two idle-CPU budgets failed, for want of the empty-window baseline build, item 89), and `merge_conflicts_are_sent_to_a_new_agent` passed 20 runs in a row with every core kept busy by a scratch `multiprocessing` burner. That loop caught a related shape once in `a_session_is_renamed_from_its_right_click_menu`: after the agent's edit the review listed `src/main.rs` (+3) but its diff stayed "Loading…" for the test's 10 s, with nothing logged after a Git status read. The diff's generation bookkeeping (`crates/ui/project/src/changes/fetch.rs`, `is_change_current` in `crates/ui/workspace/src/event_handling.rs`) reads correctly, so it was either a `git diff` slowed past 10 s by the saturated machine or an answer dropped. Both are now logged at `debug` (`changed files counted` / `changed file diff read` with `elapsed_ms`, and `an outdated answer was dropped` with its kind): loop with `ORIN_LOG=orin=debug` and the burner until it recurs, then read which.
+
+**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
 
 ### Behaviour
 - A merge, commit, checkout or reset run in a terminal outside Orin is reflected in Orin's Git status within the
@@ -245,6 +255,8 @@ error names the request, and find its cause.
 **Progress (2026-12-09, evening):** the five tests that failed under the morning's load passed in the full suite. `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` passed 20 loaded runs in a row (one busy process per core); neither shape came back. A chat window the driver can't read is now logged (`a chat window left out of the state`) instead of silently left out. The same loops caught `editor_ctrl_s_saves_the_edits` once with Enter applied before the typed text (`"
 fn helper() {}fn main…"`): typed characters are posted to the window, while `AppDriver::press` goes through the driver's pipe and can overtake them. Enter and Escape after typed text now go through the window (`AppWindow::enter`/`escape`) in the editor and rename tests.
 
+**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
+
 ### Behaviour
 - A chat window that has opened is in the driver's `chat_windows` state once its agent is ready.
 - Orin answers the driver's first request within its limit on a busy machine, or the limit is shown to be too short.
@@ -271,7 +283,7 @@ fn helper() {}fn main…"`): typed characters are posted to the window, while `A
 
 ### Done when
 - [ ] Each failure's cause is named, with the log that shows it.
-- [ ] 10 loaded runs in a row pass.
+- [x] 10 loaded runs in a row pass.
 
 ## 101. Find why a quit with blocked workers outlived the test driver's limit
 
@@ -287,6 +299,8 @@ The process then lived about 6 s more. The machine was busy with other builds. T
 **Goal:** a quit ends the process within the driver's 10 s on a busy machine, or the blocked work is named and fixed.
 
 **Progress (2026-12-09, evening):** `editor_ctrl_s_saves_the_edits` quit within the driver's limit in 20 loaded runs (every core busy). Not caught again.
+
+**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
 
 ### Behaviour
 - Quitting while a background job or the shell is busy still ends the process promptly: the blocked workers are left
@@ -311,5 +325,5 @@ The process then lived about 6 s more. The machine was busy with other builds. T
 
 ### Done when
 - [ ] What held the process is named, with the log or thread sample that shows it.
-- [ ] 10 loaded runs in a row pass.
+- [x] 10 loaded runs in a row pass.
 
