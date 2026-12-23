@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:14.033526
-+ Revised: 	2026/12/02 16:35:22.264754
++ Revised: 	2026/12/23 19:16:35.841784
 */
 
 //! Accept and Reject on one change in the conversation: the agent makes two changes to
 //! src/main.rs; the second is accepted, the first rejected, and only the first leaves the file.
 
-use super::{capture, has};
+use super::{both_in_diff, capture, has};
 use crate::rendered::driver::AppDriver;
 use anyhow::{Result, ensure};
 use serde_json::Value;
@@ -56,7 +56,9 @@ fn two_changes_in(theme: &str) -> Result<AppDriver> {
     }
     app.agents().make_two_changes()?;
     let state = app.wait_for("each change has its buttons", |state| {
-        has(state, "change-reject-edit-1-0") && has(state, "change-reject-edit-2-0")
+        has(state, "change-reject-edit-1-0")
+            && has(state, "change-reject-edit-2-0")
+            && both_in_diff(state)
     })?;
     capture(&mut app, &state, &format!("change-decision-{theme}-1280"))?;
     Ok(app)
@@ -71,7 +73,7 @@ fn reject_one_change_in(theme: &str) -> Result<()> {
     })?;
     app.click("change-reject-edit-1-0")?;
     let state = app.wait_for("Reject asks first", |state| {
-        has(state, "change-undo-edit-1-0")
+        has(state, "change-undo-edit-1-0") && both_in_diff(state)
     })?;
     capture(
         &mut app,

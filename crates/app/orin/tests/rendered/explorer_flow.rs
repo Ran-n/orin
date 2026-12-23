@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.927945
-//+ Revised: 	2026/11/23 16:00:46.778837
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.927945
++ Revised: 	2026/12/23 19:16:35.895865
+*/
 
 //! Clicking through the review's Files tab, and typing in the terminal.
 
@@ -64,12 +64,13 @@ pub fn terminal_native_input_runs_a_command_and_stop_ends_the_shell() -> Result<
         app.window
             .type_text("prompt $G & cls & echo ORIN_TERMINAL_NATIVE_OK")?;
         app.window.enter()?;
-        app.wait_for("command output", |state| {
-            state["terminal"]["output"].as_str().is_some_and(|output| {
-                output
-                    .lines()
-                    .any(|line| line.trim() == "ORIN_TERMINAL_NATIVE_OK")
-            })
+        app.wait_for("command output beside the files' Git status", |state| {
+            state["git"]["branch"].is_string()
+                && state["terminal"]["output"].as_str().is_some_and(|output| {
+                    output
+                        .lines()
+                        .any(|line| line.trim() == "ORIN_TERMINAL_NATIVE_OK")
+                })
         })?;
         let capture = app.capture_settled()?;
         pixels::assert_real_pixels(&capture)?;

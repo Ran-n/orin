@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 10:02:26.426276
-+ Revised: 	2026/12/02 16:35:22.053706
++ Revised: 	2026/12/23 19:16:35.796412
 */
 
 //! The history button: a session spoken to is recorded in the project's history file; after a
@@ -107,7 +107,9 @@ fn rows(state: &Value) -> usize {
 fn menu(app: &mut AppDriver, theme: &str) -> Result<()> {
     app.wait_for("the history button", |state| has(state, "agent-history"))?;
     app.click("agent-history")?;
-    let state = app.wait_for("three past sessions", |state| rows(state) == 3)?;
+    let state = app.wait_for("three past sessions", |state| {
+        rows(state) == 3 && state["git"]["branch"].is_string()
+    })?;
     capture(app, &state, &format!("agent-history-{theme}-1280"))?;
     // Key presses, as the menu reads them: a posted character only reaches a text field.
     for letter in ["f", "i", "x"] {

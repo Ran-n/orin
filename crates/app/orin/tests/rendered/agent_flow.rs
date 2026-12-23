@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:45:42.007815
-+ Revised: 	2026/12/23 17:25:46.798297
++ Revised: 	2026/12/23 19:16:35.576949
 */
 
 //! Scenarios of an agent session in the window: starting one, its turn, its changes and the list.
@@ -87,6 +87,13 @@ pub(super) fn diff_shown(state: &Value) -> bool {
     state["changes"]["diff_text"]
         .as_str()
         .is_some_and(|diff| diff.contains("Created with Orin"))
+}
+
+/// The same for the fixture's two edits of one file ("edit twice").
+pub(super) fn both_in_diff(state: &Value) -> bool {
+    state["changes"]["diff_text"]
+        .as_str()
+        .is_some_and(|diff| diff.contains("// second change"))
 }
 
 /// The empty column's own launch button starts the agent, like the one in the header.

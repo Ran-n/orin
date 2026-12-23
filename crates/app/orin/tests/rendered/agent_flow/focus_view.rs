@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:19.829700
-+ Revised: 	2026/12/02 16:35:19.829700
++ Revised: 	2026/12/23 19:16:35.729553
 */
 
 //! The focus view: a turn of two edits reads as the message, one "2 steps" line and the reply;
 //! a click on the line opens the turn's steps; in the dark and the light theme.
 
-use super::{capture, has, prompt, session, start_the_agent};
+use super::{both_in_diff, capture, has, prompt, session, start_the_agent};
 use crate::rendered::{driver::AppDriver, fixture::LaunchOptions, privacy};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -52,12 +52,16 @@ pub fn the_focus_view_folds_a_turns_steps() -> Result<()> {
         start_the_agent(&mut app)?;
         prompt(&mut app, "edit twice")?;
         let state = app.wait_for("the turn folded", |state| {
-            session(state).is_some_and(|agent| agent["status"] == "Ready") && has(state, LINE)
+            session(state).is_some_and(|agent| agent["status"] == "Ready")
+                && has(state, LINE)
+                && both_in_diff(state)
         })?;
         anyhow::ensure!(call_rows(&state) == 0, "the calls are folded");
         capture(&mut app, &state, &format!("agent-focus-{theme}-1280"))?;
         app.click(LINE)?;
-        let state = app.wait_for("the steps opened", |state| call_rows(state) > 0)?;
+        let state = app.wait_for("the steps opened", |state| {
+            call_rows(state) > 0 && both_in_diff(state)
+        })?;
         capture(&mut app, &state, &format!("agent-focus-open-{theme}-1280"))?;
         app.shutdown()?;
     }

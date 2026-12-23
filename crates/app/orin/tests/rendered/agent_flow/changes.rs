@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.686244
-+ Revised: 	2026/12/02 16:35:21.989537
++ Revised: 	2026/12/23 19:16:35.637246
 */
 
 //! What the agent changed: once it writes src/main.rs, the review opens on Changes with the
 //! file's counts and diff; Open edits it; another agent has its own list; the shortcuts switch
 //! between Changes and Files; Reject undoes the agent's edit and Accept stages the file.
 
-use super::capture;
+use super::{capture, diff_shown};
 use crate::rendered::driver::AppDriver;
 use anyhow::{Result, ensure};
 use serde_json::Value;
@@ -146,7 +146,9 @@ pub fn accept_and_reject_a_changed_file() -> Result<()> {
             app.settings().choose_theme("light")?;
             app.settings().close()?;
         }
-        let state = app.wait_for("Changes lists the written file", lists_main)?;
+        let state = app.wait_for("Changes lists the written file and its diff", |state| {
+            lists_main(state) && diff_shown(state)
+        })?;
         capture(&mut app, &state, &format!("changes-decision-{theme}-1280"))?;
         app.click("changes-reject")?;
         let state = app.wait_for("Reject asks first", |state| {

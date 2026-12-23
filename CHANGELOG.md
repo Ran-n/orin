@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/23 17:25:45.588657
++ Revised: 	2026/12/23 19:16:35.529248
 -->
 
 
@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tests: the real-input test that drops a picture on the avatar drags as File Explorer does, from a window that got the press, and ends with an error instead of hanging when the drop never comes; a dragged file's path may hold `..`
 - Tests: the snapshot test waits for the agent's commands, which arrive after the session is ready, before calling the session idle
 - Tests: the terminal test that types a command beside a running program waits for the shell to finish starting, so a `.bashrc` that runs programs of its own no longer fails it
+- Tests: the screenshots that show a diff or Git's marks wait until they have arrived, so a busy computer no longer fails them
 
 ## [0.5.0] - 2026-12-10
 
