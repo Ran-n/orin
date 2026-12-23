@@ -1,9 +1,8 @@
 name: Rust checks
 
+# A push to main runs packaging/ci.sh on the maintainer's PC first. GitHub checks pull requests, releases (release.yml
+# calls this file) and any branch started by hand: gh workflow run ci.yml --ref <branch>
 on:
-  push:
-    # A tag's push is checked by release.yml, which calls this workflow.
-    branches: ['**']
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -17,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-latest]
+        # A tag's checks passed on the maintainer's PC (Windows), whose pre-push hook refuses a tag they didn't pass
+        os: ${{ fromJSON(github.ref_type == 'tag' && '["ubuntu-24.04", "macos-latest"]' || '["windows-latest", "ubuntu-24.04", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
@@ -31,16 +31,12 @@ jobs:
           sudo apt-get install --yes pkg-config clang cmake libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev libvulkan1
       - name: Install pinned Rust toolchain
         run: rustup show active-toolchain
-      - name: Format
-        run: cargo fmt --all -- --check
-      - name: Lint
-        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Lint default features
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Format and lint
+        shell: bash
+        run: bash packaging/ci.sh lint
       - name: Test
-        run: cargo test-headless
-      - name: Test native desktop code
-        run: cargo test --locked --workspace --all-features
+        shell: bash
+        run: bash packaging/ci.sh test
       - name: Build native desktop
         run: cargo build --locked --bin orin
       # The same build and test scripts a release runs, on the debug program, so a broken installer is
@@ -65,37 +61,26 @@ jobs:
       - name: Install coverage tool
         if: runner.os == 'Windows'
         run: cargo install cargo-llvm-cov --version 0.9.1 --locked
-      - name: Domain coverage gate
+      - name: Coverage gates, domain and whole application
         if: runner.os == 'Windows'
-        run: cargo coverage
-      - name: Whole application coverage gate
-        if: runner.os == 'Windows'
-        run: cargo coverage-all
+        shell: bash
+        run: bash packaging/ci.sh coverage
 
   scripts:
     name: Scripts and source files
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Source files
-        run: |
-          python3 -m unittest discover -s tools
-          python3 tools/code_size_check.py
-          python3 tools/module_docs_check.py
-      - name: Shell scripts
-        run: |
-          shellcheck -x -P SCRIPTDIR packaging/*.sh packaging/*/*.sh
-          bash packaging/linux/test-install-checks.sh
-      - name: Python scripts
-        run: |
-          pipx run ruff==0.12.3 format --check tools
-          pipx run ruff==0.12.3 check tools
+      - name: Source files, shell and Python scripts
+        run: bash packaging/ci.sh scripts
 
   audit:
     name: Dependency advisories
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -105,4 +90,4 @@ jobs:
       - name: Install dependency audit tool
         run: cargo install cargo-audit --version 0.22.2 --locked
       - name: Audit pinned dependencies
-        run: cargo audit
+        run: bash packaging/ci.sh audit

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/24 00:17:28.061240
++ Revised: 	2026/12/24 01:03:43.434569
 -->
 
 
@@ -12,6 +12,10 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+
+- The checks are one script, `packaging/ci.sh`, run on the PC before each push; GitHub runs it on Windows, Linux and macOS only for pull requests and by hand, and on Linux and macOS for releases
 
 ### Fixed
 

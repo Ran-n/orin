@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/23 23:17:11.307389
++ Revised: 	2026/12/24 01:03:43.505042
 -->
 
 
@@ -196,6 +196,11 @@ so a test can start Orin again still signed in), else in memory.
 | `ORIN_LIVE_AGENT=claude cargo test -p orin-agents --all-features --test agents -- --ignored` | Handshake with a real installed adapter (`claude`, `codex`, or `gemini`); no prompt is sent |
 | `ORIN_LIVE_AGENT=claude cargo test -p orin --all-features --test desktop live_claude_code -- --ignored --test-threads=1` | The agent chat against **your** Claude Code sign-in, with real prompts (a few cents): a dropped picture described, an `@` mention read, the adapter's commands listed and `/compact` run, usage reported, and the session closed and reopened with its messages. Node.js and `claude` must be on `PATH`; the test adds their folder to the app's isolated search path. Its replies can name you (the `/compact` summary names its transcript in your home folder), so this test skips the state's name check and its window refuses every capture. It deletes the transcript Claude Code keeps of its scratch folder under `~/.claude/projects` |
 | `ORIN_LIVE_ACCOUNT=1 cargo test -p orin --all-features --test desktop live_orin_account -- --ignored` | One throw-away account on the live account service (debug build pointed at production): create, sign out and in, delete; nothing is left behind |
+
+`bash packaging/ci.sh` runs the lint, both coverage gates (every test with them), the scripts' checks and `cargo audit`:
+run it before every push to `main`. GitHub ("CI" in this guide) runs the same script on Windows, Linux and macOS, with
+the installers' tests, for pull requests, and on Linux and macOS for releases, not on every push. A change that Linux or macOS could break is
+checked there by hand before the release: `gh workflow run ci.yml --ref <branch>`.
 
 CI also runs `cargo fmt --all -- --check` and clippy twice with `-D warnings`: with `--all-features`, and with the
 default features (`cargo clippy --locked --workspace --all-targets -- -D warnings`), so code that only tests or
@@ -578,7 +583,7 @@ they do, a stolen key can still sign for them, so ship that release at once.
    A budget over its limit stops the release: fix the cause, or change the limit with its rule in
    `crates/app/orin/tests/rendered/resources/budgets.rs` in the same commit.
 3. Push the tag `vX.Y.Z`. [`release.yml`](../.github/workflows/release.yml) fails at once if the tag and `Cargo.toml`
-   disagree, runs all the CI checks, then builds the three targets, each with its installer, and creates a **draft** GitHub release with the 18 files
+   disagree, runs the checks on Linux and macOS (the PC ran them on Windows), then builds the three targets, each with its installer, and creates a **draft** GitHub release with the 18 files
    (nine assets, each with its `.b3`) and that version's changelog section. `tools/draft_release.py` makes it, and refuses a tag that
    already has a release: after a publish job that broke off, delete its draft, then re-run the job. A version with a `-` (`1.2.0-rc.1`) becomes a pre-release.
 4. Download the draft's files and check every one with `b3sum --check <asset>.b3`, then check that each asset is the
