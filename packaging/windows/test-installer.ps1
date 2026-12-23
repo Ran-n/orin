@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $registryPath = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/{' + $AppId + '}_is1'
@@ -26,6 +27,18 @@ $env:ORIN_LOG_DIR = Join-Path $scratch 'logs'
 function Invoke-SetupProcess([string]$Program, [string[]]$Options) {
     $process = Start-Process -FilePath $Program -ArgumentList $Options -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) { throw "$Program failed with exit code $($process.ExitCode)." }
+}
+
+# The icon Explorer shows for a program, as text that can be compared.
+function Get-ProgramIcon([string]$Program) {
+    $icon = [Drawing.Icon]::ExtractAssociatedIcon($Program)
+    $picture = $icon.ToBitmap()
+    $bytes = New-Object IO.MemoryStream
+    try {
+        $picture.Save($bytes, [Drawing.Imaging.ImageFormat]::Png)
+        [Convert]::ToBase64String($bytes.ToArray())
+    }
+    finally { $bytes.Dispose(); $picture.Dispose(); $icon.Dispose() }
 }
 
 # An in-app update swaps the binary and leaves the registration behind; the installed Orin
@@ -84,6 +97,7 @@ try {
     Invoke-SetupProcess $Installer $arguments
     $app = Join-Path $appDirectory 'orin.exe'
     if (!(Test-Path -LiteralPath $app)) { throw 'The installed executable is missing.' }
+    if ((Get-ProgramIcon $Installer) -ne (Get-ProgramIcon $app)) { throw "The installer doesn't have Orin's icon." }
     $registration = Get-ItemProperty -LiteralPath $registryPath
     if ($registration.DisplayName -ne $AppName) { throw 'Uninstall registration is incorrect.' }
     $shell = New-Object -ComObject WScript.Shell
@@ -100,7 +114,7 @@ try {
     Test-VersionShownAfterUpdate $app $registration.DisplayVersion
     Invoke-SetupProcess $Installer $arguments
     Add-UpdateLeftovers
-    Write-Output 'PASS: install, both shortcuts, uninstall registration, installed version, version shown after an update, reinstall'
+    Write-Output 'PASS: install, installer icon, both shortcuts, uninstall registration, installed version, version shown after an update, reinstall'
 }
 catch { $failure = $_ }
 finally { $env:ORIN_LOG_DIR = $previousLogFolder }

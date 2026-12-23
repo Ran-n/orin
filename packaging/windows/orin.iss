@@ -4,6 +4,9 @@
 #ifndef AppBinary
   #error AppBinary is required
 #endif
+#ifndef AppIcon
+  #error AppIcon is required
+#endif
 #ifndef DistDir
   #error DistDir is required
 #endif
@@ -32,6 +35,7 @@ OutputBaseFilename=orin-{#AppVersion}-windows-x86_64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile={#AppIcon}
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\orin.exe
 CloseApplications=yes

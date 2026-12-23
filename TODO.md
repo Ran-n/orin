@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/11 11:35:20.597878
++ Revised: 	2026/12/23 23:17:53.432083
 -->
 
 # TODO
@@ -12,9 +12,9 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **5** | **7** |
+| **6** | **7** |
 
-Next item number: 102
+Next item number: 103
 
 ## Index
 
@@ -23,6 +23,7 @@ Next item number: 102
 - [99. Find why the Git status stayed stale after an outside merge](#99-find-why-the-git-status-stayed-stale-after-an-outside-merge)
 - [100. Find why the chat-window test fails one run in three](#100-find-why-the-chat-window-test-fails-one-run-in-three)
 - [101. Find why a quit with blocked workers outlived the test driver's limit](#101-find-why-a-quit-with-blocked-workers-outlived-the-test-drivers-limit)
+- [102. Show Orin's window only once its first frame is drawn](#102-show-orins-window-only-once-its-first-frame-is-drawn)
 
 ## Adding an item
 
@@ -327,3 +328,45 @@ The process then lived about 6 s more. The machine was busy with other builds. T
 - [ ] What held the process is named, with the log or thread sample that shows it.
 - [x] 10 loaded runs in a row pass.
 
+## 102. Show Orin's window only once its first frame is drawn
+
+**Why:** the first look at 0.6.0 (2026-12-23, release build, `--test-driver`, a `PrintWindow` every 30 ms) caught
+Orin's window all black for 0.13 to 0.14 s before Welcome appeared, in the dark and in the light theme. GPUI 0.2.2 shows
+the window as it creates it (`WindowsWindow::new`, `SetWindowPlacement`), then builds the workspace and draws. That
+run's window is cloaked, so what a person sees in that time isn't measured yet; in the light theme a black flash would
+show most.
+**Goal:** the first thing Orin's window ever shows is its finished first frame, in the theme chosen.
+
+### Behaviour
+- The main window and each chat window appear already drawn, at their remembered place, maximized if they were.
+- The window still takes the keyboard when a person starts Orin, and never in a `--test-driver` run, which stays hidden.
+- If the first frame never comes, the window appears anyway after 2 s, so a failure is never an invisible program.
+
+### Out of scope
+- Start-up time itself (its budget is in `docs/development.md` › Resource budgets).
+- Linux and macOS, unless a capture there shows the same.
+
+### Implementation
+1. Measure first: start the release build with `ORIN_SHOW_TEST_WINDOW=1` when nobody is using the computer, film the
+   screen, and note what shows before the first frame, in the light theme. If nothing does, delete this item.
+2. `crates/ui/workspace/src/window_opening.rs`: cloak the new window (`DWMWA_CLOAK`, as `test_window.rs` does) at the
+   start of the closure both windows open with, beside `settle`, and uncloak it from `window.on_next_frame`, which runs
+   after the first frame is presented. Cloaking keeps GPUI painting, which a window opened with `show: false` doesn't.
+3. The same file: a 2 s timer that uncloaks it if that hasn't happened, and logs an error.
+4. `crates/ui/workspace/src/test_window.rs`: share its `cloak` function, and never uncloak a hidden run's window.
+5. `crates/ui/workspace/src/launch.rs`: check that `cx.activate(true)` still gives the window the keyboard; if a cloaked
+   window can't take it, call it after uncloaking.
+
+### Tests
+- `crates/app/orin/tests/rendered/visibility.rs`: a shown run is uncloaked and its first uncloaked capture isn't black;
+  a hidden run stays cloaked.
+- A unit test of the choice between uncloaking after the frame, after the timer, and never (a hidden run).
+- The start-up budget still passes.
+
+### Docs
+- `docs/design-decisions.md`: why the window is cloaked until its first frame. Changelog: "Fixed the window showing black
+  for a moment while Orin starts".
+
+### Done when
+- [ ] A film of a cold start in the light and the dark theme shows no black frame.
+- [ ] The keyboard works at once after a start, and the tests above pass.

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/23 23:15:04.374506
++ Revised: 	2026/12/23 23:17:11.188612
 -->
 
 
@@ -12,6 +12,10 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed the Windows installer showing a generic icon instead of Orin's acorn
 
 ### Removed
 

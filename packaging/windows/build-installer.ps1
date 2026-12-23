@@ -13,6 +13,10 @@ $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (!$Binary) { $Binary = Join-Path $projectRoot 'target/release/orin.exe' }
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'dist' }
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
+# The installer wears the program's own icon, which the program's build script made beside it.
+$icon = Get-ChildItem -Path (Join-Path (Split-Path $Binary) 'build/orin-*/out/orin.ico') -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime | Select-Object -Last 1
+if (!$icon) { throw "No orin.ico in the build folder beside $Binary. Build Orin with Cargo first and pass the program where Cargo left it." }
 # .NET resolves a relative path against the process's folder, which "cd" doesn't change.
 $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 
@@ -36,7 +40,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Cargo package version.' }
     $version = ($manifest.packages | Where-Object name -EQ 'orin').version
     if (!$version) { throw 'The orin package version is missing.' }
-    $defines = @("/DAppVersion=$version", "/DAppBinary=$Binary", "/DDistDir=$OutputDirectory")
+    $defines = @("/DAppVersion=$version", "/DAppBinary=$Binary", "/DAppIcon=$($icon.FullName)", "/DDistDir=$OutputDirectory")
     if ($AppId) { $defines += "/DAppId={{$AppId}" }
     if ($AppName) { $defines += "/DAppName=$AppName" }
     & $Compiler @defines (Join-Path $PSScriptRoot 'orin.iss')

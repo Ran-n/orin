@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/23 23:15:05.427421
++ Revised: 	2026/12/23 23:17:11.307389
 -->
 
 
@@ -484,7 +484,7 @@ Setup installs to `%LOCALAPPDATA%\Programs\Orin`, with Start menu and optional d
 This writable per-user location also supports the existing in-app updater; after an update, the next start corrects the version in the
 uninstall registration (`orin_update::registration`, tested in `crates/model/update/tests/update_registration.rs` against keys of its own). Settings are preserved on uninstall.
 Run `./packaging/windows/test-installer.ps1 -Installer dist/orin-<version>-windows-x86_64-setup.exe`
-to check installation, both shortcuts, the installed version, the version Windows shows after an update (it makes the
+to check installation, the installer's icon, both shortcuts, the installed version, the version Windows shows after an update (it makes the
 registration stale, starts the installed Orin and waits for it to be corrected), reinstall, and uninstall. The test refuses
 to run over an existing Orin installation or shortcuts and cleans up its temporary installation.
 With Orin installed, build and test an installer with an identity of its own: build the binary with
