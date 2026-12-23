@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:31.878998
++ Revised: 	2026/12/23 17:25:55.430874
 */
 
 //! Window framing: title bar, the layout's regions (or a page), and the status bar.
@@ -16,6 +16,7 @@ mod history_button;
 mod mission_tabs;
 mod open_document;
 mod press;
+mod project_strip;
 mod regions;
 mod review;
 mod sidebar;

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/02 16:35:34.011711
++ Revised: 	2026/12/23 17:26:01.781478
 -->
 
 
@@ -29,6 +29,8 @@ Architecture decision records (ADRs) for Orin. **Accepted** decisions are bindin
 | [013](#adr-013-an-optional-orin-account) | An optional Orin account, never required, its sign-in in the system's credential store | Accepted: built |
 | [014](#adr-014-preferences-follow-the-account) | Preferences follow the account, merged per field | Accepted: built |
 | [015](#adr-015-orin-is-the-agent-the-clis-are-engines) | Orin is the one agent; the CLIs are engines behind its model picker | Accepted: built |
+| [016](#adr-016-chats-outside-a-project-get-their-own-window) | Chats outside a project, each in a window of its own | Accepted: built |
+| [017](#adr-017-several-projects-open-one-shown) | Several projects open with their agents running, one shown at a time | Accepted: built |
 
 ## ADR-001: Rust + GPUI Desktop Application
 
@@ -541,8 +543,8 @@ command-center box, the region toggles the layout has, Accounts and Settings.
   before the components moved into their crates under `crates/ui/` ([ADR-010](#adr-010-the-crates-grouped-by-layer)).
 - Shortcuts that name a region a layout doesn't have (for example Ctrl+B in Mission control) do nothing there, and
   their title-bar buttons are hidden.
-- Real search in the command-center box and several projects in one window are not part of this decision (BACKLOG.md
-  B2, B4). Accepting or rejecting a whole file's changes was built later (Changes' **Accept** and **Reject**), and
+- Real search in the command-center box is not part of this decision (BACKLOG.md B2). Several projects open at once came
+  later ([ADR-017](#adr-017-several-projects-open-one-shown)); two folders in one file tree are BACKLOG.md B4. Accepting or rejecting a whole file's changes was built later (Changes' **Accept** and **Reject**), and
   then one change at a time (**Accept** and **Reject** under each change's diff in the conversation). A change is one
   edit call's diff, the agent's own unit; Orin doesn't split it into hunks, which match nothing the agent can be told
   about.
@@ -774,16 +776,58 @@ project's work, like a new window in a browser.
 - Under the test driver, `ORIN_TEST_CHATS` names the folder chats work in, so tests never write to the user's data
   folder.
 
+## ADR-017: Several Projects Open, One Shown
+
+**Status:** Accepted: built · **Date:** 2026-12-23
+
+### Context
+
+Orin held one project. Opening another stopped the agents and the terminal of the one left, so someone directing agents
+in nine projects still needed nine terminal windows, which is what Orin is meant to replace.
+
+### Decision
+
+- **One window, one project shown, the others running.** Showing another project sets the one left aside: its agents and
+  its shell go on, and come back as they were. The owner chose that both go on, not the agents alone.
+- **The list sits at the top of the agents region**, a row per project with what its agents do, where the user already
+  looks to supervise. Workbench's agents column and Mission control, which don't draw that region, show the same projects
+  as tabs. With one project open nothing is drawn, so Orin looks as it did.
+- **Only the agents and the shell are kept alive.** The file tree, the editor, Git and the watcher serve the project shown
+  and are read again on return. One watcher and one tree keep the memory of nine projects near that of one, and an
+  agent's changes made meanwhile are on disk anyway. That is also why unsaved edits still hold a switch.
+- **The same code serves a project set aside.** The agent list puts that project's state in its own fields for as long as a
+  poll, a start or a history read takes (`AgentList::in_background`), instead of a second path for sessions out of sight.
+  A project keeps the folder generation its sessions started with, so what arrives late reaches the right one.
+- **Its agents are never told of the file open in another project**, nor is that file saved before their messages go out.
+- **After a restart every project is listed and only the last one shown starts its agents** (the owner's choice). Starting
+  all of them would launch up to eight agent processes per project before the user has asked for any.
+- **`open_projects` in the settings** holds each project's path, tabs, expanded folders and scroll places. The paths are
+  this computer's, so it is never synced. The limit is 24 projects, and eight sessions in each.
+
+### Alternatives Not Taken
+
+- **A window per project:** as many windows as terminals, with no single place that says which agent needs the user.
+- **Every project's agents in one list:** rows of nine projects mixed together, and a click that changes the files, Git
+  and the terminal without saying so.
+- **Keeping each project's tree and editor loaded:** memory and file watchers for what nobody is looking at.
+
+### Consequences
+
+- Closing a project is now separate from leaving it. Only closing (and quitting) stops agents, so only closing asks
+  about one that is working.
+- A quit stops every project's sessions and shells, and saves each project's history with its open sessions.
+- Many agents can run at once; each is its own CLI process, and their memory is the user's to spend.
+
 ## Implementation Status of Open Areas
 
 The first implementation settled several areas in code. They can still be revisited; the remaining items are open.
 
 | # | Area | Settled in the current code | Still open |
 | --- | --- | --- | --- |
-| 1 | Agent integration | ACP protocol version 1 over each adapter's standard input and output (`claude-agent-acp`, `codex-acp`, `gemini --acp`), fetched with `npx` when not installed; model, effort, and mode pickers from the agent's config options, the model picker spanning every signed-in engine from a model cache probed at launch ([ADR-015](#adr-015-orin-is-the-agent-the-clis-are-engines)); permission requests answered in the UI; turns can be cancelled; sessions stop with their process tree; closed sessions reopen with ACP `session/load` or `session/resume`, and the sessions open when Orin closes come back with the project | Offline use without a cached adapter; whether Orin should offer file-system access to agents |
+| 1 | Agent integration | ACP protocol version 1 over each adapter's standard input and output (`claude-agent-acp`, `codex-acp`, `gemini --acp`), fetched with `npx` when not installed; model, effort, and mode pickers from the agent's config options, the model picker spanning every signed-in engine from a model cache probed at launch ([ADR-015](#adr-015-orin-is-the-agent-the-clis-are-engines)); permission requests answered in the UI; turns can be cancelled; sessions stop with their process tree; closed sessions reopen with ACP `session/load` or `session/resume`, and the sessions open when Orin closes come back with the project; the agents of every open project go on while another is shown ([ADR-017](#adr-017-several-projects-open-one-shown)) | Offline use without a cached adapter; whether Orin should offer file-system access to agents |
 | 2 | Toolchain and GPUI | Rust 1.95.0 and GPUI 0.2.2, pinned; a Cargo workspace whose model crates don't depend on GPUI ([ADR-010](#adr-010-the-crates-grouped-by-layer)) | Component libraries, if any |
 | 3 | Workspace behavior | Three layouts chosen in Settings › Layout ([ADR-011](#adr-011-three-selectable-layouts)): Supervisor (agents, conversation, review and open documents side by side, each a region of its own) and Workbench (an Explorer, Source Control, editor tabs in up to two groups, an agent column or conversation tabs, a terminal column) and Mission control (an All agents grid of live tiles that answer permission requests, and a tab per opened agent); in each the terminal docks at the bottom or as a column, regions hide, resize and reorder, each layout keeps its own sizes and options, and all of it is remembered; a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting (in the background), and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; ellipsis for long names outside the agent rows and tiles (GPUI 0.2.2 clips them; `theme::ellipsized` is the way round it) |
-| 4 | Terminal | `portable-pty` with a `vt100` screen model (0.18: 0.15.2 overflowed once the scrollback offset passed the screen's row count, and 0.18 bounds it to the history held, so the full 1,000-line history stays reachable with no fork or different crate; Orin also clamps the offset itself. Its `vte` 0.15 drops the text after a character split across two reads when an invalid byte follows, so `crates/model/terminal/src/screen/split_character.rs` holds a cut-off character back until the rest arrives); the shell starts with the project; its whole process tree is stopped on close (on Windows the shell joins its job just after it starts, since `portable-pty` starts it running, so a program it launches in those first moments isn't stopped with it) | Multiple terminals |
+| 4 | Terminal | `portable-pty` with a `vt100` screen model (0.18: 0.15.2 overflowed once the scrollback offset passed the screen's row count, and 0.18 bounds it to the history held, so the full 1,000-line history stays reachable with no fork or different crate; Orin also clamps the offset itself. Its `vte` 0.15 drops the text after a character split across two reads when an invalid byte follows, so `crates/model/terminal/src/screen/split_character.rs` holds a cut-off character back until the rest arrives); the shell starts with the project and goes on while another project is shown; its whole process tree is stopped on close (on Windows the shell joins its job just after it starts, since `portable-pty` starts it running, so a program it launches in those first moments isn't stopped with it) | Multiple terminals |
 | 5 | Data and settings | JSON settings (schema version 3; versions 1 and 2 are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten; the optional Orin account's username is kept there, its token in the system's credential store ([ADR-013](#adr-013-an-optional-orin-account)) | Migrations for future schema versions |
 | 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |

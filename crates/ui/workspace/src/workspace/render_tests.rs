@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:08:36.863042
-+ Revised: 	2026/12/02 16:35:33.866999
++ Revised: 	2026/12/23 17:26:00.578517
 */
 
 //! The whole window drawn headlessly in each layout and option: every region builds and
@@ -28,6 +28,7 @@ mod mission;
 #[cfg(feature = "test-support")]
 mod picker;
 mod places;
+mod projects;
 #[cfg(feature = "test-support")]
 mod recovery;
 mod refused;

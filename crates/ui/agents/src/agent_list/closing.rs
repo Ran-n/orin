@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.329058
-+ Revised: 	2026/12/02 16:35:27.491571
++ Revised: 	2026/12/23 17:25:50.827014
 */
 
 //! Closing a session: it leaves the list and stops on a worker, unless it holds an unsent message.
@@ -68,7 +68,7 @@ impl AgentList {
             Some(folder) => cx.emit(AgentListEvent::ChatEnded(folder.to_owned())),
             None => {
                 let shown = selected_after_close(selected, index, self.project_count());
-                self.edit_settings(cx, |settings| settings.active_session = shown);
+                self.set_active(shown, cx);
             }
         }
         self.changed(cx);

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 19:26:36.120172
-+ Revised: 	2026/12/02 16:35:33.301194
++ Revised: 	2026/12/23 17:25:58.401433
 */
 
 //! A quit within its limit, whatever blocks, and what it leaves stopped and saved.
@@ -31,7 +31,7 @@ pub(super) fn cleanup(folder: &Path) -> Cleanup {
         workers: None,
         watch: None,
         agents: Vec::new(),
-        shell: None,
+        shells: Vec::new(),
         receiver: events::channel().1,
         writer: SettingsWriter::new(SettingsStore::new(folder.join("settings.json"))),
         generation: 1,
@@ -43,7 +43,7 @@ pub(super) fn cleanup(folder: &Path) -> Cleanup {
         relaunch: None,
         images: folder.join("orin-images"),
         chats: Some(folder.join("orin-chats")),
-        history: None,
+        histories: Vec::new(),
     }
 }
 

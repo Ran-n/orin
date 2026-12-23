@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.627474
-//+ Revised: 	2026/11/26 16:03:00.422845
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.627474
++ Revised: 	2026/12/23 17:25:53.722752
+*/
 
 //! The terminal: one shell in the project's folder, started on request or as the project opens,
 //! and drawn in whatever box its parent gives it.
@@ -10,6 +10,7 @@
 //! It is a component of its own, so a layout can show it as a column or a drawer without
 //! changes; the shell only tells it which folder shells start in and which tools they find.
 
+mod aside;
 mod lifecycle;
 mod shell_work;
 #[cfg(all(test, feature = "test-support"))]
@@ -80,6 +81,8 @@ pub struct TerminalPanel {
     folder: Option<ShellFolder>,
     /// The `PATH` shells get, with the user's tool folders.
     tool_path: Option<OsString>,
+    /// The shells of the projects open but not shown.
+    aside: Vec<aside::ShellAside>,
 }
 
 /// What the panel asks of the window around it.
@@ -114,6 +117,7 @@ impl TerminalPanel {
             focus_on_start: true,
             folder: None,
             tool_path,
+            aside: Vec::new(),
         }
     }
 
@@ -125,9 +129,15 @@ impl TerminalPanel {
         }
     }
 
-    /// Where shells start from now on; `None` once the project is closed. A shell still
-    /// starting for an earlier folder is stopped when it arrives.
+    /// Where shells start from now on; `None` once the project is closed. The shell of a project
+    /// set aside comes back with it; one still starting for a closed folder is stopped when it
+    /// arrives.
     pub fn set_folder(&mut self, folder: Option<ShellFolder>) {
+        if let Some(folder) = folder.as_ref().filter(|_| self.folder.is_none())
+            && self.bring_back(folder)
+        {
+            return;
+        }
         if folder != self.folder {
             self.input = None;
         }

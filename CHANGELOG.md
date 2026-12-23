@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/11 08:15:25.504846
++ Revised: 	2026/12/23 17:25:45.588657
 -->
 
 
@@ -16,6 +16,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Added `orin-sign sign-other`, which signs files that aren't Orin's own (the account service's binaries) with the release key, in a form Orin's updater never accepts
+- Added several projects open at once: opening another folder keeps the agents and the terminal of the one you leave running, and a click brings them back as they were
+- Added a Projects list at the top of the agents region (tabs in Workbench's agents column and Mission control) that says what each project's agents are doing and which one needs you; Ctrl+J and the count in the window title cover every open project
+- Added open tabs, expanded folders, scroll places and the selected session remembered per project; after a restart every project is listed, and each brings its sessions back when first shown
+
+### Changed
+
+- Changed opening another folder to no longer stop the agents of the one left, nor ask about a working one; closing a project still does both
+- Changed closing a folder to show the next open project, and Welcome only after the last
 
 ### Fixed
 

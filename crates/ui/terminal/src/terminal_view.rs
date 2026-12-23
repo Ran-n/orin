@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:29:21.390733
-//+ Revised: 	2026/11/26 10:09:44.948425
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:29:21.390733
++ Revised: 	2026/12/23 17:25:54.696725
+*/
 
 //! One shell's screen: what it shows, and the input on its way to it.
 //!
@@ -119,6 +119,12 @@ impl TerminalView {
 
     pub fn running(&self) -> bool {
         self.snapshot.running
+    }
+
+    /// Hand the shell the input it still has to take, for a terminal nobody sees: its screen is
+    /// read once it is shown again.
+    pub(crate) fn poll_unseen(&mut self, cx: &mut Context<Self>) {
+        self.flush_input(cx);
     }
 
     pub fn poll(&mut self, cx: &mut Context<Self>) {

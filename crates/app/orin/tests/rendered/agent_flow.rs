@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:45:42.007815
-+ Revised: 	2026/12/09 16:24:51.748705
++ Revised: 	2026/12/23 17:25:46.798297
 */
 
 //! Scenarios of an agent session in the window: starting one, its turn, its changes and the list.
@@ -30,6 +30,7 @@ mod one_change;
 mod orin;
 mod picker;
 mod pinned;
+mod projects;
 mod queue;
 mod rename;
 mod reopen;
@@ -65,6 +66,7 @@ pub use orin::orin_and_its_grouped_models;
 pub(crate) use orin::{CLAUDE_DEEP, models_read, two_engines};
 pub use picker::*;
 pub use pinned::a_long_reply_keeps_its_message_pinned;
+pub use projects::agents_go_on_in_a_project_not_shown;
 pub use queue::queued_message_goes_out_when_the_turn_ends;
 pub use rename::a_session_is_renamed_from_its_row_menu;
 pub use reopen::a_closed_session_reopens_with_its_conversation;

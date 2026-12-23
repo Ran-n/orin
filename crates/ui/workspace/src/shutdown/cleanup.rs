@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:09:53.388942
-+ Revised: 	2026/12/02 16:35:33.218084
++ Revised: 	2026/12/23 17:25:57.793275
 */
 
 //! Everything a closing window leaves to be stopped and saved, off the UI thread and within one
@@ -32,11 +32,14 @@ use stops::{
     stop_workers, wait_for_install,
 };
 
-/// Write the session history; a failure is logged, since nothing is left to show it.
-fn save_history(history: &orin_agents::history::History) {
-    if let Err(error) = history.save() {
-        let reason = format!("{error:#}");
-        tracing::error!(target: "orin::exit", error = %reason, "session history could not be saved at quit");
+/// Write every project's session history; a failure is logged, since nothing is left to show it,
+/// and doesn't keep the others from being written.
+fn save_histories(histories: &[orin_agents::history::History]) {
+    for history in histories {
+        if let Err(error) = history.save() {
+            let reason = format!("{error:#}");
+            tracing::error!(target: "orin::exit", error = %reason, "session history could not be saved at quit");
+        }
     }
 }
 
@@ -57,7 +60,8 @@ pub struct Cleanup {
     pub workers: Option<Workers>,
     pub watch: Option<ProjectWatch>,
     pub agents: Vec<Arc<Mutex<AgentSession>>>,
-    pub shell: Option<Arc<Mutex<Session>>>,
+    /// Every open project's terminal.
+    pub shells: Vec<Arc<Mutex<Session>>>,
     pub receiver: mpsc::Receiver<Event>,
     pub writer: SettingsWriter,
     /// The number of the final save; newer than any save the workers asked for.
@@ -70,8 +74,8 @@ pub struct Cleanup {
     /// This Orin's folder of chats, each chat's scratch folder in it, deleted once the agents
     /// have stopped; `None` without a data folder, when no chat could start.
     pub chats: Option<PathBuf>,
-    /// The project's session history, with the sessions open now, to bring them back next time.
-    pub history: Option<orin_agents::history::History>,
+    /// Each open project's session history, with its sessions open now, to bring them back next time.
+    pub histories: Vec<orin_agents::history::History>,
 }
 
 impl Cleanup {
@@ -104,10 +108,9 @@ impl Cleanup {
         let images = Step::must_run("sent images", move || remove_images(&images));
         let chats = self.chats.take();
         let chats = chats.map(|chats| Step::must_run("chat folders", move || remove_chats(&chats)));
-        let history = self
-            .history
-            .take()
-            .map(|history| Step::must_run("session history", move || save_history(&history)));
+        let histories = std::mem::take(&mut self.histories);
+        let history = (!histories.is_empty())
+            .then(|| Step::must_run("session history", move || save_histories(&histories)));
         let restart = self.relaunch.take().map(restart);
         let stopped = deadline - SAVE_TIME;
         run_until(stopped, self.stops(stopped));
@@ -157,7 +160,7 @@ impl Cleanup {
             UpdateThread::Installing(_) => None,
         });
         steps.extend(download.map(|thread| Step::new("update download", || join_download(thread))));
-        let shell = self.shell.into_iter();
+        let shell = self.shells.into_iter();
         steps
             .extend(shell.map(|shell| Step::new("terminal", move || stop_shell(&shell, deadline))));
         let agents = self.agents.into_iter();

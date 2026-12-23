@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.732235
-+ Revised: 	2026/12/02 16:35:25.951732
++ Revised: 	2026/12/23 17:25:48.401868
 */
 
 //! Versioned workspace preferences, separate from conversations and credentials.
@@ -12,16 +12,17 @@ mod store;
 pub use model::{
     AGENT_IDS, AccountSettings, AfterRestart, AgentChat, AgentLaunch, AgentsPlacement, Appearance,
     Arrangement, BeforeSend, ContextFrom, ConversationView, DocumentMut, DocumentState,
-    DocumentsState, EditorGroups, EscapeKey, FindSettings, HistoryAge, Keymap, LaunchVariable,
-    Layout, LayoutKind, MAX_ACCOUNT_NAME, MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, MAX_AGENTS,
-    MAX_DISPLAY_NAME, MAX_EXPANDED_FOLDERS, MAX_FIND_QUERY, MAX_KEY_TEXT, MAX_KEYMAP_OVERRIDES,
-    MAX_KEYS_PER_ACTION, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES, MAX_RECENT_PROJECTS,
-    MAX_SCROLLED_FILES, MAX_SYNCED_DOCUMENT, MAX_TERMINAL_HEIGHT, MAX_TOOL_DIRECTORIES,
-    MIN_TERMINAL_HEIGHT, MessageTimes, MissionLayout, NOT_A_NAME, OpenPanels, PATH_REFUSED, Page,
-    PinPrompt, Region, RegionId, ReviewPane, ReviewTab, SCHEMA_VERSION, ScrolledFile, SendKey,
-    SendScroll, SettingsSection, SidebarView, SplitDirection, Squeeze, SupervisorLayout,
-    TERMINAL_HEIGHT, TerminalDock, TerminalState, Theme, Updates, ViewerMode, WidthLimits,
-    WindowPlace, WorkbenchLayout, WorkspaceSettings, name_problem,
+    DocumentsState, EditorGroups, EscapeKey, FindSettings, FolderState, HistoryAge, Keymap,
+    LaunchVariable, Layout, LayoutKind, MAX_ACCOUNT_NAME, MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS,
+    MAX_AGENTS, MAX_DISPLAY_NAME, MAX_EXPANDED_FOLDERS, MAX_FIND_QUERY, MAX_KEY_TEXT,
+    MAX_KEYMAP_OVERRIDES, MAX_KEYS_PER_ACTION, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES,
+    MAX_OPEN_PROJECTS, MAX_RECENT_PROJECTS, MAX_SCROLLED_FILES, MAX_SYNCED_DOCUMENT,
+    MAX_TERMINAL_HEIGHT, MAX_TOOL_DIRECTORIES, MIN_TERMINAL_HEIGHT, MessageTimes, MissionLayout,
+    NOT_A_NAME, OpenPanels, OpenProject, PATH_REFUSED, Page, PinPrompt, Region, RegionId,
+    ReviewPane, ReviewTab, SCHEMA_VERSION, ScrolledFile, SendKey, SendScroll, SettingsSection,
+    SidebarView, SplitDirection, Squeeze, SupervisorLayout, TERMINAL_HEIGHT, TerminalDock,
+    TerminalState, Theme, Updates, ViewerMode, WidthLimits, WindowPlace, WorkbenchLayout,
+    WorkspaceSettings, name_problem,
 };
 pub use store::{SettingsStore, StagedSave};
 

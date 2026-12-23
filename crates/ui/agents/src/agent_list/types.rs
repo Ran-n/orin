@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:53:06.738073
-+ Revised: 	2026/12/02 16:35:28.718559
++ Revised: 	2026/12/23 17:25:52.853315
 */
 
 //! The values the agent list hands out and keeps: its tabs, its pending choices, and the events
@@ -86,6 +86,10 @@ pub enum AgentListEvent {
     ChatStarted(PathBuf),
     /// The chat in this folder ended: its window goes.
     ChatEnded(PathBuf),
+    /// Show this open project in place of the one shown.
+    ShowProject(PathBuf),
+    /// Close this open project.
+    CloseProject(PathBuf),
     /// Bring the window of the chat in this folder to the front.
     ShowChat(PathBuf),
     /// Reject was confirmed on one change in the session with this view: undo it unless an

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.241299
-+ Revised: 	2026/12/09 21:38:27.568967
++ Revised: 	2026/12/23 17:26:01.928308
 -->
 
 
@@ -80,15 +80,37 @@ When no project is open, Orin starts on **Welcome**, like VS Code's start page:
   (the folder itself is not touched). Hover a folder to see its full path.
 - **Get started:** shortcuts to the theme and fonts, the agent accounts, and the layout.
 
-The Orin logo or the box in the middle of the title bar closes the current folder and returns to Welcome.
-**Close Folder** in the project menu (the folder's name at the top left) does the same. Orin stops the folder's terminals and agents,
-clears the active project, and keeps it in Recent. Save or reload unsaved edits before closing or changing folders.
-While an agent is working, Orin asks first: **Stop agents & continue** in the banner leaves the folder. Idle agents and
-the terminal never hold it up. A folder that can't be opened leaves the open one, its agents and its terminal as they were.
+The Orin logo or the box in the middle of the title bar closes the current folder and returns to Welcome, or shows the
+next open project when there are [several](#several-projects-at-once).
+**Close Folder** in the project menu (the folder's name at the top left) does the same. Orin stops the folder's terminal and agents
+and keeps it in Recent. Save or reload unsaved edits before closing or changing folders.
+While an agent of the folder is working, Orin asks before closing it: **Stop agents & continue** in the banner closes the
+folder. Idle agents and the terminal never hold it up. A folder that can't be opened leaves the open one, its agents and its terminal as they were.
 
 Once Orin quits, the status bar says *Stopping sessions and saving workspace…* and the window takes no more input until
 it closes: no key acts and nothing below the title bar answers a press, since nothing typed or pressed then would be kept
 or finished. The title bar still moves, minimises and maximises the window.
+
+## Several Projects at Once
+
+Opening another folder keeps the one you had: its agents and its terminal go on running, and you come back to them as
+they were.
+
+- With two projects or more open, **Projects** at the top of the agents region lists them in the order you opened them.
+  Each row says what that project's agents are doing ("Needs you", "2 working", "Ready", "No agents") with a dot of the
+  same colour, and a second dot marks news you haven't seen. Click a row to show that project; its × closes it.
+- Workbench's agents column and Mission control show the projects as tabs along the top instead, above the sessions' own. The project menu also
+  lists the others, under **Open projects**.
+- Each project keeps its own open files, expanded folders, scroll places and selected session. Its files are read again
+  when you come back, so they show what its agents changed meanwhile.
+- An agent of a project you aren't looking at does all it would otherwise: it takes its queued messages and waits for your
+  answer when it needs one. Ctrl+J goes on to the next project with an agent that needs you, and the count in the window
+  title covers every project.
+- Closing a project stops its agents and its terminal; if one of its agents is working, Orin asks first.
+- After a restart every project is listed, but only the one you last had in front starts its agents. The others say
+  "Not started" and bring their sessions back when you click them.
+- Up to 24 projects can be open, each with up to eight sessions. Unsaved edits have to be saved or reloaded before you
+  show another project.
 
 ## The Workspace
 
@@ -117,7 +139,7 @@ The window has its regions side by side; the conversation takes the width the ot
   (Cmd+Shift+T on macOS) reopens the session closed last, as a new row with its title: the agent replays its
   conversation, shown without times, or, for an agent that can only go on with it, the conversation starts with
   "Continued from an earlier session; its messages aren't shown here". Orin remembers the last 20 sessions closed in
-  the open project while it runs (switching or closing the project forgets them), for agents that can open an earlier
+  each open project while it runs (closing the project forgets them), for agents that can open an earlier
   session; at eight sessions it says to close one first. If the agent no longer has the session, the row says
   "Couldn't reopen this session" and why. The **history** button beside + New agent (a clock, "Past sessions";
   also in the Workbench agents column and Mission control's tab strip) lists this project's past sessions, newest
@@ -125,7 +147,7 @@ The window has its regions side by side; the conversation takes the width the ot
   them by title. A click reopens one the same way (or selects it when it is open), and the × on a row removes it from
   the history only; the agent keeps its copy. Up to 100 are kept per project; sessions not used for 14 days (see
   **Settings › Agents**) leave the list, and one the agent no longer has leaves it when it fails to reopen.
-  **Sessions come back with the project**: when Orin quits (an update's restart included) or you switch or close
+  **Sessions come back with the project**: when Orin quits (an update's restart included) or you close
   the folder, the sessions open in it are remembered, in their order, with the one shown; opening the project again
   reopens them one after another (their rows say "Reopening…" meanwhile) and shows the same one. A session that was
   working or waiting for your answer when Orin closed is asked "Continue where you left off; Orin was restarted in
@@ -133,7 +155,7 @@ The window has its regions side by side; the conversation takes the width the ot
   restart** off, says "Orin restarted during this step. Send a message to go on". A permission request open at
   closing can't be answered afterwards: the agent's turn ended with it. Only sessions you spoke to, of agents that
   can open an earlier session, come back.
-  Ctrl+J goes to the next agent that needs you. While any do, the window title starts with their count, such as
+  Ctrl+J goes to the next agent that needs you, in another open project once none further down does. While any do, the window title starts with their count, such as
   "(1) Orin — my-project". Open chats are listed last, under **Chats**; clicking one brings its window to the front.
 - **Conversation** (centre): the selected session, with its status and **Stop** in the header while it works. It
   reads like Claude Code in VS Code: the agent's steps run down a thin timeline, each with a coloured dot, your
@@ -339,7 +361,7 @@ scrolls to keep the one you are on in view.
 1. **Open a project.** Choose **Open Folder…** on Welcome, a folder under **Recent**, or the project button at the top
    left of the title bar, which lists the recent folders, **Open Folder…** (Ctrl+Shift+O), and **Close Folder**. Orin
    reopens it next time. To switch folders, first save or reload an edited file; until then those entries are
-   disabled and their tooltip says why. A working agent holds the switch until you choose **Stop agents & continue**.
+   disabled and their tooltip says why. The folder you leave [stays open](#several-projects-at-once), its agents running.
 2. **Browse files** in **Files**. Click a folder to expand it and a file to open it in a tab of the documents panel.
    Each file shows an icon for its kind: README, licence, changelog, Git and lock files have their own, and other files
    are marked as code, script, document, config, data, image or archive. Folders such as src, tests, docs and build

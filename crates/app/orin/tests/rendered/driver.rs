@@ -36,6 +36,8 @@ pub use actions::Wait;
 pub(crate) use actions::center_of;
 use leftovers::Leftovers;
 pub use leftovers::processes;
+#[cfg(feature = "agent-fixture")]
+pub use leftovers::{Started, ensure_ended, started_by};
 
 pub struct AppDriver {
     child: Child,

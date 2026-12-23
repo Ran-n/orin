@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:28.747845
++ Revised: 	2026/12/23 17:25:53.220408
 */
 
-//! The agents region: the project's sessions grouped by what they need from the developer (Needs
+//! The agents region: the open projects when there are several, then the shown one's sessions grouped by what they need from the developer (Needs
 //! you, Working, Ready), then the chats, each group under a heading with its count, or a note while
 //! none runs. The selected row is the conversation shown beside it; a chat's row brings its window
 //! to the front.
 
+mod project_row;
 mod row;
 
 use super::{AgentList, order::group_rows, session_name};
@@ -83,17 +84,21 @@ fn heading_color(group: AgentGroup) -> u32 {
 impl Render for AgentList {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drawn = Some(std::time::Instant::now());
-        if self.agents.is_empty() {
+        let projects = self.project_section(cx);
+        if self.agents.is_empty() && projects.is_empty() {
             return theme::column()
                 .child(empty_hint(NO_AGENTS))
                 .into_any_element();
         }
+        let none = self.agents.is_empty().then(|| empty_hint(NO_AGENTS));
         let list = theme::column()
             .id("agent-sessions")
             .flex_1()
             .overflow_y_scroll()
             .pb_1();
         reveals_focus(list, &self.scroll)
+            .children(projects)
+            .children(none)
             .children(self.group_rows(cx))
             .children(self.chat_rows(cx))
             .into_any_element()

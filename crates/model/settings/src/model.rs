@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.872262
-+ Revised: 	2026/12/02 16:35:25.982870
++ Revised: 	2026/12/23 17:25:48.793976
 */
 
 //! Stable schema for workspace choices that survive restarts.
@@ -21,6 +21,7 @@ mod lenient;
 mod migrate;
 mod mission;
 mod newest;
+mod open_projects;
 mod pages;
 mod region;
 mod review_pane;
@@ -51,6 +52,7 @@ pub use find::{FindSettings, MAX_FIND_QUERY};
 pub use keymap::{Keymap, MAX_KEY_TEXT, MAX_KEYMAP_OVERRIDES, MAX_KEYS_PER_ACTION};
 pub use layout::{Layout, LayoutKind, MAX_TERMINAL_HEIGHT, MIN_TERMINAL_HEIGHT, TERMINAL_HEIGHT};
 pub use mission::MissionLayout;
+pub use open_projects::{FolderState, MAX_OPEN_PROJECTS, OpenProject};
 pub use pages::{Page, SettingsSection};
 pub use region::{Region, RegionId, ReviewTab, TerminalDock, WidthLimits};
 pub use review_pane::ReviewPane;

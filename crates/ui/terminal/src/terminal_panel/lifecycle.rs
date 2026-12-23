@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.558702
-//+ Revised: 	2026/11/26 16:03:00.366697
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.558702
++ Revised: 	2026/12/23 17:25:53.867225
+*/
 
 //! Starting, stopping and polling the terminal's shell, and handing it over at project close.
 
@@ -122,6 +122,9 @@ impl TerminalPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let Some(started) = self.give_aside(started, cx) else {
+            return;
+        };
         self.starting = false;
         if !self.is_current_folder(started.generation, cx) {
             return self.start_in_the_folder_open_now(started.result, cx);
@@ -167,10 +170,7 @@ impl TerminalPanel {
 
     /// Show the started shell, with the focus and input it was started for.
     fn show_shell(&mut self, session: Session, window: &mut Window, cx: &mut Context<Self>) {
-        let session = Arc::new(Mutex::new(session));
-        let (handle, controls) = (session.clone(), self.controls.clone());
-        let view = cx.new(|cx| TerminalView::new(handle, controls, INPUT_ID.into(), cx));
-        cx.observe(&view, |_, _, cx| cx.notify()).detach();
+        let ShellTab { view, session } = self.shell_tab(session, cx);
         // A shell started for the project waits, unseen, until the terminal is opened.
         let asked = std::mem::replace(&mut self.focus_on_start, true);
         if asked {
@@ -185,6 +185,15 @@ impl TerminalPanel {
         if asked {
             cx.emit(TerminalEvent::Shown);
         }
+    }
+
+    /// The view of a shell that has started, which the panel redraws with.
+    pub(super) fn shell_tab(&self, session: Session, cx: &mut Context<Self>) -> ShellTab {
+        let session = Arc::new(Mutex::new(session));
+        let (handle, controls) = (session.clone(), self.controls.clone());
+        let view = cx.new(|cx| TerminalView::new(handle, controls, INPUT_ID.into(), cx));
+        cx.observe(&view, |_, _, cx| cx.notify()).detach();
+        ShellTab { view, session }
     }
 
     pub fn stop(&mut self, cx: &mut Context<Self>) {
@@ -208,13 +217,13 @@ impl TerminalPanel {
         if let Some(tab) = &self.shell {
             tab.view.update(cx, |view, cx| view.poll(cx));
         }
+        self.poll_aside(cx);
     }
 
     /// The shell has input waiting to be written.
     pub fn catching_up(&self, cx: &App) -> bool {
-        self.shell
-            .as_ref()
-            .is_some_and(|tab| tab.view.read(cx).catching_up())
+        let mut shells = self.shell.iter().chain(self.shells_aside());
+        shells.any(|tab| tab.view.read(cx).catching_up())
     }
 
     /// Hand the shell's session over to be stopped with the project it belonged to.

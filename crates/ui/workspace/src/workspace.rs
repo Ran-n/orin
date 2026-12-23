@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:27:01.254950
-+ Revised: 	2026/12/02 16:35:33.585466
++ Revised: 	2026/12/23 17:25:58.643845
 */
 
 //! Presentation state and event delivery for one native workspace window.
@@ -14,6 +14,7 @@ mod opening;
 mod project_actions;
 mod project_detach;
 mod project_loading;
+mod projects;
 #[cfg(test)]
 pub(crate) mod render_tests;
 mod review;
@@ -36,8 +37,8 @@ use orin_agents::{Provider, ProviderStatus};
 use orin_settings::{RegionId, SettingsStore, WorkspaceSettings};
 use std::{path::PathBuf, sync::mpsc};
 
-pub use holding::{FolderChange, Held, WorkingAgents};
-pub(crate) use project_detach::{Cleanup, run_cleanup};
+pub use holding::{Held, WorkingAgents};
+pub(crate) use project_detach::CLEANUP_FAILED;
 pub use saving::{SettingsFile, SettingsSaves, SettingsWriter, unread_at_start};
 
 /// Everything resolved before the window opens, handed to the workspace in one piece.
@@ -92,7 +93,7 @@ pub struct Workspace {
     pub quitting: crate::shutdown::Quitting,
     /// What waits for the user to continue from the banner, if anything.
     pub held: Option<Held>,
-    /// What a folder change does about agents in the middle of a turn.
+    /// What closing a project does about its agents in the middle of a turn.
     pub working_agents: WorkingAgents,
     pub sender: EventSender,
     pub receiver: mpsc::Receiver<Event>,

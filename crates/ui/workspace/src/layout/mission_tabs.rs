@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 17:28:12.461584
-+ Revised: 	2026/12/02 16:35:31.980996
++ Revised: 	2026/12/23 17:25:55.774946
 */
 
 //! Mission control's tabs: All agents first, then one tab per agent opened from its tile, its
@@ -70,13 +70,17 @@ impl Workspace {
         }
     }
 
-    /// Drops the tabs of sessions that no longer exist.
+    /// Take the selected agent as seen, so that All agents stays when a project's sessions come.
+    pub(crate) fn stay_on_all_agents(&mut self, cx: &Context<Self>) {
+        self.mission.followed = self.selected_agent(cx);
+    }
+
+    /// Drops the tabs of sessions that no longer exist in any open project.
     fn forget_closed_sessions(&mut self, cx: &Context<Self>) {
         let live: Vec<EntityId> = self
             .agent_list
             .read(cx)
-            .project_sessions()
-            .iter()
+            .every_tab()
             .map(|tab| tab.view.entity_id())
             .collect();
         self.mission.tabs.retain(|agent| live.contains(agent));

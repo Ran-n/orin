@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.422423
-+ Revised: 	2026/12/02 16:35:28.046342
++ Revised: 	2026/12/23 17:25:51.688859
 */
 
 //! The order the project's sessions are listed in: grouped by what they need from the developer,
@@ -53,10 +53,9 @@ impl AgentList {
             .collect()
     }
 
-    /// How many sessions, chats included, are waiting on the developer.
+    /// How many sessions, in every open project and the chats, are waiting on the developer.
     pub fn needing_you(&self, cx: &App) -> usize {
-        self.agents
-            .iter()
+        self.every_tab()
             .filter(|tab| tab.view.read(cx).snapshot.status.group() == AgentGroup::NeedsYou)
             .count()
     }
@@ -74,6 +73,18 @@ impl AgentList {
         if let Some(index) = self.selected_session(cx) {
             window.focus(&self.agents[index].view.read(cx).composer.read(cx).focus);
         }
+    }
+
+    /// Whether a session listed after the selected one needs the developer.
+    pub fn needs_you_further_down(&self, cx: &App) -> bool {
+        let statuses = self.statuses(cx);
+        let order = display_order(&statuses);
+        let selected = self.selected_session(cx);
+        let after = order.iter().position(|index| Some(*index) == selected);
+        order
+            .iter()
+            .skip(after.map_or(0, |place| place + 1))
+            .any(|index| statuses[*index].group() == AgentGroup::NeedsYou)
     }
 
     /// Select the next session that needs the developer, if any does.

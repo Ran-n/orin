@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.570574
-+ Revised: 	2026/12/02 16:35:28.776483
++ Revised: 	2026/12/23 17:25:53.498109
 */
 
 //! One session's row: its status dot (pulsing while it works), its task and agent, one line on
@@ -46,14 +46,34 @@ struct Row {
     unread: bool,
 }
 
+/// Whether a state's dot pulses: while its agent works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pulse {
+    Pulsing,
+    Still,
+}
+
+/// A condition such as "this session works" reads as whether its dot pulses.
+impl From<bool> for Pulse {
+    fn from(works: bool) -> Self {
+        if works { Self::Pulsing } else { Self::Still }
+    }
+}
+
 /// The dot in the status colour; a working session's dot pulses unless motion is reduced.
 fn status_dot(status: AgentStatus) -> AnyElement {
+    let works = status.group() == AgentGroup::Working;
+    state_dot(status_color(status), works.into())
+}
+
+/// A dot in `color`, pulsing unless motion is reduced.
+pub(super) fn state_dot(color: u32, pulse: Pulse) -> AnyElement {
     let dot = div()
         .size(theme::scaled(STATUS_DOT_SIZE))
         .flex_shrink_0()
         .rounded_full()
-        .bg(rgb(status_color(status)));
-    if status.group() != AgentGroup::Working || reduce_motion() {
+        .bg(rgb(color));
+    if pulse == Pulse::Still || reduce_motion() {
         return dot.into_any_element();
     }
     // Stepped, redrawn by the list's pulse timer: an animation would redraw every frame.
@@ -80,7 +100,7 @@ fn row_menu(
 }
 
 /// A row's box, in the colours of the selected row or of the others.
-fn row_box(id: &str, selection: Selection) -> Stateful<Div> {
+pub(super) fn row_box(id: &str, selection: Selection) -> Stateful<Div> {
     let colors = theme::colors();
     theme::row()
         .id(SharedString::from(id.to_owned()))
@@ -98,7 +118,7 @@ fn row_box(id: &str, selection: Selection) -> Stateful<Div> {
 }
 
 /// The row with the keyboard on it: the ring takes its room from the padding, so no row moves.
-fn ringed(row: Stateful<Div>) -> Stateful<Div> {
+pub(super) fn ringed(row: Stateful<Div>) -> Stateful<Div> {
     row.focus(|style| {
         style
             .border_2()

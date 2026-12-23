@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:48.387607
-+ Revised: 	2026/12/02 16:35:26.134429
++ Revised: 	2026/12/23 17:25:49.571048
 */
 
 //! Everything Orin remembers about the workspace between runs.
@@ -13,6 +13,7 @@ use super::{
     agents::DEFAULT_AGENT,
     migrate::{migrate_v1, migrate_v2},
     newest::NewestLimit,
+    open_projects::OpenProject,
     scrolled::ScrolledFile,
 };
 use crate::SettingsError;
@@ -62,6 +63,10 @@ pub struct WorkspaceSettings {
     pub page: Option<Page>,
     /// Absolute paths of recently opened projects, most recent first.
     pub recent_projects: Vec<PathBuf>,
+    /// The projects open at once, in the order they were opened, the one shown included; left out
+    /// of the file while none is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open_projects: Vec<OpenProject>,
     /// Each agent's last chosen session options (model, effort, mode), by provider id and option id.
     /// A newer Orin's agents keep theirs.
     pub agent_options: BTreeMap<String, BTreeMap<String, String>>,
@@ -121,6 +126,7 @@ impl Default for WorkspaceSettings {
             appearance: Appearance::default(),
             page: None,
             recent_projects: Vec::new(),
+            open_projects: Vec::new(),
             agent_options: BTreeMap::new(),
             tool_directories: Vec::new(),
             width: DEFAULT_WIDTH,

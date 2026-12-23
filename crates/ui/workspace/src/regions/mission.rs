@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 17:28:12.548168
-//+ Revised: 	2026/11/23 16:00:49.841722
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 17:28:12.548168
++ Revised: 	2026/12/23 17:25:56.832190
+*/
 
 //! The Mission control layout: a tab strip with All agents (a grid of live tiles) and a tab per
 //! opened agent (its conversation and review, as in Supervisor). The terminal drawer spans the
@@ -52,6 +52,7 @@ impl LayoutStrategy for MissionControl {
             .flex_1()
             .min_h_0()
             .w_full()
+            .children(workspace.project_strip(cx))
             .child(workspace.mission_tab_strip(cx))
             .child(workspace.regions_with_drawer(&spans, None, cx))
             .into_any_element()

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.196850
-+ Revised: 	2026/12/02 16:35:27.194507
++ Revised: 	2026/12/23 17:25:49.742292
 */
 
 //! The agents: every running session, the agents on offer, their sign-ins, and which session is
@@ -38,6 +38,7 @@ mod order;
 mod past_sessions;
 mod preferences;
 mod probing;
+pub mod projects;
 mod pulse;
 pub mod rename;
 #[cfg(all(test, feature = "test-support"))]
@@ -147,6 +148,15 @@ pub struct AgentList {
     held_message: Option<(Provider, String)>,
     /// The sessions with news the user hasn't seen.
     unread: unread::UnreadMarks,
+    /// The projects open but not shown, their sessions running.
+    aside: Vec<projects::SetAside>,
+    /// While work is done for one of them, its selected session (`projects.rs`).
+    background: Option<usize>,
+    /// The generation the window last gave the open folder: a project brought back keeps the one
+    /// its sessions started with.
+    told: Option<u64>,
+    /// The open projects' rows as last looked at, to redraw when one says something else.
+    rows: Vec<projects::ProjectRow>,
 }
 
 impl EventEmitter<AgentListEvent> for AgentList {}
@@ -198,16 +208,26 @@ impl AgentList {
             renaming: None,
             held_message: None,
             unread: Default::default(),
+            aside: Vec::new(),
+            background: None,
+            told: None,
+            rows: Vec::new(),
         }
     }
 
-    /// Where agents start from now on, `None` once the project is closed; a project newly opened
-    /// has its past sessions read.
+    /// Where agents start from now on, `None` once the project is closed. A project set aside
+    /// comes back with its sessions; one newly opened has its past sessions read.
     pub fn open_folder(&mut self, folder: Option<ShellFolder>, cx: &mut gpui::Context<Self>) {
-        let changed =
-            self.folder.as_ref().map(|f| f.generation) != folder.as_ref().map(|f| f.generation);
-        self.set_folder(folder.clone());
-        if changed {
+        let told = folder.as_ref().map(|folder| folder.generation);
+        if self.told == told {
+            return;
+        }
+        self.told = told;
+        let back = folder
+            .as_ref()
+            .is_some_and(|folder| self.bring_back(&folder.root, cx));
+        if !back {
+            self.set_folder(folder.clone());
             self.read_history(folder.as_ref(), cx);
         }
     }
@@ -218,6 +238,7 @@ impl AgentList {
         if generation(&self.folder) != generation(&folder) {
             // The closed sessions belong to the project they were closed in.
             self.closed.forget();
+            self.restore = Default::default();
         }
         self.folder = folder;
     }
@@ -239,11 +260,11 @@ impl AgentList {
     /// chat is never shown here, but in its own window.
     pub fn selected_session(&self, cx: &App) -> Option<usize> {
         let last = self.project_count().checked_sub(1)?;
-        Some(self.settings(cx).active_session.min(last))
+        Some(self.active(cx).min(last))
     }
 
     pub fn select(&mut self, index: usize, cx: &mut gpui::Context<Self>) {
-        self.edit_settings(cx, |settings| settings.active_session = index);
+        self.set_active(index, cx);
         self.follow_unread(cx);
         cx.notify();
     }

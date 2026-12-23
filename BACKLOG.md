@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 17:05:10.685485
-+ Revised: 	2026/12/10 14:11:18.625608
++ Revised: 	2026/12/23 17:25:45.474315
 -->
 
 # Backlog
@@ -20,7 +20,7 @@ Next backlog number: 10
 ## Index
 
 - [B2. Search files, agents and commands from the title bar](#b2-search-files-agents-and-commands-from-the-title-bar)
-- [B4. Open several projects in one window](#b4-open-several-projects-in-one-window)
+- [B4. Show two folders in one file tree](#b4-show-two-folders-in-one-file-tree)
 - [B5. Edit files with Vim keys](#b5-edit-files-with-vim-keys)
 - [B6. Share one list-selection type between the project and settings crates](#b6-share-one-list-selection-type-between-the-project-and-settings-crates)
 - [B7. Sign in without sending the password to the service](#b7-sign-in-without-sending-the-password-to-the-service)
@@ -69,10 +69,11 @@ agents, commands · Ctrl+P".
 - The file list is already loaded lazily by the explorer; a full-project file index would need a walker that
   respects `.gitignore` off the UI thread.
 
-## B4. Open several projects in one window
+## B4. Show two folders in one file tree
 
 **Added:** 2026-11-17
-**Why:** Orin opens one folder per window. The owner's everyday VS Code setup is a multi-root workspace with a
+**Why:** several projects can be open at once ([ADR-017](docs/design-decisions.md#adr-017-several-projects-open-one-shown)),
+but one is shown at a time. The owner's everyday VS Code setup is a multi-root workspace with a
 frontend and a backend repository side by side in one Explorer, with agents working across both.
 **Goal:** add a second folder to the window; Files, Source Control, Changes and the status bar show each folder as
 its own root, and an agent starts in the folder the user picks.

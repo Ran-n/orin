@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:50.111572
-+ Revised: 	2026/12/02 18:04:51.354933
++ Revised: 	2026/12/23 17:25:47.393850
 */
 
 //! Every control the driver reports is really drawn, whole, and not painted over.
@@ -167,6 +167,8 @@ pub(super) fn is_container(id: &str) -> bool {
     region
         || [
             "agent-session-",
+            "project-row-",
+            "project-tab-",
             // A history menu row holds its × to forget it.
             "history-session-",
             "account-card-",

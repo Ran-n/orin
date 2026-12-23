@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:31.411471
-+ Revised: 	2026/12/02 16:35:27.353403
++ Revised: 	2026/12/23 17:25:50.313572
 */
 
 //! What the list tells of all its sessions at once: whether any works or asks for permission, and
@@ -20,9 +20,9 @@ impl AgentList {
             .any(|tab| !tab.view.read(cx).snapshot.pending_permissions.is_empty())
     }
 
-    /// Whether any agent, a chat's included, is in the middle of a turn.
+    /// Whether any agent, in any open project or a chat, is in the middle of a turn.
     pub fn busy(&self, cx: &App) -> bool {
-        self.agents.iter().any(|tab| is_busy(tab, cx))
+        self.every_tab().any(|tab| is_busy(tab, cx))
     }
 
     /// Whether any of the project's agents is in the middle of a turn, which leaving the project
@@ -38,20 +38,23 @@ impl AgentList {
         sessions_of(&project)
     }
 
-    /// Every session, chats' and those a conversation is moving to included.
+    /// Every session of every open project, chats' and those a conversation is moving to included.
     pub fn sessions(&self) -> Vec<Arc<Mutex<AgentSession>>> {
-        sessions_of(&self.agents)
+        sessions_of(self.every_tab())
     }
 }
 
-fn is_busy(tab: &AgentTab, cx: &App) -> bool {
+pub(super) fn is_busy(tab: &AgentTab, cx: &App) -> bool {
     tab.view.read(cx).snapshot.is_busy()
 }
 
 /// The sessions of `tabs`, those a conversation is moving to included.
-fn sessions_of(tabs: &[AgentTab]) -> Vec<Arc<Mutex<AgentSession>>> {
-    let moving = tabs.iter().filter_map(|tab| tab.switch.as_ref());
-    let moving = moving.map(orin_agents::EngineSwitch::session);
-    let shown = tabs.iter().map(|tab| tab.session.clone());
-    shown.chain(moving).collect()
+pub(super) fn sessions_of<'a>(
+    tabs: impl IntoIterator<Item = &'a AgentTab>,
+) -> Vec<Arc<Mutex<AgentSession>>> {
+    let sessions = tabs.into_iter().flat_map(|tab| {
+        let moving = tab.switch.as_ref().map(orin_agents::EngineSwitch::session);
+        std::iter::once(tab.session.clone()).chain(moving)
+    });
+    sessions.collect()
 }

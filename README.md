@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.694237
-+ Revised: 	2026/12/09 23:02:01.389986
++ Revised: 	2026/12/23 17:25:46.323705
 -->
 
 <div align="center">
@@ -45,6 +45,7 @@ If you mostly direct agents, you end up with one terminal per agent, a separate 
 Orin puts the agents in the middle and arranges everything else around supervising them.
 
 - **Supervision first.** Follow, compare, and review several agents' work at once.
+- **All your projects in one window.** Open several folders at once: their agents and terminals go on running while you look at another, and a list says which project needs you.
 - **Vendor-neutral.** You start one agent, Orin, whose model picker lists the models of every agent CLI you are signed in to (Claude Code, Codex, Gemini CLI), so you pick the best model for each task, and can move a conversation to another one mid-way.
 - **Uses the agents you already have.** No model or subscription of its own, and an Orin account is optional: it runs the CLIs you have installed and signed in to.
 - **Everything its own CLI takes.** Paste a screenshot, mention a file with `@`, run the agent's own `/` commands, queue the next message while it works, and see how full its context is.
@@ -62,7 +63,7 @@ moved, resized, and hidden:
 
 | Region | What it's for |
 | --- | --- |
-| **Agents** | Start agents and switch between their sessions, each with a status dot |
+| **Agents** | Switch between your open projects and their agents' sessions, each with a status dot, and start new ones |
 | **Conversation** | Talk to the selected agent, hand it tasks (the open file and the lines you selected go along), and answer its permission requests |
 | **Review** | Browse the project's files with their Git status, and see what the agents changed |
 | **Documents** | Open files beside the review, a tab each: read and edit them, preview Markdown, and inspect unstaged and staged changes; widen them over the conversation when you need room |
@@ -85,7 +86,7 @@ moved, resized, and hidden:
 
 It looks and works like VS Code where that helps: Git decorations in Files, the branch in the status bar, a Welcome page with your recent folders, and a Markdown preview that looks like VS Code's.
 Files refresh when they change on disk, and if a file you are editing changes underneath you, Orin keeps your edits and warns you.
-Orin remembers your layout, theme, fonts, open project, and each agent's model between runs.
+Orin remembers your layout, theme, fonts, open projects, and each agent's model between runs.
 
 ---
 

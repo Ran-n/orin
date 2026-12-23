@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.643898
-+ Revised: 	2026/12/02 16:35:31.917322
++ Revised: 	2026/12/23 17:25:55.626272
 */
 
 //! Agent shortcuts: Ctrl+N starts Orin (or opens + New agent to say why it can't), Ctrl+Shift+N
@@ -75,6 +75,10 @@ impl Workspace {
     fn select_next_needing_you(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.agent_list.read(cx).needing_you(cx) == 0 {
             return;
+        }
+        if let Some(project) = self.project_needing_you_next(cx) {
+            self.leave_page(window, cx);
+            return self.open_project(project, cx);
         }
         self.agent_list
             .update(cx, AgentList::select_next_needing_you);

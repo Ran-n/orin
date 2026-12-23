@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 10:06:17.828002
-+ Revised: 	2026/12/02 19:10:47.909190
++ Revised: 	2026/12/23 17:25:52.183755
 */
 
 //! Bringing back the sessions that were open when Orin last closed the project: their ids, order,
@@ -75,6 +75,15 @@ impl AgentList {
                 interrupted: snapshot.is_busy(),
             });
         }
+        // Those not brought back yet are still open: they come back next time instead.
+        if let Some(waiting) = self
+            .restore
+            .selected
+            .filter(|_| !self.restore.queue.is_empty())
+        {
+            shown = Some(waiting);
+        }
+        sessions.extend(self.restore.queue.iter().map(|(open, _)| open.clone()));
         let mut history = self.history.loaded.as_ref()?.1.clone();
         history.set_open(OpenAtClose {
             sessions,
@@ -99,8 +108,12 @@ impl AgentList {
         self.restore_next(cx);
     }
 
-    /// Start the next session to bring back; once none is left, select the one that was.
+    /// Start the next session to bring back; once none is left, select the one that was. It waits
+    /// for a start under way, which asks again as it ends, and for its project to be shown.
     pub(super) fn restore_next(&mut self, cx: &mut Context<Self>) {
+        if self.launching || self.is_in_background() || self.closing(cx) {
+            return;
+        }
         while let Some((open, record)) = self.restore.queue.pop_front() {
             if self.start_restored(&open, &record, cx) {
                 return;

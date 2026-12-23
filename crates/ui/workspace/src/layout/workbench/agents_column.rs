@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:03:25.045972
-+ Revised: 	2026/12/02 16:35:32.203460
++ Revised: 	2026/12/23 17:25:56.322031
 */
 
 //! Workbench's agents column: one tab per agent and +, then the selected agent's conversation
 //! with its composer at the bottom.
 
 use super::super::{
+    project_strip::tab_bar,
     regions::NEW_AGENT_ID,
     tab_look::{TAB_PADDING, TabState, status_dot, strip_tab_box, tab_name},
     tab_strip::StripTab,
@@ -22,9 +23,10 @@ use crate::{
     menus::{Menu, MenuPress},
     regions::RegionParts,
     shared::SharedAccess,
+    theme,
     workspace::Workspace,
 };
-use gpui::{AnyElement, Context, SharedString, Window, prelude::*};
+use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*};
 
 impl Workspace {
     pub fn agents_column_parts(&self, cx: &Context<Self>) -> RegionParts {
@@ -33,14 +35,19 @@ impl Workspace {
         let tabs = (0..list.project_count())
             .map(|index| self.agent_tab(index, TabState::from(selected == Some(index)), cx))
             .collect();
-        let strip = self.tab_strips.agents.row("agent-tabs", tabs);
+        let sessions = vec![
+            self.tab_strips.agents.row("agent-tabs", tabs),
+            self.new_agent_tab(cx),
+            self.history_button(crate::layout::WORKBENCH_HISTORY_ID, cx),
+        ];
+        let conversation = self.conversation.clone().into_any_element();
+        let (header, body) = match self.project_tabs(cx) {
+            Some(projects) => (vec![projects], under_tabs(sessions, conversation)),
+            None => (sessions, conversation),
+        };
         RegionParts {
-            header: vec![
-                strip,
-                self.new_agent_tab(cx),
-                self.history_button(crate::layout::WORKBENCH_HISTORY_ID, cx),
-            ],
-            body: self.conversation.clone().into_any_element(),
+            header,
+            body,
             panel_ground: false,
         }
     }
@@ -79,6 +86,16 @@ impl Workspace {
 }
 
 /// The press that shows the agent at `index` in its tab, and focuses its composer.
+/// The conversation under its project's session tabs, when the header has the projects'.
+fn under_tabs(sessions: Vec<AnyElement>, conversation: AnyElement) -> AnyElement {
+    let conversation = div().flex().flex_1().min_h_0().w_full().child(conversation);
+    theme::column()
+        .size_full()
+        .child(tab_bar().children(sessions))
+        .child(conversation)
+        .into_any_element()
+}
+
 fn select_agent(
     index: usize,
 ) -> impl Fn(&mut Workspace, &mut Window, &mut Context<Workspace>) + 'static {

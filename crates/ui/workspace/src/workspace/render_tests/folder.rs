@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:22:34.971358
-+ Revised: 	2026/12/02 16:35:33.898123
++ Revised: 	2026/12/23 17:26:00.847408
 */
 
 //! What the tests of an open folder share: a folder with files in it, edits not saved yet, agent
@@ -40,7 +40,10 @@ pub(super) fn open_folder(view: &Entity<Workspace>, folder: &Path, cx: &mut Visu
     let entries = project.list_dir(Path::new("")).expect("its files");
     view.update(cx, |workspace, cx| {
         workspace.shared.update(cx, |shared, _| {
-            shared.settings.project = Some(project.root().to_owned())
+            let root = project.root();
+            shared.settings.project = Some(root.to_owned());
+            let listed = orin_process::launch::native_path(root);
+            shared.settings.keep_project_open(&listed);
         });
         workspace
             .project_model

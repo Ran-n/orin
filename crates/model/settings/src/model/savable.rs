@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 16:51:03.384211
-+ Revised: 	2026/12/02 16:35:26.047894
++ Revised: 	2026/12/23 17:25:49.048811
 */
 
 //! Leaving out of a save what the settings file cannot hold: text past its limit, paths that are
@@ -11,6 +11,7 @@
 
 use super::{
     MAX_FIND_QUERY,
+    open_projects::limit_open_projects,
     scrolled::limit_scrolled,
     workspace::{MAX_AGENT_OPTION_TEXT, MAX_AGENT_OPTIONS, WorkspaceSettings, limit_expanded},
 };
@@ -61,6 +62,7 @@ impl WorkspaceSettings {
         limit_expanded(&mut self.expanded_folders);
         self.scroll_lines.retain(|file| keeps_path(&file.path));
         limit_scrolled(&mut self.scroll_lines);
+        limit_open_projects(&mut self.open_projects);
     }
 }
 

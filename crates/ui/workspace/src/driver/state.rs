@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:40.983223
-+ Revised: 	2026/12/02 16:35:31.703325
++ Revised: 	2026/12/23 17:25:54.942399
 */
 
 //! The window's state as the test driver reads it, one group of fields per concern.
@@ -153,6 +153,9 @@ impl Workspace {
             "agent_drafts": list.agents.iter().map(|tab| draft_state(tab.view.read(cx), cx)).collect::<Vec<_>>(),
             "agent_change_notes": list.agents.iter().map(|tab| tab.view.read(cx).change_notes()).collect::<Vec<_>>(),
             "agent_switching": list.agents.iter().map(|tab| switch_state(tab.view.read(cx))).collect::<Vec<_>>(),
+            "open_projects": list.project_rows(cx).iter().map(|row| json!({
+                "name": row.name, "state": row.state.label(), "unread": row.unread, "shown": row.shown,
+            })).collect::<Vec<_>>(),
             "active_agent": self.settings(cx).active_session,
             "unread_agents": (0..list.agents.len()).filter(|index| list.is_unread(*index)).collect::<Vec<_>>(),
         })

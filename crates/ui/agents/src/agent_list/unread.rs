@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.664172
-+ Revised: 	2026/12/02 16:35:20.664172
++ Revised: 	2026/12/23 17:25:53.116276
 */
 
 //! Sessions with news the user hasn't seen: one becomes unread when, while another is shown, its
@@ -60,6 +60,11 @@ pub fn unread_dot() -> Div {
 const UNREAD_DOT: f32 = 6.0;
 
 impl UnreadMarks {
+    /// Whether any session has news.
+    pub(super) fn any(&self) -> bool {
+        !self.news.is_empty()
+    }
+
     /// Note `session`'s status: news while another session is shown marks it unread.
     fn note(&mut self, session: EntityId, status: AgentStatus) {
         let before = self.statuses.insert(session, status);
@@ -112,8 +117,10 @@ impl AgentList {
     }
 
     fn note_unread(&mut self, cx: &App) {
-        let shown = self
-            .selected_session(cx)
+        let selected = self.selected_session(cx);
+        let shown = selected
+            // Nobody sees the selected session of a project set aside.
+            .filter(|_| !self.is_in_background())
             .map(|index| self.agents[index].view.entity_id());
         self.unread.show(shown);
         let statuses: Vec<(EntityId, AgentStatus)> = self

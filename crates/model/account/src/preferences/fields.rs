@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 03:59:34.193772
-+ Revised: 	2026/12/02 16:35:23.335977
++ Revised: 	2026/12/23 17:25:47.868798
 */
 
 //! Which settings follow the account and which never leave this computer. Every setting is in
@@ -42,7 +42,7 @@ pub const SYNCED_FROM: [&str; 9] = [
 /// What never leaves this computer, as `section` or `section.field` of the settings file: its
 /// projects and paths, its window and regions, what it is doing, the skipped version, the fonts
 /// (the installed families differ per computer) and the account's own bookkeeping.
-pub const NEVER_SYNCED: [&str; 31] = [
+pub const NEVER_SYNCED: [&str; 32] = [
     "schema_version",
     "project",
     "selected_file",
@@ -58,6 +58,7 @@ pub const NEVER_SYNCED: [&str; 31] = [
     "appearance.code_font",
     "page",
     "recent_projects",
+    "open_projects",
     "tool_directories",
     "width",
     "height",
@@ -90,6 +91,7 @@ mod tests {
         // Fill what is left out of the file while empty, so it is listed too.
         settings.tool_directories.push("C:/tools".into());
         settings.keyboard_search = "x".into();
+        settings.open_projects.push(Default::default());
         settings.account.username = Some("x".into());
         settings.chat_window = Some(Default::default());
         settings

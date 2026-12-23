@@ -30,6 +30,63 @@ pub fn processes(image: &str) -> Result<Vec<u32>> {
         .collect())
 }
 
+/// A process as Windows tells it from a later one given the same ID: its ID and when it started.
+#[cfg(feature = "agent-fixture")]
+pub type Started = (u32, String);
+
+/// Every process running, with its parent's ID.
+#[cfg(feature = "agent-fixture")]
+fn running() -> Result<Vec<(Started, u32)>> {
+    const LIST: &str = "Get-CimInstance Win32_Process | ForEach-Object { \
+        \"$($_.ProcessId) $($_.ParentProcessId) $($_.CreationDate.Ticks)\" }";
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", LIST])
+        .output()?;
+    let lines = String::from_utf8_lossy(&output.stdout).into_owned();
+    let read = lines.lines().filter_map(|line| {
+        let mut parts = line.split_whitespace();
+        let (id, parent) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+        Some(((id, parts.next()?.to_owned()), parent))
+    });
+    let all: Vec<_> = read.collect();
+    ensure!(!all.is_empty(), "Windows listed no process");
+    Ok(all)
+}
+
+/// What the process `id` started, and what those started in turn.
+#[cfg(feature = "agent-fixture")]
+pub fn started_by(id: u32) -> Result<Vec<Started>> {
+    let all = running()?;
+    let (mut parents, mut found) = (vec![id], Vec::new());
+    while let Some(parent) = parents.pop() {
+        for (process, _) in all.iter().filter(|(_, of)| *of == parent) {
+            if !found.contains(process) {
+                parents.push(process.0);
+                found.push(process.clone());
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Fails unless every one of `processes` ends within the time killed ones are given.
+#[cfg(feature = "agent-fixture")]
+pub fn ensure_ended(processes: &[Started]) -> Result<()> {
+    let deadline = Instant::now() + KILL_LIMIT;
+    loop {
+        let all = running()?;
+        let left = all
+            .iter()
+            .filter(|(process, _)| processes.contains(process));
+        let left: Vec<u32> = left.map(|(process, _)| process.0).collect();
+        if left.is_empty() {
+            return Ok(());
+        }
+        ensure!(Instant::now() < deadline, "{left:?} still run");
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// Every process of one image, killed when dropped. The image is a copy with a name of its own, so
 /// nothing but the test runs it.
 pub(super) struct Leftovers {

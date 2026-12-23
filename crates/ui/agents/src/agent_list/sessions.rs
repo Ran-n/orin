@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.340627
-+ Revised: 	2026/12/02 16:35:28.532047
++ Revised: 	2026/12/23 17:25:52.498442
 */
 
 //! Starting, following and stopping agent sessions, in the open project or in a chat's own folder.
@@ -71,8 +71,19 @@ impl AgentList {
         self.test_agent.clone().filter(|_| self.stands_in(provider))
     }
 
+    /// A start ended: its session joins the project it was started for, shown or set aside, and
+    /// the next one waiting to be brought back starts.
     pub fn agent_ready(&mut self, started: AgentStarted, cx: &mut Context<Self>) {
         self.launching = false;
+        match self.aside_of(&started.place) {
+            Some(place) => self.in_background(place, cx, |list, cx| list.take_start(started, cx)),
+            None => self.take_start(started, cx),
+        }
+        self.restore_next(cx);
+        cx.notify();
+    }
+
+    fn take_start(&mut self, started: AgentStarted, cx: &mut Context<Self>) {
         let AgentStarted {
             place,
             provider,
@@ -92,11 +103,8 @@ impl AgentList {
             }
         }
         if current {
-            // A start, whatever came of it, lets the next session being brought back start.
             self.restored_start_over();
-            self.restore_next(cx);
         }
-        cx.notify();
     }
 
     /// Whether the place a start was made for is still wanted, and the list is not closing: a
@@ -167,14 +175,24 @@ impl AgentList {
         }
     }
 
-    /// Select the project's session at `index` and have its column shown.
+    /// Select the project's session at `index` and have its column shown, if its project is.
     fn show_project_session(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.edit_settings(cx, |settings| settings.active_session = index);
-        cx.emit(AgentListEvent::Shown);
+        self.set_active(index, cx);
+        if !self.is_in_background() {
+            cx.emit(AgentListEvent::Shown);
+        }
+    }
+
+    /// Collect the news of every open project's sessions and the chats', and do what follows.
+    pub fn poll(&mut self, cx: &mut Context<Self>) {
+        self.poll_sessions(cx);
+        self.for_each_aside(cx, Self::poll_sessions);
+        self.follow_rows(cx);
+        self.keep_pulsing(cx);
     }
 
     /// Collect each session's news, then send or remember the choices that follow from it.
-    pub fn poll(&mut self, cx: &mut Context<Self>) {
+    fn poll_sessions(&mut self, cx: &mut Context<Self>) {
         for tab in &self.agents {
             tab.view.update(cx, |view, cx| view.poll(cx));
         }
@@ -185,7 +203,6 @@ impl AgentList {
         self.record_sessions(cx);
         self.forget_unreopenable(cx);
         self.continue_interrupted(cx);
-        self.keep_pulsing(cx);
     }
 }
 

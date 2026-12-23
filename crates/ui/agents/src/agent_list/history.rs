@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:37:52.079479
-+ Revised: 	2026/12/02 16:35:27.708496
++ Revised: 	2026/12/23 17:25:51.342261
 */
 
 //! The open project's past sessions (the history button): read off the UI thread when the project
@@ -47,6 +47,14 @@ pub struct HistoryState {
 }
 
 impl HistoryState {
+    /// The state another project starts with, its records kept in the same folder.
+    pub(super) fn for_another_project(&self) -> Self {
+        Self {
+            root: self.root.clone(),
+            ..Self::default()
+        }
+    }
+
     /// The project's past sessions, newest first; empty until read.
     pub fn sessions(&self) -> &[SessionRecord] {
         self.loaded
@@ -126,8 +134,22 @@ impl AgentList {
     }
 
     /// The record of the project opened as `generation` was read: kept when that project is
-    /// still open, its sessions past the chosen age left out.
+    /// still open, shown or set aside, its sessions past the chosen age left out.
     pub fn history_read(
+        &mut self,
+        generation: u64,
+        result: anyhow::Result<History>,
+        cx: &mut Context<Self>,
+    ) {
+        match self.aside_with(generation) {
+            Some(place) => self.in_background(place, cx, |list, cx| {
+                list.take_history(generation, result, cx)
+            }),
+            None => self.take_history(generation, result, cx),
+        }
+    }
+
+    fn take_history(
         &mut self,
         generation: u64,
         result: anyhow::Result<History>,

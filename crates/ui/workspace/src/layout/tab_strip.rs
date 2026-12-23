@@ -1,11 +1,11 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:11:28.830929
-//+ Revised: 	2026/11/24 07:50:41.762093
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:11:28.830929
++ Revised: 	2026/12/23 17:25:56.086415
+*/
 
 //! A strip of tabs that scrolls once they no longer fit side by side, in the documents region,
-//! Workbench's groups and agents column, and Mission control. What belongs to the strip as a whole (its … menu, the
+//! Workbench's groups and agents column, Mission control, and the open projects. What belongs to the strip as a whole (its … menu, the
 //! button that starts an agent) is drawn beside it, so no number of tabs pushes that away.
 
 use super::tab_look::TabState;
@@ -45,6 +45,7 @@ pub struct TabStrips {
     pub second_group: TabStrip,
     pub mission: TabStrip,
     pub agents: TabStrip,
+    pub projects: TabStrip,
 }
 
 impl TabStrip {

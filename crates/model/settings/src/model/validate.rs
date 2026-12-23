@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:48.257037
-+ Revised: 	2026/12/02 16:35:26.077136
++ Revised: 	2026/12/23 17:25:49.354568
 */
 
 //! Checks that settings read from disk are ones Orin could have written.
@@ -9,6 +9,7 @@
 use super::{
     Appearance, MAX_FIND_QUERY, SCHEMA_VERSION,
     agents::is_known,
+    open_projects::{MAX_OPEN_PROJECTS, OpenProject},
     savable::{is_option_text, path_fits},
     updates::MAX_VERSION_TEXT,
     workspace::{
@@ -40,6 +41,7 @@ impl WorkspaceSettings {
         self.validate_appearance()?;
         self.validate_paths()?;
         self.validate_recent()?;
+        self.validate_open_projects()?;
         self.validate_agent_options()?;
         self.validate_updates()?;
         self.validate_tools()?;
@@ -126,6 +128,13 @@ impl WorkspaceSettings {
         Ok(())
     }
 
+    fn validate_open_projects(&self) -> Result<(), SettingsError> {
+        let open = &self.open_projects;
+        let valid = open.len() <= MAX_OPEN_PROJECTS && open.iter().all(OpenProject::is_valid);
+        ensure!(valid, "open projects");
+        Ok(())
+    }
+
     fn validate_recent(&self) -> Result<(), SettingsError> {
         let recent = &self.recent_projects;
         let valid = recent.len() <= MAX_RECENT_PROJECTS
@@ -195,7 +204,7 @@ impl WorkspaceSettings {
     }
 }
 
-fn is_relative(path: &Path) -> bool {
+pub(super) fn is_relative(path: &Path) -> bool {
     path.components()
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
 }

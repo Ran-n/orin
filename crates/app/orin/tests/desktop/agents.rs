@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 17:20:02.701739
-+ Revised: 	2026/12/09 16:24:51.647440
++ Revised: 	2026/12/23 17:25:46.606104
 */
 
 //! The rendered flows that drive an agent: the fixture stands in for Claude, so prompts,
@@ -266,4 +266,10 @@ fn review_shortcuts_switch_between_changes_and_files() -> Result<()> {
 #[ignore = "live: uses your Claude Code sign-in and sends real prompts; set ORIN_LIVE_AGENT=claude"]
 fn live_claude_code_session_takes_every_feature() -> Result<()> {
     rendered::agent_flow::a_live_claude_code_session_takes_every_feature()
+}
+
+#[test]
+#[ignore = "requires an interactive Windows desktop and native GPU rendering"]
+fn agents_go_on_in_a_project_that_is_not_shown() -> Result<()> {
+    rendered::agent_flow::agents_go_on_in_a_project_not_shown()
 }

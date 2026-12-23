@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 06:40:48.251132
-//+ Revised: 	2026/11/24 06:40:48.251132
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 06:40:48.251132
++ Revised: 	2026/12/23 17:26:01.182873
+*/
 
 //! Folder changes while the workers take no more jobs.
 
 use super::open;
-use crate::workspace::{FolderChange, WorkingAgents};
+use crate::workspace::{WorkingAgents, holding::FolderChange};
 use gpui::TestAppContext;
 use orin_settings::WorkspaceSettings;
 use std::{path::PathBuf, sync::mpsc, thread, time::Duration};

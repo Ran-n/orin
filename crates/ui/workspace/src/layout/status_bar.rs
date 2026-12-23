@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:42.992847
-//+ Revised: 	2026/11/26 19:08:25.573830
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:42.992847
++ Revised: 	2026/12/23 17:25:55.900184
+*/
 
 //! The status bar along the bottom of the window.
 
@@ -123,7 +123,7 @@ impl Workspace {
     }
 
     fn session_count(&self, cx: &App) -> String {
-        match self.agent_list.read(cx).agents.len() {
+        match self.agent_list.read(cx).every_tab().count() {
             1 => "1 agent".to_owned(),
             count => format!("{count} agents"),
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:33.188306
++ Revised: 	2026/12/23 17:25:57.310915
 */
 
 //! One cleanup path for window close, shortcuts, and the native test driver.
@@ -187,9 +187,9 @@ impl Workspace {
         let last_sync = self
             .orin_account
             .update(cx, |account, cx| account.last_sync(cx));
-        let history = self
+        let histories = self
             .agent_list
-            .update(cx, |list, cx| list.history_at_close(cx));
+            .update(cx, |list, cx| list.histories_at_close(cx));
         Cleanup {
             download,
             account: self
@@ -199,7 +199,7 @@ impl Workspace {
             workers,
             watch: self.project_model.update(cx, |model, _| model.watch.take()),
             agents: self.agent_list.read(cx).sessions_for_quitting(),
-            shell: self.terminal.read(cx).session().cloned(),
+            shells: self.terminal.read(cx).sessions(),
             receiver: std::mem::replace(&mut self.receiver, crate::events::channel().1),
             writer: self.settings_writer(),
             generation: self.next_settings_generation(),
@@ -208,7 +208,7 @@ impl Workspace {
             relaunch: self.relaunch_request(cx),
             images: orin_agents::image_store::process_folder(),
             chats: self.agent_list.read(cx).chats_of_this_run(),
-            history,
+            histories,
         }
     }
 

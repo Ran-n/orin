@@ -1,10 +1,10 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:18.927361
-//+ Revised: 	2026/11/25 19:51:10.839203
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:18.927361
++ Revised: 	2026/12/23 17:25:56.587419
+*/
 
-//! The title bar's project menu: the recent folders, Open Folder… and Close Folder.
+//! The title bar's project menu: the other open projects, the recent folders, Open Folder… and Close Folder.
 
 use super::entry::{Entry, Item};
 use crate::{controls::Availability, keymap, shared::SharedAccess, workspace::Workspace};
@@ -32,6 +32,26 @@ fn recent_item(
     )
 }
 
+/// An open project that isn't the one shown.
+fn open_project_item(
+    index: usize,
+    path: &Path,
+    openable: Availability,
+    blocked: Option<&'static str>,
+) -> Entry {
+    let show = path.to_path_buf();
+    let item = Item::new(
+        format!("project-menu-show-{index}"),
+        folder_name(path),
+        move |view, _, cx| view.open_project(show.clone(), cx),
+    );
+    Entry::Item(
+        item.detail(path.parent().map(|parent| parent.display().to_string()))
+            .enabled(openable)
+            .tooltip(blocked),
+    )
+}
+
 fn folder_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -42,7 +62,8 @@ impl Workspace {
     pub(super) fn project_entries(&self, cx: &App) -> Vec<Entry> {
         let openable = Availability::from(self.can_open_project(cx));
         let blocked = self.project_switch_blocked(cx);
-        let mut entries = self.recent_entries(openable, blocked, cx);
+        let mut entries = self.open_entries(openable, blocked, cx);
+        entries.extend(self.recent_entries(openable, blocked, cx));
         entries.extend(self.folder_actions(openable, blocked, cx));
         entries
     }
@@ -56,7 +77,9 @@ impl Workspace {
     ) -> Vec<Entry> {
         let mut entries = vec![Entry::Item(Self::open_item(openable, blocked, cx))];
         if self.project_model.read(cx).project.is_some() {
-            entries.push(Entry::Item(Self::close_item(openable, blocked)));
+            let blocked = self.project_close_blocked(cx);
+            let closable = Availability::from(blocked.is_none());
+            entries.push(Entry::Item(Self::close_item(closable, blocked)));
         }
         entries
     }
@@ -78,19 +101,44 @@ impl Workspace {
         .tooltip(blocked)
     }
 
-    /// The recent folders, under a label, when there are any.
+    /// The open projects besides the one shown, under a label, when there are any.
+    fn open_entries(
+        &self,
+        openable: Availability,
+        blocked: Option<&'static str>,
+        cx: &App,
+    ) -> Vec<Entry> {
+        let open = self.settings(cx).open_projects.iter().enumerate();
+        let others: Vec<Entry> = open
+            .filter(|(_, project)| !self.is_open(&project.path, cx))
+            .map(|(index, project)| open_project_item(index, &project.path, openable, blocked))
+            .collect();
+        if others.is_empty() {
+            return others;
+        }
+        let label = std::iter::once(Entry::Label("Open projects".into()));
+        label.chain(others).chain([Entry::Separator]).collect()
+    }
+
+    /// The recent folders not listed as open already, under a label, when there are any.
     fn recent_entries(
         &self,
         openable: Availability,
         blocked: Option<&'static str>,
         cx: &App,
     ) -> Vec<Entry> {
-        let recent = &self.settings(cx).recent_projects;
+        let settings = self.settings(cx);
+        let recent: Vec<(usize, &std::path::PathBuf)> = settings
+            .recent_projects
+            .iter()
+            .enumerate()
+            .filter(|(_, path)| self.is_open(path, cx) || !settings.is_project_open(path))
+            .collect();
         if recent.is_empty() {
             return Vec::new();
         }
         let mut entries = vec![Entry::Label("Recent".into())];
-        entries.extend(recent.iter().enumerate().map(|(index, path)| {
+        entries.extend(recent.into_iter().map(|(index, path)| {
             if self.is_open(path, cx) {
                 return recent_item(index, path, Availability::Disabled, Some(ALREADY_OPEN));
             }

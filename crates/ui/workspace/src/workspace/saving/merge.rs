@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 18:18:26.230468
-//+ Revised: 	2026/11/25 19:51:12.833194
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 18:18:26.230468
++ Revised: 	2026/12/23 17:26:01.437644
+*/
 
 //! Laying this session over a settings file that was repaired while Orin ran.
 
@@ -24,6 +24,7 @@ pub(super) fn session_over_stored(
 /// Copies what this session has open, and where its window is, over the stored preferences.
 fn lay_session_over(stored: &mut WorkspaceSettings, session: &WorkspaceSettings) {
     stored.project.clone_from(&session.project);
+    stored.open_projects.clone_from(&session.open_projects);
     stored.selected_file.clone_from(&session.selected_file);
     stored.viewer_mode = session.viewer_mode;
     stored.editor_cursor = session.editor_cursor;

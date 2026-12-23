@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 13:47:19.974721
-+ Revised: 	2026/12/02 16:35:22.554810
++ Revised: 	2026/12/23 18:38:39.282642
 */
 
 //! Starting the app again with the settings an earlier run saved.
@@ -9,16 +9,20 @@
 use super::AppDriver;
 use crate::rendered::{fixture::LaunchOptions, privacy};
 use anyhow::Result;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::fs;
 
 impl AppDriver {
     /// Start again on the project with `saved` as the settings file, as the next run would.
     pub fn restart_with(saved: &Value) -> Result<Self> {
         let scratch = privacy::scratch()?;
+        // The project is made anew in another folder; the old one isn't open beside it.
+        let mut saved = saved.clone();
+        saved["project"] = json!(scratch.path().join("fixture"));
+        saved["open_projects"] = json!([]);
         fs::write(
             scratch.path().join("settings.json"),
-            serde_json::to_string(saved)?,
+            serde_json::to_string(&saved)?,
         )?;
         let options = LaunchOptions {
             open_project: true,

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:35.337106
-//+ Revised: 	2026/11/24 07:51:58.191690
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:35.337106
++ Revised: 	2026/12/23 17:26:01.021840
+*/
 
 //! Opening and closing folders: one that can't be opened costs nothing, edits and working agents
 //! hold a switch, and what followed the old folder's agents sees them go.
@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     shared::SharedAccess,
-    workspace::{FolderChange, Held, Workspace},
+    workspace::{Held, Workspace, holding::FolderChange},
 };
 use gpui::{Entity, TestAppContext, VisualTestContext, point, px};
 use orin_agents::AgentStatus;
@@ -84,7 +84,10 @@ fn component_a_folder_that_opens_takes_the_place_of_the_open_one(cx: &mut TestAp
     answer_until(&view, cx, |_, model| !model.loading);
     assert_eq!(root(&view, cx), root_of(other.path()));
     view.read_with(cx, |workspace, cx| {
-        assert!(workspace.agent_list.read(cx).agents.is_empty(), "stopped");
+        assert!(
+            workspace.agent_list.read(cx).agents.is_empty(),
+            "not its own"
+        );
         assert_eq!(workspace.settings(cx).page, None);
         assert_eq!(workspace.settings(cx).project, root_of(other.path()));
     });
@@ -135,7 +138,7 @@ fn regression_a_working_agent_holds_the_switch_until_the_user_continues(cx: &mut
 }
 
 #[gpui::test]
-fn regression_an_agent_that_starts_working_while_a_folder_loads_holds_it(cx: &mut TestAppContext) {
+fn component_an_agent_working_while_a_folder_loads_goes_on(cx: &mut TestAppContext) {
     let (view, cx, _store) = open(WorkspaceSettings::default(), cx);
     let (files, other) = (folder(), folder());
     open_folder(&view, files.path(), cx);
@@ -145,15 +148,11 @@ fn regression_an_agent_that_starts_working_while_a_folder_loads_holds_it(cx: &mu
     });
     add_agent(&view, AgentStatus::Working, cx);
     answer_until(&view, cx, |_, model| !model.loading);
-    assert_eq!(root(&view, cx), root_of(files.path()));
-    view.update(cx, |workspace, cx| {
-        let Some(Held::FolderChange(change)) = workspace.held.clone() else {
-            panic!("the switch waits");
-        };
-        workspace.stop_agents_and_change(change, cx);
-    });
-    answer_until(&view, cx, |_, model| !model.loading);
     assert_eq!(root(&view, cx), root_of(other.path()));
+    view.read_with(cx, |workspace, cx| {
+        assert_eq!(workspace.held, None, "nothing to ask");
+        assert!(workspace.agent_list.read(cx).busy(cx), "it still works");
+    });
 }
 
 #[gpui::test]

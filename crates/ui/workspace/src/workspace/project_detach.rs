@@ -1,13 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:44.635478
-+ Revised: 	2026/12/02 16:35:33.838793
++ Revised: 	2026/12/23 17:26:00.282834
 */
 
 //! Taking the project out of the window, and stopping what belonged to it.
 
 use crate::{
-    code_view::CodeView, project_model::ProjectModel, shared::SharedAccess, workspace::Workspace,
+    code_view::CodeView,
+    events::{Event, EventSender},
+    project_model::ProjectModel,
+    shared::SharedAccess,
+    workspace::Workspace,
 };
 use gpui::{App, Context, Point};
 use orin_agents::AgentSession;
@@ -17,6 +21,7 @@ use orin_settings::Page;
 use orin_terminal::Session;
 use std::{
     io,
+    path::Path,
     sync::{Arc, Mutex},
 };
 
@@ -36,6 +41,21 @@ pub(crate) fn run_cleanup(cleanup: Cleanup) -> io::Result<()> {
     outcome("project cleanup", cleanup)
         .map_err(io::Error::other)
         .flatten()
+}
+
+pub(crate) const CLEANUP_FAILED: &str =
+    "The previous sessions could not stop cleanly. Close Orin before starting more work.";
+
+/// Stops what belonged to a project just closed; a session that would not stop is shown.
+pub(super) fn report_cleanup(cleanup: Cleanup, sender: &EventSender) {
+    let Err(error) = run_cleanup(cleanup) else {
+        return;
+    };
+    tracing::error!(%error, "Project cleanup failed");
+    let failed = Event::Stopped(Err(CLEANUP_FAILED.into()));
+    if sender.send(failed).is_err() {
+        tracing::debug!(target: "orin::project", "Workspace closed during project cleanup");
+    }
 }
 
 /// What a closed project leaves running, to be stopped off the UI thread.
@@ -119,6 +139,23 @@ impl Workspace {
         };
         self.forget_project(cx);
         self.changed(cx);
+        Box::new(move || detached.stop())
+    }
+
+    /// Take out what the project at `path`, set aside, left running, and return what stops it.
+    pub(super) fn detach_aside(&mut self, path: &Path, cx: &mut Context<Self>) -> Cleanup {
+        let (agents, history) = self
+            .agent_list
+            .update(cx, |list, cx| list.detach_aside(path, cx));
+        let detached = Detached {
+            history,
+            agents,
+            shell: self
+                .terminal
+                .update(cx, |terminal, _| terminal.detach_aside(path)),
+            // It was not watched while it wasn't shown.
+            watch: None,
+        };
         Box::new(move || detached.stop())
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:33.813292
++ Revised: 	2026/12/23 17:25:59.927150
 */
 
 //! Opening and closing the project folder, away from the UI thread.
@@ -89,8 +89,8 @@ impl Workspace {
             Some("Orin is closing.")
         } else if self.editor_busy(cx) {
             Some("Save or reload the edited file before changing projects.")
-        } else if self.project_model.read(cx).loading || self.agent_list.read(cx).launching {
-            Some("Wait for the current folder or session to finish opening.")
+        } else if self.project_model.read(cx).loading {
+            Some("Wait for the current folder to finish opening.")
         } else {
             None
         }
@@ -103,7 +103,13 @@ impl Workspace {
 
     /// Show why the folder can't change now; `true` when it can't.
     fn refuse_project_change(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(reason) = self.project_switch_blocked(cx) else {
+        let reason = self.project_switch_blocked(cx).map(str::to_owned);
+        self.refuse_with(reason, cx)
+    }
+
+    /// Show `reason`, when there is one; `true` when there is.
+    fn refuse_with(&mut self, reason: Option<String>, cx: &mut Context<Self>) -> bool {
+        let Some(reason) = reason else {
             return false;
         };
         tracing::info!(target: "orin::project", reason, "Project change refused");
@@ -120,19 +126,17 @@ impl Workspace {
         self.request_folder_change(FolderChange::Close, cx);
     }
 
-    /// Change the folder unless something blocks it; a working agent holds it until the user
-    /// continues from the banner, since its turn would be lost.
+    /// Change the folder unless something blocks it. Closing a project with a working agent waits
+    /// until the user continues from the banner, since its turn would be lost.
     pub(super) fn request_folder_change(&mut self, change: FolderChange, cx: &mut Context<Self>) {
-        if self.refuse_project_change(cx) {
-            self.working_agents = WorkingAgents::Hold;
+        let agents = std::mem::replace(&mut self.working_agents, WorkingAgents::Hold);
+        if self.refuse_with(self.change_blocked(&change, cx), cx) {
             return;
         }
         if matches!(&change, FolderChange::Open(path) if self.is_open(path, cx)) {
-            self.working_agents = WorkingAgents::Hold;
             return self.keep_folder(cx);
         }
-        let hold = self.working_agents == WorkingAgents::Hold;
-        if hold && self.agent_list.read(cx).project_busy(cx) {
+        if agents == WorkingAgents::Hold && self.cuts_off_work(&change, cx) {
             self.hold(Held::FolderChange(change), cx);
         } else {
             self.change_folder(change, cx);
@@ -156,15 +160,13 @@ impl Workspace {
     fn change_folder(&mut self, change: FolderChange, cx: &mut Context<Self>) {
         match change {
             FolderChange::Open(path) => self.start_loading(path, cx),
-            FolderChange::Close => {
-                self.working_agents = WorkingAgents::Hold;
-                self.start_closing(cx);
-            }
+            FolderChange::Close => self.close_shown(cx),
+            FolderChange::CloseAside(path) => self.close_aside(&path, cx),
         }
         cx.notify();
     }
 
-    fn start_loading(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(super) fn start_loading(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         // The notice that nothing is being saved outlives opening a folder.
         if self.settings_file.writable() {
             self.clear_error(cx);
@@ -175,14 +177,12 @@ impl Workspace {
         if loading {
             self.set_loading(LoadState::Loading, cx);
         } else {
-            // The agents chosen to be stopped were for this change, not for the next one.
-            self.working_agents = WorkingAgents::Hold;
             self.set_loading(LoadState::Ready, cx);
         }
     }
 
-    fn start_closing(&mut self, cx: &mut Context<Self>) {
-        let cleanup = self.detach_project(cx);
+    /// The last open project was taken out of the window: stop what `cleanup` holds of it.
+    pub(super) fn close_last(&mut self, cleanup: Cleanup, cx: &mut Context<Self>) {
         let sender = self.sender.clone();
         let generation = self.project_model.read(cx).generation;
         self.set_loading(LoadState::Loading, cx);

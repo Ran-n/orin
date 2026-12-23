@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:34.821389
-+ Revised: 	2026/12/02 16:35:28.620013
++ Revised: 	2026/12/23 17:25:52.670281
 */
 
 //! A session's tab: the conversation view it is shown as, and how the list follows that view.
@@ -63,6 +63,12 @@ impl AgentList {
         }
     }
 
+    /// Whether the conversation `view` is apart from the project shown: a chat's, or one of a
+    /// project set aside.
+    fn is_apart(&self, view: gpui::EntityId) -> bool {
+        self.is_chat_view(view) || self.is_aside(view)
+    }
+
     /// The controls a tab's view records into: the main window's, or a chat window's own.
     fn tab_controls(&self, place: &Workplace) -> Controls {
         match place {
@@ -74,22 +80,28 @@ impl AgentList {
     /// Redraw when the conversation changes, and pass on the files it asks to show and the changes
     /// it asks to undo; a chat has no project, so no file of one to show, and undoes its own.
     fn follow(view: &Entity<AgentView>, cx: &mut Context<Self>) {
-        cx.observe(view, |_, _, cx| cx.notify()).detach();
+        cx.observe(view, |list, view, cx| {
+            // Nothing drawn shows a project set aside but its row, which `poll` follows.
+            if !list.is_aside(view.entity_id()) {
+                cx.notify();
+            }
+        })
+        .detach();
         cx.subscribe(view, |list, view, action, cx| match action {
             AgentAction::RetrySwitch(target) => list.retry_switch(view.entity_id(), target, cx),
-            // A chat has no project documents to save first.
-            AgentAction::SaveBeforeSend if list.is_chat_view(view.entity_id()) => {
+            // Neither a chat nor a project set aside has a document open to save first.
+            AgentAction::SaveBeforeSend if list.is_apart(view.entity_id()) => {
                 view.update(cx, |view, cx| view.saves_done(cx));
             }
             AgentAction::SaveBeforeSend => {
                 cx.emit(AgentListEvent::SaveBeforeSend(view.entity_id()))
             }
-            // A chat's files are open in no tab, so nothing can stand in the way of an undo.
-            AgentAction::UndoChange(undo) if list.is_chat_view(view.entity_id()) => {
+            // Nor files open in a tab, so nothing can stand in the way of an undo.
+            AgentAction::UndoChange(undo) if list.is_apart(view.entity_id()) => {
                 view.update(cx, |view, cx| view.undo_change(undo.key.clone(), cx));
             }
-            _ if list.is_chat_view(view.entity_id()) => {
-                tracing::debug!(target: "orin::agents", "a chat's file link was left alone");
+            _ if list.is_apart(view.entity_id()) => {
+                tracing::debug!(target: "orin::agents", "a file of no project shown was left alone");
             }
             AgentAction::UndoChange(undo) => cx.emit(AgentListEvent::UndoChange {
                 session: view.entity_id(),

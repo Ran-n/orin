@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:30.115484
-+ Revised: 	2026/12/02 16:35:33.757966
++ Revised: 	2026/12/23 17:25:59.000124
 */
 
 //! What the shell tells its components about the window, and what it does when they ask.
@@ -130,6 +130,8 @@ impl Workspace {
             AgentListEvent::OpenSettings(section) => self.open_settings(*section, window, cx),
             AgentListEvent::ChatStarted(folder) => self.chat_started(folder.clone(), cx),
             AgentListEvent::ChatEnded(folder) => self.chat_ended(folder, cx),
+            AgentListEvent::ShowProject(path) => self.open_project(path.clone(), cx),
+            AgentListEvent::CloseProject(path) => self.close_project_at(path, cx),
             AgentListEvent::ShowChat(folder) => self.show_chat(folder, cx),
             AgentListEvent::UndoChange { session, undo } => {
                 self.undo_one_change(*session, undo.clone(), cx)

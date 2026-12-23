@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 09:27:57.202376
-//+ Revised: 	2026/11/23 11:00:24.141638
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 09:27:57.202376
++ Revised: 	2026/12/23 17:25:51.929598
+*/
 
 //! The working dot's pulse, in steps: eight opacities over a 1.4 s cycle, each held until a timer
 //! redraws the list. A GPUI animation would ask for a frame on every refresh of the display (144
@@ -74,8 +74,7 @@ impl AgentList {
     fn pulsing(&self, cx: &Context<Self>) -> bool {
         !reduce_motion()
             && self
-                .agents
-                .iter()
+                .every_tab()
                 .any(|tab| tab.view.read(cx).snapshot.status.group() == AgentGroup::Working)
     }
 

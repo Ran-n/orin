@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.474854
-+ Revised: 	2026/12/02 16:35:21.474854
++ Revised: 	2026/12/23 17:26:01.611506
 */
 
 //! Saving the open documents before a message goes to an agent (Settings › Agents › Save open
@@ -46,6 +46,10 @@ impl Workspace {
 
     /// The session `session` holds a message: save what needs saving, then let it go.
     pub(crate) fn save_before_send(&mut self, session: EntityId, cx: &mut Context<Self>) {
+        if self.agent_list.read(cx).is_aside(session) {
+            // Its project was left meanwhile: what the editor shows now is another's.
+            return self.tell_session(session, Ok(()), cx);
+        }
         let mut saving = Vec::new();
         for group in GROUPS {
             match self.prepare_group(group, cx) {
@@ -139,13 +143,7 @@ impl Workspace {
         outcome: Result<(), String>,
         cx: &mut Context<Self>,
     ) {
-        let list = self.agent_list.read(cx);
-        let Some(view) = list
-            .agents
-            .iter()
-            .find(|tab| tab.view.entity_id() == session)
-            .map(|tab| tab.view.clone())
-        else {
+        let Some(view) = self.agent_list.read(cx).view_of(session) else {
             tracing::debug!(target: "orin::agents", "a session closed while its message waited");
             return;
         };

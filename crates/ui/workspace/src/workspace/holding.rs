@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:03:03.978204
-+ Revised: 	2026/12/02 16:35:33.786088
++ Revised: 	2026/12/23 17:25:59.403129
 */
 
-//! What waits for the user to say go on: quitting with unsaved edits, or leaving a folder whose
+//! What waits for the user to say go on: quitting with unsaved edits, or closing a project whose
 //! agents are in the middle of a turn. The error banner says what holds it up and offers the way
 //! on; once the message is gone, so is the offer.
 
@@ -18,19 +18,20 @@ const UNSAVED_EDITS: &str =
 const SAVING: &str =
     "Orin closes once the file is saved. Choose Discard & close to close without waiting.";
 const WORKING_AGENTS: &str =
-    "An agent is working. Wait for it, or choose Stop agents & continue to leave the folder.";
+    "An agent is working. Wait for it, or choose Stop agents & continue to close the project.";
 
-/// A folder to open in place of the open one, or the open one to close.
+/// A project to show in place of the one shown, the one shown to close, or another to close.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FolderChange {
     Open(PathBuf),
     Close,
+    CloseAside(PathBuf),
 }
 
-/// What a folder change does about agents in the middle of a turn.
+/// What closing a project does about its agents in the middle of a turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkingAgents {
-    /// They hold the change until the user continues.
+    /// They hold it until the user continues.
     Hold,
     /// The user continued: they are stopped.
     Stop,
@@ -102,10 +103,13 @@ impl Workspace {
         }
     }
 
-    /// Once no agent works any more, nothing holds the folder; the user changes it when they like.
+    /// Once none of its agents works any more, nothing holds a project from closing; the user does
+    /// it when they like.
     pub(crate) fn release_finished_agents(&mut self, cx: &mut Context<Self>) {
-        let folder = matches!(self.held_in_banner(cx), Some(Held::FolderChange(_)));
-        if folder && !self.agent_list.read(cx).project_busy(cx) {
+        let Some(Held::FolderChange(change)) = self.held_in_banner(cx) else {
+            return;
+        };
+        if !self.cuts_off_work(change, cx) {
             self.release(cx);
         }
     }
@@ -124,7 +128,7 @@ impl Workspace {
         self.begin_shutdown("discard and close", window, cx);
     }
 
-    /// Change the folder now, stopping the agents that held it.
+    /// Make the change now, stopping the agents that held it.
     pub(crate) fn stop_agents_and_change(&mut self, change: FolderChange, cx: &mut Context<Self>) {
         self.release(cx);
         self.working_agents = WorkingAgents::Stop;

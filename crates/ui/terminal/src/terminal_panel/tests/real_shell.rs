@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:49:01.095472
-+ Revised: 	2026/12/10 07:45:15.868455
++ Revised: 	2026/12/23 17:25:54.529672
 */
 
 //! The terminal with a real shell behind it: replaced and stale shells stop off the UI thread,
@@ -14,7 +14,7 @@ fn real_shell() -> orin_terminal::Session {
     orin_terminal::Session::spawn_shell(&std::env::temp_dir(), 24, 80).unwrap()
 }
 
-fn started(generation: u64) -> super::super::StartedShell {
+pub(super) fn started(generation: u64) -> super::super::StartedShell {
     super::super::StartedShell {
         generation,
         result: Ok(real_shell()),

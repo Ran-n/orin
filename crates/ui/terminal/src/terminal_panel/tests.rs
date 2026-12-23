@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.716924
-//+ Revised: 	2026/11/26 16:03:00.481746
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.716924
++ Revised: 	2026/12/23 17:25:54.111846
+*/
 
 //! The terminal as a component: where shells start, stale starts, and failures it reports.
 
@@ -13,6 +13,7 @@ use orin_process::background::Workers;
 use orin_settings::WorkspaceSettings;
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
+mod aside;
 mod real_shell;
 
 fn panel(
