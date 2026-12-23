@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/23 23:17:11.188612
++ Revised: 	2026/12/24 00:17:28.061240
 -->
 
 
@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Fixed the Windows installer showing a generic icon instead of Orin's acorn
+- Fixed quitting keeping 0.4 s for a restart even when none follows: the last settings save now gets that time, which a slow disk may need
 
 ### Removed
 

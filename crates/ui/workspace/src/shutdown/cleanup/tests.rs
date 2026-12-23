@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 19:26:36.120172
-+ Revised: 	2026/12/23 17:25:58.401433
++ Revised: 	2026/12/24 00:49:11.234965
 */
 
 //! A quit within its limit, whatever blocks, and what it leaves stopped and saved.
 
 mod account;
 
-use super::{Cleanup, RESTART_TIME, SAVE_TIME};
+use super::{Cleanup, RESTART_TIME, SAVE_TIME, Step, saved_by};
 use crate::events::{self, Event};
 use crate::workspace::SettingsWriter;
 use orin_agents::{AgentSession, Provider};
@@ -93,6 +93,15 @@ fn regression_a_deadline_already_spent_still_saves_the_settings() {
     );
     let saved = store.load().expect("the settings were saved");
     assert_eq!(saved.width, 1234.);
+}
+
+#[test]
+fn regression_a_quit_without_a_restart_gives_its_time_to_the_save() {
+    // It was kept back on every quit, so a slow disk had 0.6 s for the last save instead of 1 s.
+    let deadline = Instant::now() + SAVE_TIME;
+    let restart = Step::new("restart", || ());
+    assert_eq!(saved_by(deadline, None), deadline);
+    assert_eq!(saved_by(deadline, Some(&restart)), deadline - RESTART_TIME);
 }
 
 /// An agent whose process ends at once.

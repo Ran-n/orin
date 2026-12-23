@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:09:53.388942
-+ Revised: 	2026/12/23 17:25:57.793275
++ Revised: 	2026/12/24 00:49:11.187448
 */
 
 //! Everything a closing window leaves to be stopped and saved, off the UI thread and within one
@@ -49,6 +49,14 @@ const RESTART_TIME: Duration = Duration::from_millis(400);
 /// How long quitting waits for an install already replacing the program, past the limit: cut
 /// off, it could leave no program to start.
 const INSTALL_TIME: Duration = Duration::from_secs(30);
+
+/// When the last save has to be done: at `deadline`, or in time for the new version to start by then.
+fn saved_by(deadline: Instant, restart: Option<&Step>) -> Instant {
+    match restart {
+        Some(_) => deadline - RESTART_TIME,
+        None => deadline,
+    }
+}
 
 /// Everything the window hands over to be stopped and saved off the UI thread.
 pub struct Cleanup {
@@ -112,10 +120,11 @@ impl Cleanup {
         let history = (!histories.is_empty())
             .then(|| Step::must_run("session history", move || save_histories(&histories)));
         let restart = self.relaunch.take().map(restart);
+        let saved = saved_by(deadline, restart.as_ref());
         let stopped = deadline - SAVE_TIME;
         run_until(stopped, self.stops(stopped));
         run_until(
-            deadline - RESTART_TIME,
+            saved,
             save.into_iter()
                 .chain([images])
                 .chain(chats)
