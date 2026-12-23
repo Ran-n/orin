@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/23 19:17:28.214065
++ Revised: 	2026/12/23 23:15:04.374506
 -->
 
 
@@ -12,6 +12,10 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Removed
+
+- Removed Codeberg from the documentation: code, issues and new releases are on GitHub and GitLab only; what is already on Codeberg stays there
 
 ## [0.6.0] - 2026-12-23
 

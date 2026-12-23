@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/23 17:26:01.781478
++ Revised: 	2026/12/23 23:15:03.901267
 -->
 
 
@@ -397,7 +397,7 @@ statement starts with `orin-release-v1` and a line break.
 - A forge that reports a fake higher version wins the newest-release comparison; its download then fails the
   signature check and Settings › Updates shows the error, rather than falling back to the other forge's release.
 - GitLab must carry every asset, `.b3`, `.minisig` and `.sig` of a release, because the check asks it too; the `dbp` release flow
-  attaches the GitHub assets to GitLab and Codeberg.
+  attaches the GitHub assets to GitLab.
 - Orin's network use grows from `npx` alone to include the daily check, which can be turned off.
 - Debug builds accept `ORIN_RELEASE_TARGET`, `ORIN_UPDATE_SOURCES`, `ORIN_UPDATE_KEY`, `ORIN_UPDATE_DIR` and `ORIN_UPDATE_REGISTRATION` at run time, so rendered tests
   exercise the whole path against a local server; release builds ignore them.

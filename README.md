@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.694237
-+ Revised: 	2026/12/23 17:25:46.323705
++ Revised: 	2026/12/23 23:15:03.717765
 -->
 
 <div align="center">
@@ -19,7 +19,6 @@ Start Orin, pick any model from Claude, ChatGPT or Gemini, answer what it asks, 
 
 [![GitHub releases](https://img.shields.io/badge/GitHub-releases-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/Ran-n/orin/releases)
 [![GitLab releases](https://img.shields.io/badge/GitLab-releases-181717?style=flat-square&logo=gitlab&logoColor=white)](https://gitlab.com/Ran-n/orin/-/releases)
-[![Codeberg releases](https://img.shields.io/badge/Codeberg-releases-181717?style=flat-square&logo=codeberg&logoColor=white)](https://codeberg.org/ran-n/orin/releases)
 
 [![Latest release](https://img.shields.io/github/v/release/Ran-n/orin?label=version&color=245A73)](https://github.com/Ran-n/orin/releases/latest)
 [![Windows, Linux, and macOS](https://img.shields.io/badge/runs_on-Windows%20%7C%20Linux%20%7C%20macOS-245A73)](#download-and-install)
@@ -102,7 +101,7 @@ Orin remembers your layout, theme, fonts, open projects, and each agent's model 
 
 ## Download and install
 
-Get the file for your system from the [latest release](https://github.com/Ran-n/orin/releases/latest), also on [GitLab](https://gitlab.com/Ran-n/orin/-/releases) and [Codeberg](https://codeberg.org/ran-n/orin/releases).
+Get the file for your system from the [latest release](https://github.com/Ran-n/orin/releases/latest), also on [GitLab](https://gitlab.com/Ran-n/orin/-/releases).
 The Linux and macOS installers come with every release from 0.4.1; earlier releases have only the portable files for those systems.
 
 | System | File | What it is |
@@ -235,8 +234,8 @@ The mascot is a germinating *landra* (acorn): a small beginning that holds a who
 <details>
 <summary><b>How do I report a problem or suggest a feature?</b></summary>
 
-Open an issue on [GitHub](https://github.com/Ran-n/orin/issues), [GitLab](https://gitlab.com/Ran-n/orin/-/issues),
-or [Codeberg](https://codeberg.org/ran-n/orin/issues), following [Reporting Bugs](CONTRIBUTING.md#reporting-bugs)
+Open an issue on [GitHub](https://github.com/Ran-n/orin/issues) or [GitLab](https://gitlab.com/Ran-n/orin/-/issues),
+following [Reporting Bugs](CONTRIBUTING.md#reporting-bugs)
 or [Suggesting Features](CONTRIBUTING.md#suggesting-features).
 
 </details>

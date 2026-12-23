@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/10 09:00:32.737303
++ Revised: 	2026/12/23 23:15:05.427421
 -->
 
 
@@ -376,7 +376,6 @@ All mirrors use `main` as the default branch:
 | --- | --- | --- | --- |
 | GitHub | [Ran-n/orin](https://github.com/Ran-n/orin) | `https://github.com/Ran-n/orin.git` | `git@github.com:Ran-n/orin.git` |
 | GitLab | [Ran-n/orin](https://gitlab.com/Ran-n/orin) | `https://gitlab.com/Ran-n/orin.git` | `git@gitlab.com:Ran-n/orin.git` |
-| Codeberg | [ran-n/orin](https://codeberg.org/ran-n/orin) | `https://codeberg.org/ran-n/orin.git` | `git@codeberg.org:ran-n/orin.git` |
 
 Fork on your chosen host before preparing a contribution.
 
@@ -590,11 +589,6 @@ they do, a stolen key can still sign for them, so ship that release at once.
    its `-portable` name and its older name. Sign with the key pasted or piped (from KeePassXC or GPG) as
    shown above, check them with `orin-sign verify <asset>...`, and add the nine `.minisig` and nine `.sig` files to the draft
    (`gh release upload vX.Y.Z *.minisig *.sig`).
-6. Attach the same 36 files (each asset with its `.b3`, `.minisig` and `.sig`) to the GitLab release (`glab release create vX.Y.Z <files>`) and the Codeberg release.
+6. Attach the same 36 files (each asset with its `.b3`, `.minisig` and `.sig`) to the GitLab release (`glab release create vX.Y.Z <files>`).
    GitLab must have every asset, `.b3`, `.minisig` and `.sig`: the updater asks it on every check, alongside GitHub.
-   Codeberg is only a mirror the updater never reads, and its file space (1500 MiB, shared by every repository of the
-   account) is nearly full. When it refuses an upload with 413, free Orin's older Codeberg release files, oldest first.
-   Never touch its newest release. Upload what fits, portables first. Never leave a file there without its `.b3`,
-   `.minisig` and `.sig`. End the notes with a line pointing to GitHub and GitLab for the rest. Since 0.5.0, only the
-   three portables fit.
 7. Publish the GitHub draft. Orin's update check only sees published, non-pre-release releases.
