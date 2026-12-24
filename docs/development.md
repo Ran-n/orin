@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/24 01:03:43.505042
++ Revised: 	2026/12/24 03:11:01.217249
 -->
 
 
@@ -261,9 +261,11 @@ Run coverage commands sequentially: they share an instrumented build directory a
 test program in that directory (`target/llvm-cov-target`), so delete it after a dependency changes version: old programs left
 there once made the domain gate read 71%.
 
-CI runs `cargo audit` against the lockfile. The pinned GPUI 0.2.2 tree currently brings maintenance notices
-and `git2` soundness advisories through `gpui_util`; no advisory is suppressed. These upstream constraints
-need rechecking when GPUI changes. `cargo upgrade --dry-run --locked` checks direct dependency versions without editing them.
+`packaging/ci.sh` runs `cargo audit` against the lockfile. The pinned GPUI 0.2.2 tree currently brings maintenance notices
+and `git2` soundness advisories through `gpui_util`; no advisory is suppressed. `git2` is only in test builds (GPUI's
+`test-support`), never in the released app: `cargo tree -p orin -e normal --target all` doesn't list it. `gpui_util` needs
+`git2` 0.20, so it can't be updated from here. These upstream constraints need rechecking when GPUI changes.
+`cargo upgrade --dry-run --locked` checks direct dependency versions without editing them.
 
 Git reads have a 15-second deadline and an 8 MiB limit per output stream; Git runs with `LC_ALL=C`, and bytes that
 aren't UTF-8 in a diff or a file name are shown as U+FFFD rather than failing the read.

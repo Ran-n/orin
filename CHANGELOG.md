@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/24 01:03:43.434569
++ Revised: 	2026/12/24 03:11:01.185468
 -->
 
 
@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The checks are one script, `packaging/ci.sh`, run on the PC before each push; GitHub runs it on Windows, Linux and macOS only for pull requests and by hand, and on Linux and macOS for releases
+- Updated `serde` to 1.0.230 and `pin-project-lite` to 0.2.19, because the versions used before were withdrawn from crates.io
 
 ### Fixed
 
