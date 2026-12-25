@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:36:26.113828
-//+ Revised: 	2026/11/25 19:51:01.209154
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:36:26.113828
++ Revised: 	2026/12/25 02:15:24.339224
+*/
 
 //! Being told to end by a signal on Linux and macOS: at log-out, from a closed terminal, or by
 //! another program. The window hears of it as of any other news, and stops and saves.
@@ -29,7 +29,8 @@ const THREAD: &str = "orin-quit-signal";
 static NOTICE: AtomicI32 = AtomicI32::new(-1);
 static RECEIVED: AtomicBool = AtomicBool::new(false);
 
-/// Watch for the signals from now on.
+/// Watch for the signals from now on. For the main thread, first of all: a thread starts with those
+/// blocked that the one making it blocks.
 pub fn watch() -> io::Result<()> {
     watch_with(|| {
         RECEIVED.store(true, Ordering::Release);
@@ -44,6 +45,7 @@ pub fn received() -> bool {
 
 /// Run `told` on a thread of its own each time a signal comes.
 fn watch_with(told: impl Fn() + Send + 'static) -> io::Result<()> {
+    unblock()?;
     // The standard library closes both ends in the programs Orin starts.
     let (heard, notice) = UnixStream::pair()?;
     // A handler must never wait; a full socket already holds a notice.
@@ -53,6 +55,31 @@ fn watch_with(told: impl Fn() + Send + 'static) -> io::Result<()> {
         .spawn(move || listen(heard, told))?;
     NOTICE.store(notice.into_raw_fd(), Ordering::Release);
     SIGNALS.into_iter().try_for_each(handle)
+}
+
+/// Let the signals through to this thread. A program starts with those blocked that the thread starting
+/// it blocks, and macOS's worker threads block them all: an updated Orin, which the old one starts as
+/// it quits, was never told of any.
+fn unblock() -> io::Result<()> {
+    // SAFETY: all zeros is a valid set, and `sigemptyset` makes it an empty one.
+    let (mut ours, mut before): (libc::sigset_t, libc::sigset_t) =
+        unsafe { (mem::zeroed(), mem::zeroed()) };
+    // SAFETY: both sets outlive the calls, and the signals are real ones.
+    let result = unsafe {
+        libc::sigemptyset(&mut ours);
+        for signal in SIGNALS {
+            libc::sigaddset(&mut ours, signal);
+        }
+        libc::pthread_sigmask(libc::SIG_UNBLOCK, &ours, &mut before)
+    };
+    if result != 0 {
+        return Err(io::Error::from_raw_os_error(result));
+    }
+    // SAFETY: only reads the set the call above filled.
+    if unsafe { libc::sigismember(&before, libc::SIGTERM) } == 1 {
+        tracing::info!(target: "orin::exit", "Orin was started with the signals to end blocked");
+    }
+    Ok(())
 }
 
 fn listen(mut heard: UnixStream, told: impl Fn()) {
@@ -132,11 +159,24 @@ mod tests {
     #[test]
     fn regression_a_signal_to_end_is_heard_instead_of_ending_the_program() {
         // At a Linux log-out Orin was ended by it, and its unsaved edits were lost.
+        // Nor did an updated Orin on macOS hear it, started by a thread that blocks it.
+        block(libc::SIGTERM);
         let (told, hears) = mpsc::channel();
         watch_with(move || told.send(()).expect("the test listens")).expect("watched");
         // SAFETY: the signal has the handler above.
         assert_eq!(unsafe { libc::raise(libc::SIGTERM) }, 0);
         let heard = hears.recv_timeout(Duration::from_secs(30));
         heard.expect("the signal was heard");
+    }
+
+    fn block(signal: libc::c_int) {
+        // SAFETY: a set of this function's own, with a real signal in it.
+        let result = unsafe {
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            libc::sigaddset(&mut set, signal);
+            libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut())
+        };
+        assert_eq!(result, 0);
     }
 }

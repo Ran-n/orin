@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:09:54.030492
-//+ Revised: 	2026/11/25 19:51:10.005304
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:09:54.030492
++ Revised: 	2026/12/25 02:15:24.371135
+*/
 
 //! The end of the user's session (sign-out, shutdown, restart): unsaved edits hold it back as
 //! they hold a quit, and otherwise Orin stops its sessions and saves before the system ends it.
@@ -78,14 +78,10 @@ impl Workspace {
                 tracing::error!(target: "orin::exit", error, "Session end is not watched");
             }
         }
-        // macOS quits the application without asking the window, and Linux desktops send
-        // SIGTERM; neither can be refused, so unsaved edits are kept as at the end of a session.
+        // macOS quits the application without asking the window, and Linux desktops send SIGTERM
+        // (`launch.rs` watches for it); neither can be refused, so unsaved edits are kept as at the
+        // end of a session.
         #[cfg(unix)]
-        {
-            let _ = window;
-            if let Err(error) = orin_process::quit_signal::watch() {
-                tracing::error!(target: "orin::exit", %error, "Signals to quit are not watched");
-            }
-        }
+        let _ = window;
     }
 }

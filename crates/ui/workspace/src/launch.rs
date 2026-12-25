@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:42.701798
-+ Revised: 	2026/12/02 16:35:31.844638
++ Revised: 	2026/12/24 23:02:33.131536
 */
 
 //! Starting the application: settings, the shortcuts (defaults with the user's changes), and
@@ -49,6 +49,11 @@ pub fn run(options: LaunchOptions) -> Result<(), String> {
 
 /// Everything resolved before GPUI starts: settings, the tools and the agents found on them.
 fn prepare(options: LaunchOptions) -> Result<Startup, String> {
+    // From the first moment: the window then stops and saves as soon as it is there.
+    #[cfg(unix)]
+    if let Err(error) = orin_process::quit_signal::watch() {
+        tracing::error!(target: "orin::exit", %error, "Signals to quit are not watched");
+    }
     if let Some(replaced) = options.after {
         wait_for_replaced(replaced);
     }
