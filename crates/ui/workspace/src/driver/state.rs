@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:40.983223
-+ Revised: 	2026/12/23 17:25:54.942399
++ Revised: 	2026/12/24 16:12:53.395287
 */
 
 //! The window's state as the test driver reads it, one group of fields per concern.
@@ -73,6 +73,7 @@ impl Workspace {
             "recent_projects": self.settings(cx).recent_projects,
             "git": model.git.as_ref().map(git_state),
             "git_failed": model.git_answer == GitAnswer::Failed,
+            "git_awaited": model.project.is_some() && model.git_answer == GitAnswer::Awaited,
         })
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:18:35.471132
-+ Revised: 	2026/12/09 21:29:55.734592
++ Revised: 	2026/12/25 00:15:23.612817
 */
 
 //! Starts the app under test on a made-up project in a scratch folder. The folder itself, and the
@@ -10,14 +10,16 @@
 use anyhow::{Context, Result};
 use std::{
     fs::{self, File},
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 mod project;
+mod tools;
 
 pub use project::create_fixture;
+pub use tools::write_tool;
 
 /// Names the Orin executable every rendered test starts, instead of the debug build `cargo test` builds.
 pub const TEST_BINARY_ENV: &str = "ORIN_TEST_BINARY";
@@ -66,7 +68,7 @@ pub fn launch(scratch: &Path, options: &LaunchOptions) -> Result<Child> {
     }
     command.stdin(Stdio::piped()).stdout(Stdio::piped());
     command.stderr(File::create(scratch.join("app.log"))?);
-    command.creation_flags(0x0800_0000);
+    tools::without_console(&mut command);
     command.spawn().context("launch native Orin test process")
 }
 
@@ -101,13 +103,9 @@ fn from_repository_root(path: &Path, root: &Path) -> PathBuf {
 
 /// Keep the app's shell, agents, updater and log inside `scratch`, away from the real machine.
 fn isolate(command: &mut Command, scratch: &Path, extra_path: &[PathBuf]) -> Result<()> {
-    let system =
-        PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot is required on Windows")?);
-    command.env("ComSpec", command_shell(&system));
-    // The shell starts with the project; a fixed prompt keeps its temporary path out of captures.
-    command.env("PROMPT", "$G");
+    tools::set_shell(command, scratch)?;
     let agents = fake_codex(scratch)?;
-    command.env("PATH", search_path(agents, &system, extra_path)?);
+    command.env("PATH", tools::search_path(agents, extra_path)?);
     command.env_remove("ORIN_TEST_AGENT");
     command.env_remove("ORIN_ACP_FIXTURE_MODE");
     // The updater only sees what a test asks for, and never writes to the real cache.
@@ -117,6 +115,8 @@ fn isolate(command: &mut Command, scratch: &Path, extra_path: &[PathBuf]) -> Res
     command.env("ORIN_UPDATE_DIR", scratch.join("updates"));
     // The log file stays in the scratch folder too, where the privacy test reads it.
     command.env("ORIN_LOG_DIR", scratch.join("logs"));
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
+    command.env("TZ", where_it_is_ten(now.as_secs()));
     // Each shutdown step logs how long it took, so a quit that hangs names the step holding it.
     // A filter the runner set is kept.
     if std::env::var_os("ORIN_LOG").is_none() {
@@ -136,11 +136,18 @@ fn isolate(command: &mut Command, scratch: &Path, extra_path: &[PathBuf]) -> Res
     Ok(())
 }
 
-/// The shell batch files start their own commands with. Back slashes only: `cmd` reads a `/` in
-/// `ComSpec` as a switch, so `npx.cmd`'s `FOR /F` then fails with "The syntax of the command is
-/// incorrect." and no agent fetched through npx starts.
-fn command_shell(system: &Path) -> PathBuf {
-    system.join("System32").join("cmd.exe")
+/// The time zone, as POSIX writes one, where it is ten in the morning at `now`, in seconds since the
+/// Unix epoch: a time in a picture then takes the same room whenever it is recorded or compared, and
+/// no test runs over midnight.
+fn where_it_is_ten(now: u64) -> String {
+    const DAY: u64 = 24 * 60 * 60;
+    const TEN: u64 = 10 * 60 * 60;
+    let of_day = now % DAY;
+    // POSIX counts what is added to the local time to get UTC.
+    let sign = if of_day < TEN { "-" } else { "" };
+    let apart = of_day.abs_diff(TEN);
+    let (hours, minutes, seconds) = (apart / 3600, apart / 60 % 60, apart % 60);
+    format!("<TEST>{sign}{hours}:{minutes:02}:{seconds:02}")
 }
 
 /// A stand-in `codex` CLI: signed out (signed in while `codex-signed-in` sits beside it), its
@@ -149,8 +156,9 @@ fn command_shell(system: &Path) -> PathBuf {
 fn fake_codex(scratch: &Path) -> Result<PathBuf> {
     let agents = scratch.join("agent-bin");
     fs::create_dir_all(&agents)?;
-    fs::write(
-        agents.join("codex.cmd"),
+    write_tool(
+        &agents,
+        "codex",
         concat!(
             "@echo off\r\n",
             "if \"%1 %2\"==\"login status\" if exist \"%~dp0codex-signed-in\" (echo Logged in using ChatGPT & exit /b 0)\r\n",
@@ -159,27 +167,32 @@ fn fake_codex(scratch: &Path) -> Result<PathBuf> {
             "if \"%1\"==\"login\" (echo FAKE CODEX LOGIN & exit /b 0)\r\n",
             "exit /b 2\r\n",
         ),
+        concat!(
+            "here=$(dirname \"$0\")\n",
+            "case \"$1 $2\" in\n",
+            "'login status') [ -e \"$here/codex-signed-in\" ] && echo 'Logged in using ChatGPT' && exit 0\n",
+            "  echo 'Not logged in'; exit 1 ;;\n",
+            "'logout ') rm -f \"$here/codex-signed-in\"; echo 'FAKE CODEX LOGOUT' ;;\n",
+            "'login ') echo 'FAKE CODEX LOGIN' ;;\n",
+            "*) exit 2 ;;\n",
+            "esac\n",
+        ),
     )?;
     Ok(agents)
 }
 
-/// The app's `PATH`: the stand-in agents, Windows, the folder holding Git and the test's
-/// `extra` folders, nothing else.
-fn search_path(agents: PathBuf, system: &Path, extra: &[PathBuf]) -> Result<std::ffi::OsString> {
-    let mut paths = vec![agents, system.join("System32"), system.to_path_buf()];
-    if let Some(path) = std::env::var_os("PATH")
-        && let Some(git) = std::env::split_paths(&path).find(|path| path.join("git.exe").is_file())
-    {
-        paths.push(git);
-    }
-    paths.extend(extra.iter().cloned());
-    Ok(std::env::join_paths(paths)?)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{command_shell, from_repository_root, repository_root};
-    use std::{os::windows::process::CommandExt, path::Path, process::Command};
+    use super::{from_repository_root, repository_root, where_it_is_ten};
+    use std::path::Path;
+
+    #[test]
+    fn unit_the_tests_time_zone_has_ten_in_the_morning() {
+        assert_eq!(where_it_is_ten(10 * 3600), "<TEST>0:00:00");
+        // 23:30:15 in UTC is 13:30:15 later than ten, and 00:03 is 9:57 earlier.
+        assert_eq!(where_it_is_ten(86_400 + 84_615), "<TEST>13:30:15");
+        assert_eq!(where_it_is_ten(180), "<TEST>-9:57:00");
+    }
 
     #[test]
     fn unit_relative_test_binary_is_read_from_the_repository_root() {
@@ -188,30 +201,16 @@ mod tests {
             from_repository_root(Path::new("target/release/orin.exe"), root),
             root.join("target/release/orin.exe")
         );
-        let absolute = Path::new("D:/builds/orin.exe");
+        let absolute = if cfg!(windows) {
+            Path::new("D:/builds/orin.exe")
+        } else {
+            Path::new("/builds/orin")
+        };
         assert_eq!(from_repository_root(absolute, root), absolute);
     }
 
     #[test]
     fn unit_repository_root_holds_the_workspace_manifest() {
         assert!(repository_root().join("Cargo.lock").is_file());
-    }
-
-    #[test]
-    fn unit_command_shell_runs_a_batch_files_for_f_command() {
-        let system = std::env::var_os("SystemRoot").expect("SystemRoot");
-        let shell = command_shell(Path::new(&system));
-        let output = Command::new(&shell)
-            .env("ComSpec", &shell)
-            // `raw_arg`: Rust's own quoting escapes `"` in a way `cmd` doesn't read.
-            .raw_arg(r#"/D /C "for /F "delims=" %F in ('echo ran') do @echo %F""#)
-            .output()
-            .unwrap();
-        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "ran");
-        assert!(
-            output.stderr.is_empty(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
     }
 }

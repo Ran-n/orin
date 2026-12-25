@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/23 23:15:03.901267
++ Revised: 	2026/12/24 15:52:02.145901
 -->
 
 
@@ -832,4 +832,4 @@ The first implementation settled several areas in code. They can still be revisi
 | 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |
 | 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. Signed in to the Orin account (against the stand-in, after its start-up check) the same idle limits hold: idle private bytes 113.0 MiB (112.7 MiB signed out in the same session) and idle CPU 0.31% to 1.25% of one core against limits of 1.44% to 1.65% over three runs; measured 2026-11-30. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
-| 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Linux and macOS rendered tests, other locales and themes, operating-system code signing, and rollback |
+| 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows, Linux and macOS, each with its own images; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Other locales and themes, operating-system code signing, and rollback |

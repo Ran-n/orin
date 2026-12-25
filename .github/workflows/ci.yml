@@ -5,6 +5,11 @@ name: Rust checks
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      record:
+        description: Only record the rendered tests' images on Linux and macOS, to review and commit (docs/development.md, Tests)
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -13,6 +18,7 @@ permissions:
 jobs:
   desktop:
     name: Desktop / ${{ matrix.os }}
+    if: ${{ !inputs.record }}
     strategy:
       fail-fast: false
       matrix:
@@ -66,9 +72,46 @@ jobs:
         shell: bash
         run: bash packaging/ci.sh coverage
 
+  # The PC runs them on Windows; a virtual display hides them on Linux, and a runner's own screen is nobody's on macOS.
+  rendered:
+    name: Rendered tests / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Named versions: the images hold each system's own font.
+        os: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install Linux native dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config clang cmake libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxcb-shape0-dev libxcb-xfixes0-dev libssl-dev libvulkan1 mesa-vulkan-drivers xvfb
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - name: Rendered tests
+        shell: bash
+        env:
+          ORIN_UPDATE_BASELINES: ${{ inputs.record && '1' || '' }}
+        run: bash packaging/ci.sh rendered
+      - name: Keep the images
+        if: ${{ failure() || inputs.record }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rendered-${{ runner.os }}
+          path: |
+            crates/app/orin/tests/rendered/artifacts/
+            crates/app/orin/tests/rendered/baselines/linux/
+            crates/app/orin/tests/rendered/baselines/macos/
+          if-no-files-found: ignore
+
   scripts:
     name: Scripts and source files
-    if: github.ref_type != 'tag'
+    if: ${{ github.ref_type != 'tag' && !inputs.record }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -80,7 +123,7 @@ jobs:
 
   audit:
     name: Dependency advisories
-    if: github.ref_type != 'tag'
+    if: ${{ github.ref_type != 'tag' && !inputs.record }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

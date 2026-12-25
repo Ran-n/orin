@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/22 00:27:57.539302
-+ Revised: 	2026/12/02 16:35:22.875733
++ Revised: 	2026/12/24 15:27:16.343133
 */
 
 //! Quitting promptly at any moment, including while the project's shell is still starting, and
@@ -9,7 +9,9 @@
 
 use super::driver::AppDriver;
 #[cfg(feature = "agent-fixture")]
-use super::driver::processes;
+use super::driver::{ensure_ended, started_by};
+#[cfg(feature = "agent-fixture")]
+use anyhow::Context;
 use anyhow::{Result, ensure};
 use std::time::{Duration, Instant};
 
@@ -35,15 +37,10 @@ pub fn quit_while_the_shell_starts_exits_promptly() -> Result<()> {
     Ok(())
 }
 
-/// The fixture's program, as the process list names it.
-#[cfg(feature = "agent-fixture")]
-const FIXTURE_IMAGE: &str = "orin-test-agent.exe";
-
 /// Quitting while the launch's model probes wait on engines that never answer ends their
 /// adapters: no fixture this run started is left.
 #[cfg(feature = "agent-fixture")]
 pub fn quit_while_models_are_read_leaves_no_adapter() -> Result<()> {
-    let before = processes(FIXTURE_IMAGE)?;
     let mut options = super::agent_flow::two_engines();
     options
         .env
@@ -52,6 +49,8 @@ pub fn quit_while_models_are_read_leaves_no_adapter() -> Result<()> {
     app.wait_for("both engines being probed", |state| {
         state["model_probes"] == 2
     })?;
+    let adapters = started_by(app.child_id())?;
+    ensure!(adapters.len() >= 2, "two adapters: {adapters:?}");
     let started = Instant::now();
     app.shutdown()?;
     let took = started.elapsed();
@@ -59,13 +58,5 @@ pub fn quit_while_models_are_read_leaves_no_adapter() -> Result<()> {
         took < QUIT_LIMIT,
         "quitting took {took:?}, limit {QUIT_LIMIT:?}"
     );
-    let left: Vec<u32> = processes(FIXTURE_IMAGE)?
-        .into_iter()
-        .filter(|id| !before.contains(id))
-        .collect();
-    ensure!(
-        left.is_empty(),
-        "the probes' adapters were left running: {left:?}"
-    );
-    Ok(())
+    ensure_ended(&adapters).context("after quitting while the models are read")
 }

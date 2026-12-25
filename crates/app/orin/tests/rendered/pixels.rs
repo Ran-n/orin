@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:18:35.541331
-//+ Revised: 	2026/11/29 18:09:38.524009
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:18:35.541331
++ Revised: 	2026/12/24 20:54:49.265662
+*/
 
 //! Checks the pixels of a capture: that it isn't blank, that controls are drawn inside the window and
 //! apart, and that disabled ones look it.
@@ -109,6 +109,9 @@ pub fn assert_ground(
         let hit = near_within(image.get_pixel(column, row), rgb, FILL_TOLERANCE);
         (total + 1, matching + u64::from(hit))
     });
+    if matching * 2 <= total {
+        super::snapshots::keep(&format!("ground-{control_id}"), image);
+    }
     ensure!(
         total > 0 && matching * 2 > total,
         "{control_id} is not mostly #{:02x}{:02x}{:02x} ({matching} of {total} pixels)",

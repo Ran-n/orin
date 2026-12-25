@@ -4255,6 +4255,8 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "blake3",
+ "core-foundation 0.10.0",
+ "core-graphics 0.24.0",
  "directories",
  "image",
  "orin-account",
@@ -4271,6 +4273,7 @@ dependencies = [
  "windows 0.61.3",
  "windows-sys 0.61.2",
  "winresource",
+ "x11rb",
 ]
 
 [[package]]
@@ -4567,8 +4570,12 @@ dependencies = [
 name = "orin-ui-workspace"
 version = "0.6.0"
 dependencies = [
+ "cocoa 0.26.0",
+ "core-graphics 0.24.0",
+ "foreign-types",
  "futures",
  "gpui",
+ "objc",
  "orin-account",
  "orin-agents",
  "orin-credentials",

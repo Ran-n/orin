@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 18:41:28.738547
-//+ Revised: 	2026/11/25 19:50:51.162912
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 18:41:28.738547
++ Revised: 	2026/12/24 20:54:49.295083
+*/
 
 //! Selected blank lines in the editor, which hold no character to highlight, are seen selected, on a
 //! dark ground and on a light one.
@@ -49,6 +49,10 @@ fn the_selection_shows(app: &mut AppDriver) -> Result<()> {
     let after = app.capture_settled()?;
     let state = app.state()?;
     let tallest = tallest_change(&before, &after, &editor_area(&state, &after)?);
+    if tallest < LEAST_HEIGHT {
+        super::snapshots::keep("blank-lines-before", &before);
+        super::snapshots::keep("blank-lines-selected", &after);
+    }
     ensure!(
         tallest >= LEAST_HEIGHT,
         "the selected blank lines aren't seen: the tallest change is {tallest} pixels"

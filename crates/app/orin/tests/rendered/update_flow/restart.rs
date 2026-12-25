@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:35.787073
-//+ Revised: 	2026/11/25 19:50:51.674779
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:35.787073
++ Revised: 	2026/12/24 23:29:35.246875
+*/
 
 //! The Orin an installed update restarts into: finding its process, how it was started, and
 //! closing it again.
@@ -11,6 +11,16 @@ use super::*;
 use crate::rendered::driver::processes;
 
 /// The command line of process `id`.
+#[cfg(unix)]
+pub(super) fn command_line(id: u32) -> Result<String> {
+    let output = Command::new("ps")
+        .args(["-ww", "-o", "args=", "-p", &id.to_string()])
+        .output()?;
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// The command line of process `id`.
+#[cfg(windows)]
 pub(super) fn command_line(id: u32) -> Result<String> {
     let output = Command::new("powershell")
         .args([
@@ -34,8 +44,23 @@ pub(super) fn expect_restart(scratch: &Path, copy: &Path, old: u32) -> Result<()
     let window = super::super::window::AppWindow::wait(id)?;
     let result = check_started_like(scratch, &command_line(id)?, old);
     window.close();
-    wait_for_exit(&image, id)?;
+    wait_for_exit(&image, id).with_context(|| what_it_does(scratch, id))?;
     result
+}
+
+/// What an Orin that outstays its close is doing: its log and, on macOS, where its threads are.
+fn what_it_does(scratch: &Path, id: u32) -> String {
+    let log = scratch.join("logs").join("orin.log");
+    let log = fs::read_to_string(log).unwrap_or_else(|error| error.to_string());
+    if !cfg!(target_os = "macos") {
+        return log;
+    }
+    let sample = Command::new("sample").args([&id.to_string(), "1"]).output();
+    let sample = sample.map_or_else(
+        |error| error.to_string(),
+        |sample| String::from_utf8_lossy(&sample.stdout).into_owned(),
+    );
+    format!("{log}\n{sample}")
 }
 
 /// The first process running `image` other than `old`, once one starts.

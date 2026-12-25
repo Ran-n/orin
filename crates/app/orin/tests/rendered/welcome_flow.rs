@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.952233
-//+ Revised: 	2026/11/25 19:50:51.276959
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.952233
++ Revised: 	2026/12/24 17:05:06.387892
+*/
 
 //! The Welcome page and the folders agents' tools are looked for in.
 
@@ -10,26 +10,33 @@ use super::{assertions::*, driver::AppDriver, pages::welcome::recent_count, stat
 use anyhow::{Result, ensure};
 use serde_json::Value;
 
-pub fn custom_agent_folder_is_used_and_can_be_removed() -> Result<()> {
+/// Orin with one folder of tools of the user's own, which holds a signed-in Claude Code.
+fn start_with_agent_folder() -> Result<AppDriver> {
     let scratch = super::privacy::scratch()?;
     let tools = scratch.path().join("agent tools Ω");
     std::fs::create_dir(&tools)?;
-    std::fs::write(
-        tools.join("claude.cmd"),
+    super::fixture::write_tool(
+        &tools,
+        "claude",
         "@echo off\r\necho {\"loggedIn\":true,\"authMethod\":\"fixture\"}\r\n",
+        "echo '{\"loggedIn\":true,\"authMethod\":\"fixture\"}'\n",
     )?;
-    std::fs::write(tools.join("npx.cmd"), "@exit /b 0\r\n")?;
+    super::fixture::write_tool(&tools, "npx", "@exit /b 0\r\n", "exit 0\n")?;
     std::fs::write(
         scratch.path().join("settings.json"),
         serde_json::to_vec(&serde_json::json!({"tool_directories":[tools]}))?,
     )?;
-    let mut app = AppDriver::start_in(
+    AppDriver::start_in(
         scratch,
         super::fixture::LaunchOptions {
             open_project: true,
             ..Default::default()
         },
-    )?;
+    )
+}
+
+pub fn custom_agent_folder_is_used_and_can_be_removed() -> Result<()> {
+    let mut app = start_with_agent_folder()?;
     app.click("open-settings")?;
     app.click("settings-section-accounts")?;
     app.wait_for("configured Claude installation", |state| {

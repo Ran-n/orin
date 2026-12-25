@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:49.767776
-+ Revised: 	2026/12/02 16:35:22.525426
++ Revised: 	2026/12/24 16:12:53.298628
 */
 
 //! Acting on the window as a user would, and waiting for what follows.
@@ -10,11 +10,53 @@ use super::*;
 use image::RgbImage;
 use std::fs;
 
+/// How long a control gets to be drawn before a click on it fails.
+const DRAWN_LIMIT: Duration = Duration::from_secs(10);
+
+/// The keys that do on this system what `keys` do on Windows and Linux: on macOS the app's own shortcuts
+/// use Command (`crates/ui/shared/src/keymap/actions.rs`). The rest are the same everywhere.
+fn system_keys(keys: &str) -> String {
+    const WITH_COMMAND: [&str; 14] = [
+        "ctrl-1",
+        "ctrl-2",
+        "ctrl-b",
+        "ctrl-j",
+        "ctrl-n",
+        "ctrl-enter",
+        "ctrl-alt-b",
+        "ctrl-shift-a",
+        "ctrl-shift-e",
+        "ctrl-shift-enter",
+        "ctrl-shift-g",
+        "ctrl-shift-n",
+        "ctrl-shift-t",
+        "ctrl-,",
+    ];
+    if cfg!(target_os = "macos") && WITH_COMMAND.contains(&keys) {
+        return keys.replacen("ctrl-", "cmd-", 1);
+    }
+    keys.to_owned()
+}
+
 impl AppDriver {
-    /// The centre of an enabled control, in logical window coordinates.
+    /// The centre of an enabled control, in logical window coordinates, once it is drawn: what the
+    /// step before opened may still be on its way, and what is drawn may still move for it, so it has
+    /// to be at the same place in two frames.
     pub(crate) fn control_center(&mut self, id: &str) -> Result<(f64, f64)> {
-        let state = self.state()?;
-        center_of(&state, id)
+        let deadline = Instant::now() + DRAWN_LIMIT;
+        let mut before = None;
+        loop {
+            self.window.wake()?;
+            self.request(json!({"command": "drawn"}))?;
+            let found = center_of(&self.state()?, id);
+            let late = Instant::now() >= deadline;
+            match found {
+                Ok(at) if late || before == Some(at) => return Ok(at),
+                Ok(at) => before = Some(at),
+                Err(error) if late => return Err(error),
+                Err(_) => before = None,
+            }
+        }
     }
 
     /// Wait until the saved settings file satisfies `predicate` (saves can trail the state).
@@ -93,6 +135,7 @@ impl AppDriver {
 
     /// Press a shortcut such as `ctrl-b` through the app's keymap.
     pub fn press(&mut self, keys: &str) -> Result<()> {
+        let keys = system_keys(keys);
         self.request(json!({"command": "key", "keys": keys}))?;
         thread::sleep(Duration::from_millis(150));
         Ok(())
@@ -113,10 +156,10 @@ impl AppDriver {
         self.wait_for_with(description, Wait::default(), predicate)
     }
 
-    /// The window once its code has its colours and two captures match.
+    /// The window once Git has answered, its code has its colours and two captures match.
     pub fn capture_settled(&mut self) -> Result<RgbImage> {
-        self.wait_for("the code's colours", |state| {
-            state["colours_settled"] == true
+        self.wait_for("Git's answer and the code's colours", |state| {
+            state["git_awaited"] == false && state["colours_settled"] == true
         })?;
         self.window.capture_settled()
     }
@@ -179,8 +222,10 @@ pub struct Wait {
 
 impl Default for Wait {
     fn default() -> Self {
+        // Only a failing test waits this long: starting a process, as each Git read does, can take
+        // seconds on a machine kept busy by other builds.
         Self {
-            within: Duration::from_secs(10),
+            within: Duration::from_secs(30),
             every: Duration::from_millis(100),
         }
     }

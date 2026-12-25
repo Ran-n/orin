@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 18:15:54.738920
-//+ Revised: 	2026/11/25 19:50:51.047891
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 18:15:54.738920
++ Revised: 	2026/12/24 13:44:44.294380
+*/
 
 //! Keeping the developer's own data out of what the rendered tests show and capture.
 //!
@@ -38,6 +38,15 @@ pub fn scratch() -> Result<TempDir> {
     Ok(scratch)
 }
 
+/// The system's temporary folder: outside every home folder, and it names nobody. macOS's own
+/// `TMPDIR` is a folder of the user's, so it isn't asked for.
+#[cfg(unix)]
+fn neutral_root() -> Result<PathBuf> {
+    // Its real path: macOS's `/tmp` is a link, and the app shows where links lead.
+    std::fs::canonicalize("/tmp").context("/tmp must exist")
+}
+
+#[cfg(windows)]
 fn neutral_root() -> Result<PathBuf> {
     std::env::var_os("PUBLIC")
         .map(PathBuf::from)
@@ -47,12 +56,17 @@ fn neutral_root() -> Result<PathBuf> {
 
 /// What would identify whoever runs the tests: their account name and their profile folder's.
 pub fn personal_terms() -> Vec<String> {
-    let profile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let (user, profile) = if cfg!(windows) {
+        ("USERNAME", "USERPROFILE")
+    } else {
+        ("USER", "HOME")
+    };
+    let profile = std::env::var_os(profile).map(PathBuf::from);
     let folder = profile
         .as_deref()
         .and_then(Path::file_name)
         .map(|name| name.to_string_lossy().into_owned());
-    let mut terms: Vec<String> = [std::env::var("USERNAME").ok(), folder]
+    let mut terms: Vec<String> = [std::env::var(user).ok(), folder]
         .into_iter()
         .flatten()
         .map(|term| term.to_lowercase())

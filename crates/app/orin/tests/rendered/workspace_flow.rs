@@ -145,7 +145,12 @@ pub fn a_region_toggle_leaves_the_settings_page() -> Result<()> {
 pub fn account_menu_lists_agent_sign_ins_and_opens_accounts() -> Result<()> {
     let mut app = AppDriver::start()?;
     app.resize(WIDE.0, WIDE.1)?;
-    let state = app.title_bar().open_account_menu()?;
+    app.title_bar().open_account_menu()?;
+    // The menu says "Checking…" until every agent's program has answered.
+    let state = app.wait_for("the sign-ins and the Git branch", |state| {
+        let checked = state["accounts"].as_array();
+        checked.is_some_and(|accounts| !accounts.is_empty()) && state["git"]["branch"].is_string()
+    })?;
     assert_controls_drawn(
         &state,
         &[

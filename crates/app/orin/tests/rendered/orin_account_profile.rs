@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:33.754801
-//+ Revised: 	2026/11/30 04:53:37.614539
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:33.754801
++ Revised: 	2026/12/24 20:54:49.235178
+*/
 
 //! The account's picture and display name, against the stand-in service, in the dark and the light
 //! theme: a picture chosen through the picker shows in the card and the title bar, a new name in
@@ -199,6 +199,9 @@ fn picture(app: &AppDriver, name: &str, rgb: [u8; 3]) -> Result<PathBuf> {
 fn assert_centre(app: &mut AppDriver, state: &Value, id: &str, rgb: [u8; 3]) -> Result<()> {
     let capture = app.capture_settled()?;
     let centre = centre_of(&capture, state, id)?;
+    if !near(centre, rgb) {
+        super::snapshots::keep(&format!("centre-{id}"), &capture);
+    }
     ensure!(
         near(centre, rgb),
         "{id}'s centre is {centre:?}, not {rgb:?}"

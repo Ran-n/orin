@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/24 03:11:01.217249
++ Revised: 	2026/12/25 00:15:23.727835
 -->
 
 
@@ -18,8 +18,8 @@ How to build, test, and release Orin, and the standards every change follows. To
 Orin is in early development: a working **Rust + GPUI** desktop application
 ([ADR-001](design-decisions.md#adr-001-rust--gpui-desktop-application)) that talks to agents over ACP
 ([ADR-004](design-decisions.md#adr-004-agent-integration-model)).
-It is verified on Windows. CI builds and tests Windows, Linux, and macOS, but Linux and macOS have not yet been checked on real machines,
-and the rendered UI tests and their screenshot baselines exist for Windows only.
+It is verified on Windows. CI builds and tests Windows, Linux, and macOS, and the rendered UI tests run
+on all three, each against its own images, but Linux and macOS have not yet been checked on real machines.
 
 ## Repository Layout
 
@@ -199,7 +199,7 @@ so a test can start Orin again still signed in), else in memory.
 
 `bash packaging/ci.sh` runs the lint, both coverage gates (every test with them), the scripts' checks and `cargo audit`:
 run it before every push to `main`. GitHub ("CI" in this guide) runs the same script on Windows, Linux and macOS, with
-the installers' tests, for pull requests, and on Linux and macOS for releases, not on every push. A change that Linux or macOS could break is
+the installers' tests and the rendered UI tests on Linux and macOS (`bash packaging/ci.sh rendered`), for pull requests, and on Linux and macOS for releases, not on every push. A change that Linux or macOS could break is
 checked there by hand before the release: `gh workflow run ci.yml --ref <branch>`.
 
 CI also runs `cargo fmt --all -- --check` and clippy twice with `-D warnings`: with `--all-features`, and with the
@@ -302,41 +302,84 @@ Only regular text files can be opened; Unix named pipes are rejected without wai
 **Rendered UI tests** start the real application, drive it with posted window messages (never your mouse or keyboard;
 shortcuts such as Ctrl+B go through the driver's `key` command, which hands the keystroke to Orin's own keymap),
 capture it with `PrintWindow`, and compare each screen at 1280 and 1000 pixels wide with the baselines in
-`crates/app/orin/tests/rendered/baselines/windows/`. They need an interactive Windows desktop session. On a mismatch, the captured and diff images
-are written to `crates/app/orin/tests/rendered/artifacts/windows/`. After an intended visual change, re-record with `ORIN_UPDATE_BASELINES=1`,
+`crates/app/orin/tests/rendered/baselines/windows/`. They need an interactive Windows desktop session (Linux and macOS
+are described below). On a mismatch, the captured and diff images are written to
+`crates/app/orin/tests/rendered/artifacts/windows/`. After an intended visual change, re-record with `ORIN_UPDATE_BASELINES=1`,
 then **review every changed image** before committing it: a recorded baseline is only as good as its review. An update run
 compares each capture with its baseline first, with the same tolerance as a normal run, and writes only the images that would
 fail (or have no baseline yet), printing `UPDATED <name>` for each: run it with `-- --nocapture` and look at the images those
 lines name. A run after no visual change rewrites nothing. A change smaller than the tolerance (0.2 % of the pixels),
 such as a renamed label or a shorter status line, passes and is never rewritten, so the old text stays in the baseline:
 copy the `<name>-actual.png` of a compare run over the baseline by hand, after reviewing it. A test stops at its first
-failing image, so repeat an update run until it prints no `UPDATED` line. Captures that differ only in clock times,
+failing image, so repeat an update run until it prints no `UPDATED` line. The tests start Orin in a time zone where it is
+ten in the morning, so the clock times in the images hardly differ. Captures that differ only in clock times,
 dates or temporary folder names are left alone. Before a capture, wait for every part the picture shows, not just
 the one the step changed: for Changes, its `diff_text` as well as its counts and marks (`accepted` in
 `agent_flow/changes.rs`, `first_undone` in `agent_flow/one_change.rs`). Otherwise, under load, the picture can record
 a diff that hasn't been read again yet, and a later run passes against that stale baseline. Some failures come from load, not from the change ("did not open a
-native window", "Git status unavailable"): run that test alone before looking further. ("timed out waiting on
+native window"): run that test alone before looking further. ("timed out waiting on
 app_will_quit" is logged by every quit of a build with gpui's `test-support` feature, the rendered tests' build: there
 gpui's `block_with_timeout` answers "timed out" at once for a real window. Release builds don't log it, and it is not
-what failed.) Under load the shell and the first Git read start slowly,
-so `Workspace::wait_loaded` allows them 30 s. Orin used to go on running for 10–33 s after it had quit, which failed
-"native app did not shut down cleanly". The NVIDIA Direct3D driver (`nvwgf2umx.dll`) runs helper threads at
-priority 1, and ending a process has each thread run once, so any other work, even at idle priority, kept them waiting.
-`main` now lifts its threads to normal priority just before it returns (`orin_process::exit`).
+what failed.) Starting a process can take seconds while other builds keep the machine busy, and a Git status read starts
+three, so `wait_for` allows 30 s; only a failing test waits that long. A Git command that runs out of its 15 s is asked
+once more (`ProjectModel::git_checked`, `ChangesView::diff_loaded` and `stats_loaded`); on 2026-12-24 one `git diff`
+among many quick ones took 21 s, and its error stayed until the next change on disk. The window draws a frame for every
+key, click and wheel message before it takes the next, so a long scroll posted at once holds up the driver's next
+answer. That is why the dependencies are optimized in debug builds too (`Cargo.toml`, `[profile.dev.package."*"]`):
+unoptimized, a frame took about 60 ms, and the window could go 15 s without an answer. The log names a background job
+that waited or ran for 2 s or more, and one still running at the quit ("A background job was slow", "A background job is
+still running as Orin quits"): look for those first when a test times out under load. Orin used to go on running for
+10–33 s after it had quit, which failed "native app did not shut down cleanly". The NVIDIA Direct3D driver
+(`nvwgf2umx.dll`) runs helper threads at priority 1, and ending a process has each thread run once, so any other work,
+even at idle priority, kept them waiting. `main` now lifts its threads to normal priority just before it returns
+(`orin_process::exit`).
 
 The window stays hidden while they run, so you can keep working: in a `--test-driver` run Orin cloaks its own window with DWM
 before it is first shown (`crates/ui/workspace/src/test_window.rs`). DWM still draws it, so captures and posted messages work, but it
 never shows on the screen, in the taskbar or in Alt+Tab, and never takes the foreground. The baselines are at 100%: on a
-scaled primary monitor the hidden window is moved to the widest one at 100% (`rendered/monitor.rs`), and with none the
-captures differ in size and fail. Run them from a fast disk (`CARGO_TARGET_DIR` on an SSD): on 2026-11-24, with the target folder
+scaled primary monitor the hidden window is moved to the widest one at 100% (`rendered/window/monitor.rs`), and with none the
+captures differ in size and fail. A capture taken before a window's first frame is black, but the screen isn't: there Windows fades in
+the finished window (filmed on 2026-12-24). Run them from a fast disk (`CARGO_TARGET_DIR` on an SSD): on 2026-11-24, with the target folder
 on a hard disk that was never idle, about 54 quit runs had one process that stayed 10 s after it logged its exit, one quit of
-8.9 s and one driver timeout, and 400 runs from an SSD under deliberate disk load had none. The lingering process was most likely the driver's priority-1 threads described above, now lifted at the exit. Set `$env:ORIN_SHOW_TEST_WINDOW = "1"`
+8.9 s and one driver timeout, and 400 runs from an SSD under deliberate disk load had none. The cause was caught on 2026-12-24 by sampling the window's thread while tests failed, with 33 requests waiting on that hard disk at half a
+second each: it stood still for seconds in Windows' own calls, opening the shader compiler's and DirectWrite's files or ending
+the process (`NtTerminateProcess`) after Orin had logged its exit, never in Orin's code. The driver therefore
+gives Orin 10 s to log its exit and Windows up to 60 s to end the process, an answer 45 s and a window 60 s; "no answer to … within 45s" or
+"did not open a native window" in several tests at once still means a busy disk. To run a build made on such a disk, copy
+`orin.exe` to an SSD and name it in `ORIN_TEST_BINARY`. Set `$env:ORIN_SHOW_TEST_WINDOW = "1"`
 to watch a run.
+
+**On Linux and macOS** the same tests run against each system's own images, in `baselines/linux/` and `baselines/macos/`.
+What differs is behind one type, `AppWindow` (`rendered/window.rs`): `window/windows.rs`, or `window/driven.rs` over
+`window/x11.rs` and `window/macos.rs`. Keys and typed text go through the driver there (`key` and `type`). A test names a
+shortcut by its Windows and Linux keys, and `AppDriver::press` gives macOS its own.
+
+- **Linux:** `bash packaging/linux/rendered-tests.sh [test name …]` starts a virtual display (Xvfb), so nothing shows and
+  the pointer it moves is that display's own. It needs `xvfb` and `mesa-vulkan-drivers`: Mesa's software driver draws the
+  images, so they don't depend on the graphics card. GPUI takes in X events while it waits for the server's answers and
+  looks at them only when another comes, so the tests send its window an empty message before each look at the state.
+- **macOS:** `cargo test --locked -p orin --all-features --test desktop -- --ignored --test-threads=1`. macOS can't cloak
+  a window, so it opens past the screen's right edge but for 2 px, since GPUI stops drawing one that can't be seen at all,
+  and answers as a window in use would (`crates/ui/workspace/src/test_window.rs`): seen, on the main screen and with the
+  keyboard. Before a capture it comes to the front, because the system leaves a window that another covers with its old
+  picture, and four more frames are drawn, so the capture shows none but the newest. Orin hands its own view the mouse
+  events (`crates/ui/workspace/src/driver/pointer.rs`), so the real pointer stays where it is. The terminal that runs them
+  must be allowed to record the screen (System Settings › Privacy & Security).
+
+The images belong to GitHub's runners, whose fonts and drivers draw them, so another machine may differ from them. GitHub
+runs both suites for every pull request and release. To record them again after an intended visual change, push a branch and
+run `gh workflow run ci.yml --ref <branch> -f record=true`; the run's `rendered-Linux` and `rendered-macOS` artifacts then
+hold the new images in `baselines/`, to **review** and commit. When a comparison fails, they hold `artifacts/` instead.
+The update tests of an installed copy, the real-input tests and the resource budgets are for Windows only.
 
 **Real-input tests** (`desktop_real_*`) are the exception: they show the window and take over the mouse and keyboard for about
 a minute, so step away. They prove what a posted message can't, such as Windows' own move and resize loops. Without
 `ORIN_REAL_INPUT=1` each one only says it was skipped, so the usual `--ignored` run never moves the mouse. Each puts
-back the cursor, the clipboard and the foreground window.
+back the cursor, the clipboard and the foreground window. A shell started by an automation tool (an AI agent's shell,
+for example) may sit in a job object that can't open the clipboard, so the clipboard tests fail there. Run them from
+your own desktop session instead, or through a one-off interactive scheduled task: `schtasks /Create /SC ONCE /IT`
+with a script that sets `ORIN_REAL_INPUT=1` and runs the command above, then `schtasks /Run`, and delete the task with
+`schtasks /Delete` afterwards.
 
 **Resource budgets** ([design decisions](design-decisions.md#implementation-status-of-open-areas), row 8) measure the release app's own process: CPU time and private bytes from Windows, with the
 window cloaked as in every driven run. Idle CPU is compared with the empty GPUI window (`crates/ui/workspace/examples/empty_window.rs`),
@@ -359,8 +402,7 @@ cargo test -p orin --all-features --test desktop resources -- --ignored --test-t
 The `agent-fixture` feature only lets the streaming test start the offline test agent; without it that test fails
 at once, since no agent can be launched. Idle CPU takes about three minutes (three interleaved runs of Orin and of the baseline, 23 s each). The baseline is found
 beside the test binary's target folder, so `CARGO_TARGET_DIR` works too. They are not in CI: hosted Windows runners are shared
-virtual machines, so their CPU and memory readings are too noisy for a 0.5%-of-a-core budget, and the rendered suite does not run
-there today. The budgets run before each release instead (Releases, step 2).
+virtual machines, so their CPU and memory readings are too noisy for a 0.5%-of-a-core budget. The budgets run before each release instead (Releases, step 2).
 
 Captures are committed and shown in the README, and no text scanner reads pixels, so nothing personal may reach the screen.
 The app under test runs in a scratch folder from `privacy::scratch()` (`crates/app/orin/tests/rendered/privacy.rs`), under the shared

@@ -51,6 +51,13 @@ tracing.workspace = true
 raw-window-handle = "0.6"
 windows-sys.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+cocoa.workspace = true
+core-graphics.workspace = true
+foreign-types.workspace = true
+objc.workspace = true
+raw-window-handle = "0.6"
+
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 orin-account = { workspace = true, features = ["test-support"] }

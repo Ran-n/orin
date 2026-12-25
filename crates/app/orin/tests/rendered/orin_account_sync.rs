@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:33.824750
-//+ Revised: 	2026/11/30 03:59:33.824750
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:33.824750
++ Revised: 	2026/12/24 15:27:16.299937
+*/
 
 //! Preferences following the account between two runs of Orin, each with its own settings file,
 //! signed in to the same stand-in account: the light theme, the Workbench layout, a changed shortcut
@@ -89,7 +89,7 @@ fn change_four(app: &mut AppDriver, service: &FakeService) -> Result<()> {
     wait_saved(service, |document| {
         document["theme"] == "light"
             && document["layout"] == "workbench"
-            && document["keymaps"]["windows"]["show_all_agents"][0] == "ctrl-alt-a"
+            && document["keymaps"][std::env::consts::OS]["show_all_agents"][0] == "ctrl-alt-a"
             && document["agent_chat"]["send_open_file"] == false
     })?;
     let text = service

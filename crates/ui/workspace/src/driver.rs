@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:31.511732
++ Revised: 	2026/12/24 13:44:48.374271
 */
 
 //! Isolated UI-test protocol; input is cancellable and never controls the real cursor.
@@ -11,6 +11,9 @@ mod agents_state;
 mod changes_state;
 mod chats_state;
 mod commands;
+mod input;
+#[cfg(target_os = "macos")]
+mod pointer;
 mod reader;
 mod regions_state;
 mod state;
@@ -43,6 +46,14 @@ pub struct Request {
     /// path the next picker answers for `pick`.
     #[serde(default)]
     pub paths: Vec<std::path::PathBuf>,
+    /// The folder of the chat whose window the input is for; the main window's without one.
+    pub window: Option<String>,
+    /// What the pointer does, where the system's own isn't used for it.
+    #[cfg(target_os = "macos")]
+    #[serde(flatten)]
+    pub pointer: pointer::Pointer,
+    /// What `type` types.
+    pub text: Option<String>,
 }
 
 pub struct Driver {

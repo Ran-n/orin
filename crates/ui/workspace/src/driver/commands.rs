@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:40.769429
-+ Revised: 	2026/12/02 16:35:31.668069
++ Revised: 	2026/12/24 21:53:26.423338
 */
 
 //! What the window does with each request from the test driver.
@@ -18,11 +18,11 @@ const REQUESTS_PER_TICK: usize = 16;
 const WIDTHS: RangeInclusive<f32> = 1000.0..=7680.0;
 const HEIGHTS: RangeInclusive<f32> = 680.0..=4320.0;
 
-fn done(id: u64) {
+pub(super) fn done(id: u64) {
     reply(json!({"id": id, "ok": true}));
 }
 
-fn refuse(id: u64, error: &str) {
+pub(super) fn refuse(id: u64, error: &str) {
     reply(json!({"id": id, "ok": false, "error": error}));
 }
 
@@ -50,8 +50,17 @@ impl Workspace {
         let id = request.id;
         match request.command.as_str() {
             "state" => reply(json!({"id": id, "ok": true, "state": self.driver_state(window, cx)})),
+            "drawn" if request.window.is_some() => self.answer_once_chat_drawn(request, window, cx),
+            "drawn" => Self::answer_once_drawn(id, window),
+            "resize" if request.window.is_some() => self.resize_chat_for_driver(request, cx),
             "resize" => Self::resize_for_driver(request, window),
             "key" => Self::press_for_driver(request, window, cx),
+            "type" => self.type_for_driver(request, window, cx),
+            #[cfg(target_os = "macos")]
+            "move" | "down" | "up" | "wheel" => self.point_for_driver(request, window, cx),
+            #[cfg(target_os = "linux")]
+            "pointer" => self.pointer_for_driver(request, window, cx),
+            "close" => self.close_for_driver(request, window, cx),
             "attach" => self.attach_for_driver(request, cx),
             "pick" => Self::pick_for_driver(request, cx),
             "drop_picture" => self.drop_picture_for_driver(request, cx),
@@ -119,6 +128,33 @@ impl Workspace {
         self.orin_account
             .update(cx, |account, cx| account.take_picture(path, cx));
         done(request.id);
+    }
+
+    /// Answer once the window has drawn itself as it is now: until then the state's controls are where
+    /// the frame before had them. A frame's callbacks run before it is drawn, so the second one's do
+    /// after the first was.
+    fn answer_once_drawn(id: u64, window: &mut Window) {
+        #[cfg(target_os = "macos")]
+        super::pointer::uncover(window);
+        window.refresh();
+        window.on_next_frame(move |window, _| {
+            window.refresh();
+            window.on_next_frame(move |_, _| done(id));
+        });
+    }
+
+    /// The same for the chat window it names.
+    fn answer_once_chat_drawn(&self, request: &Request, main: &Window, cx: &mut Context<Self>) {
+        let id = request.id;
+        let Some(chat) = self.window_for_driver(request, main) else {
+            return refuse(id, "No such window.");
+        };
+        cx.defer(move |cx| {
+            let asked = chat.update(cx, |_, window, _| Self::answer_once_drawn(id, window));
+            if asked.is_err() {
+                refuse(id, "The window is gone.");
+            }
+        });
     }
 
     fn resize_for_driver(request: &Request, window: &mut Window) {

@@ -1,17 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.631944
-+ Revised: 	2026/12/09 22:59:55.476790
++ Revised: 	2026/12/24 20:23:01.498743
 */
 
 //! One running Orin under test: starting it, sending it commands, reading its state and quitting it.
 //! Mouse and keyboard messages are posted by `window.rs`; the replies are read by `protocol.rs`.
 
 use std::{
-    io::Write,
     path::{Path, PathBuf},
-    process::{Child, ChildStdin},
-    sync::mpsc::Receiver,
+    process::Child,
+    rc::Rc,
     thread,
     time::{Duration, Instant},
 };
@@ -25,6 +24,7 @@ use super::window::AppWindow;
 
 mod actions;
 mod leftovers;
+mod pipe;
 mod restart;
 mod scroll;
 mod start;
@@ -38,12 +38,11 @@ use leftovers::Leftovers;
 pub use leftovers::processes;
 #[cfg(feature = "agent-fixture")]
 pub use leftovers::{Started, ensure_ended, started_by};
+pub use pipe::Pipe;
 
 pub struct AppDriver {
     child: Child,
-    input: ChildStdin,
-    responses: Receiver<Value>,
-    sequence: u64,
+    pipe: Rc<Pipe>,
     /// What a copy of Orin may have started. Before the scratch folder, as fields are dropped in
     /// order, and after the app itself, which is closed first and may start one as it quits.
     _leftovers: Option<Leftovers>,
@@ -54,6 +53,12 @@ pub struct AppDriver {
 impl AppDriver {
     pub fn fixture_file(&self, relative: &str) -> PathBuf {
         self.scratch.path().join("fixture").join(relative)
+    }
+
+    /// The pipe, for another of its windows.
+    #[cfg(feature = "agent-fixture")]
+    pub(super) fn pipe(&self) -> Rc<Pipe> {
+        self.pipe.clone()
     }
 
     pub fn child_id(&self) -> u32 {
@@ -80,6 +85,7 @@ impl AppDriver {
 
     /// Errors once the app has exited. A measurement taken after that would read frozen CPU times
     /// as idle, so the budget tests check this after they sample.
+    #[cfg(windows)]
     pub fn ensure_running(&mut self) -> Result<()> {
         if let Some(status) = self.child.try_wait()? {
             bail!(
@@ -90,29 +96,14 @@ impl AppDriver {
         Ok(())
     }
 
-    pub fn request(&mut self, mut command: Value) -> Result<Value> {
-        self.sequence += 1;
-        command["id"] = json!(self.sequence);
-        writeln!(self.input, "{command}")?;
-        self.input.flush()?;
-        let response = self
-            .responses
-            .recv_timeout(Duration::from_secs(15))
-            .with_context(|| format!("no answer to {command} within 15 s: {}", self.logs()))?;
-        ensure!(
-            response["id"] == self.sequence,
-            "driver response ID mismatch: {response}"
-        );
-        ensure!(
-            response["ok"] == true,
-            "driver rejected command: {response}"
-        );
-        Ok(response)
+    pub fn request(&mut self, command: Value) -> Result<Value> {
+        self.pipe.request(command).with_context(|| self.logs())
     }
 
     /// What the app shows. Refused when it names whoever runs the tests, so no capture of it
     /// can end up in a baseline or the README.
     pub fn state(&mut self) -> Result<Value> {
+        self.window.wake()?;
         let state = self.request(json!({"command": "state"}))?["state"].take();
         if !self.window.live.get() {
             privacy::assert_nothing_personal(&state)?;
@@ -130,13 +121,20 @@ impl AppDriver {
 
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
         self.request(json!({"command": "resize", "width": width, "height": height}))?;
+        // Until then its controls are said to be where they were.
+        self.wait_for("the window's new width", |state| {
+            state["window_width"].as_f64() == Some(f64::from(width))
+        })?;
         thread::sleep(Duration::from_millis(300));
         Ok(())
     }
 
+    /// Quit. Orin has 10 s to log that it is done; the system then has longer to end the process,
+    /// which on a busy disk outlives Orin's own code by many seconds.
     pub fn shutdown(&mut self) -> Result<()> {
         self.request(json!({"command": "quit"}))?;
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let asked = Instant::now();
+        let mut deadline = asked + Duration::from_secs(10);
         loop {
             if let Some(status) = self.child.try_wait()? {
                 ensure!(
@@ -147,7 +145,11 @@ impl AppDriver {
                 return Ok(());
             }
             if Instant::now() >= deadline {
-                bail!("native app did not shut down cleanly: {}", self.logs());
+                let longest = asked + Duration::from_secs(60);
+                if deadline == longest || !self.logs().contains("Orin exited") {
+                    bail!("native app did not shut down cleanly: {}", self.logs());
+                }
+                deadline = longest;
             }
             thread::sleep(Duration::from_millis(50));
         }
@@ -159,9 +161,10 @@ impl Drop for AppDriver {
         if self.child.try_wait().ok().flatten().is_some() {
             return;
         }
-        let quit = json!({"id": self.sequence + 1, "command": "quit"});
-        noted("asking Orin to quit", writeln!(self.input, "{quit}"));
-        noted("asking Orin to quit", self.input.flush());
+        let quit = self.pipe.send(&mut json!({"command": "quit"}));
+        noted("asking Orin to quit", quit);
+        // A quit already ends its window's input elsewhere.
+        #[cfg(windows)]
         self.window.close();
         let deadline = Instant::now() + Duration::from_secs(5);
         while self.child.try_wait().ok().flatten().is_none() && Instant::now() < deadline {

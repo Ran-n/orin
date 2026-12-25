@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:29:26.671807
-//+ Revised: 	2026/11/26 15:30:42.583744
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:29:26.671807
++ Revised: 	2026/12/24 15:27:16.195564
+*/
 
 //! A copy of Orin that updates itself starts another, which has no driver: whatever stops the test
 //! must end it, or it would run on and keep the scratch folder from being deleted.
@@ -14,12 +14,32 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(feature = "agent-fixture")]
+use anyhow::{Context, bail};
 use anyhow::{Result, ensure};
 
 /// How long killed processes have to be gone.
 const KILL_LIMIT: Duration = Duration::from_secs(10);
 
+/// Process IDs running `image` (a file name), from `ps`: one that has ended but wasn't waited for
+/// yet doesn't run.
+#[cfg(unix)]
+pub fn processes(image: &str) -> Result<Vec<u32>> {
+    let output = Command::new("ps")
+        .args(["-axo", "pid=,stat=,args="])
+        .output()?;
+    let lines = String::from_utf8_lossy(&output.stdout).into_owned();
+    let running = lines.lines().filter_map(|line| {
+        let mut parts = line.split_whitespace();
+        let (id, state, program) = (parts.next()?, parts.next()?, parts.next()?);
+        let name = Path::new(program).file_name()?;
+        (name == image && !state.starts_with('Z')).then(|| id.parse().ok())?
+    });
+    Ok(running.collect())
+}
+
 /// Process IDs running `image` (a file name), from `tasklist`.
+#[cfg(windows)]
 pub fn processes(image: &str) -> Result<Vec<u32>> {
     let output = Command::new("tasklist")
         .args(["/FI", &format!("IMAGENAME eq {image}"), "/FO", "CSV", "/NH"])
@@ -30,12 +50,31 @@ pub fn processes(image: &str) -> Result<Vec<u32>> {
         .collect())
 }
 
-/// A process as Windows tells it from a later one given the same ID: its ID and when it started.
+/// A process as the system tells it from a later one given the same ID: its ID and when it started.
 #[cfg(feature = "agent-fixture")]
 pub type Started = (u32, String);
 
 /// Every process running, with its parent's ID.
-#[cfg(feature = "agent-fixture")]
+#[cfg(all(unix, feature = "agent-fixture"))]
+fn running() -> Result<Vec<(Started, u32)>> {
+    let output = Command::new("ps")
+        .args(["-axo", "pid=,ppid=,stat=,lstart="])
+        .output()?;
+    let lines = String::from_utf8_lossy(&output.stdout).into_owned();
+    let read = lines.lines().filter_map(|line| {
+        let mut parts = line.split_whitespace();
+        let (id, parent) = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+        let ended = parts.next()?.starts_with('Z');
+        let started: Vec<_> = parts.collect();
+        (!ended).then(|| ((id, started.join(" ")), parent))
+    });
+    let all: Vec<_> = read.collect();
+    ensure!(!all.is_empty(), "ps listed no process");
+    Ok(all)
+}
+
+/// Every process running, with its parent's ID.
+#[cfg(all(windows, feature = "agent-fixture"))]
 fn running() -> Result<Vec<(Started, u32)>> {
     const LIST: &str = "Get-CimInstance Win32_Process | ForEach-Object { \
         \"$($_.ProcessId) $($_.ParentProcessId) $($_.CreationDate.Ticks)\" }";
@@ -53,15 +92,48 @@ fn running() -> Result<Vec<(Started, u32)>> {
     Ok(all)
 }
 
+/// Whether `process` started before `parent`, whose number an earlier process had: Windows goes on
+/// naming a parent that has ended, and gives its number to another.
+#[cfg(all(windows, feature = "agent-fixture"))]
+fn is_older(process: &Started, parent: &Started) -> bool {
+    let ticks = |of: &Started| of.1.parse::<u64>().ok();
+    ticks(process) < ticks(parent)
+}
+
+/// Elsewhere a process whose parent ends is given another at once.
+#[cfg(all(unix, feature = "agent-fixture"))]
+fn is_older(_: &Started, _: &Started) -> bool {
+    false
+}
+
+/// What `id` runs, for a failure's message.
+#[cfg(feature = "agent-fixture")]
+fn described(id: u32) -> String {
+    #[cfg(windows)]
+    let told = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {id}"), "/FO", "CSV", "/NH"])
+        .output();
+    #[cfg(unix)]
+    let told = Command::new("ps")
+        .args(["-o", "pid=,stat=,args=", "-p", &id.to_string()])
+        .output();
+    match told {
+        Ok(output) => String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        Err(error) => format!("{id} ({error})"),
+    }
+}
+
 /// What the process `id` started, and what those started in turn.
 #[cfg(feature = "agent-fixture")]
 pub fn started_by(id: u32) -> Result<Vec<Started>> {
     let all = running()?;
-    let (mut parents, mut found) = (vec![id], Vec::new());
+    let first = all.iter().map(|(process, _)| process).find(|of| of.0 == id);
+    let first = first.with_context(|| format!("process {id} isn't running"))?;
+    let (mut parents, mut found) = (vec![first.clone()], Vec::new());
     while let Some(parent) = parents.pop() {
-        for (process, _) in all.iter().filter(|(_, of)| *of == parent) {
-            if !found.contains(process) {
-                parents.push(process.0);
+        for (process, _) in all.iter().filter(|(_, of)| *of == parent.0) {
+            if !found.contains(process) && !is_older(process, &parent) {
+                parents.push(process.clone());
                 found.push(process.clone());
             }
         }
@@ -82,9 +154,28 @@ pub fn ensure_ended(processes: &[Started]) -> Result<()> {
         if left.is_empty() {
             return Ok(());
         }
-        ensure!(Instant::now() < deadline, "{left:?} still run");
+        if Instant::now() >= deadline {
+            let named: Vec<_> = left.iter().map(|id| described(*id)).collect();
+            bail!("still running: {}", named.join("; "));
+        }
         thread::sleep(Duration::from_millis(200));
     }
+}
+
+#[cfg(windows)]
+fn end_now(id: u32) -> Result<()> {
+    Command::new("taskkill")
+        .args(["/PID", &id.to_string(), "/T", "/F"])
+        .output()?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn end_now(id: u32) -> Result<()> {
+    Command::new("kill")
+        .args(["-KILL", &id.to_string()])
+        .output()?;
+    Ok(())
 }
 
 /// Every process of one image, killed when dropped. The image is a copy with a name of its own, so
@@ -110,9 +201,7 @@ impl Leftovers {
             }
             ensure!(Instant::now() < deadline, "{running:?} didn't end");
             for id in running {
-                Command::new("taskkill")
-                    .args(["/PID", &id.to_string(), "/T", "/F"])
-                    .output()?;
+                end_now(id)?;
             }
             thread::sleep(Duration::from_millis(50));
         }
@@ -127,14 +216,26 @@ impl Drop for Leftovers {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::Leftovers;
+    #[cfg(feature = "agent-fixture")]
+    use super::is_older;
     use std::{
         fs,
         path::PathBuf,
         process::{Command, Stdio},
     };
+
+    #[cfg(feature = "agent-fixture")]
+    #[test]
+    fn regression_a_program_older_than_its_parents_number_isnt_its_child() {
+        // A launcher from the day before was taken for an agent Orin had left running.
+        let launcher = (17_292, "639021201410000000".to_owned());
+        let orin = (17_268, "639022033310000000".to_owned());
+        assert!(is_older(&launcher, &orin));
+        assert!(!is_older(&orin, &launcher));
+    }
 
     #[test]
     fn regression_a_test_that_stops_early_leaves_no_restarted_app() {

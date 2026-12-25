@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 23:22:03.109670
-#+ Revised: 	2026/12/24 01:03:43.593240
+#+ Revised: 	2026/12/25 00:15:23.686519
 # ------------------------------------------------------------------------------
 
 
@@ -12,6 +12,7 @@
 #
 #   lint      format, and Clippy with warnings as errors, with every feature and with the default ones
 #   test      the tests that need no window, then every test with the desktop code
+#   rendered  the real application, driven and compared with its images (GitHub, on Linux and macOS)
 #   coverage  the same tests under cargo-llvm-cov, with the domain and the whole-application line gates (Windows)
 #   scripts   the source files' size and docs, the Python tools' tests and lint, and the shell scripts
 #   audit     cargo audit: known vulnerabilities in Cargo.lock
@@ -27,6 +28,13 @@ lint() {
 tests() {
     cargo test-headless
     cargo test --locked --workspace --all-features
+}
+
+rendered() {
+    case "$(uname -s)" in
+        Linux) bash packaging/linux/rendered-tests.sh ;;
+        *) cargo test --locked -p orin --all-features --test desktop -- --ignored --test-threads=1 ;;
+    esac
 }
 
 coverage() {
@@ -52,6 +60,7 @@ scripts() {
 case "${1:-}" in
     lint) lint ;;
     test) tests ;;
+    rendered) rendered ;;
     coverage) coverage ;;
     scripts) scripts ;;
     audit) cargo audit ;;
@@ -61,5 +70,5 @@ case "${1:-}" in
         scripts
         cargo audit
         ;;
-    *) echo "usage: bash packaging/ci.sh [lint | test | coverage | scripts | audit]" >&2; exit 2 ;;
+    *) echo "usage: bash packaging/ci.sh [lint | test | rendered | coverage | scripts | audit]" >&2; exit 2 ;;
 esac

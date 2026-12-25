@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/23 23:17:53.432083
++ Revised: 	2026/12/25 10:22:58.877052
 -->
 
 # TODO
@@ -12,18 +12,13 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **6** | **7** |
+| **1** | **7** |
 
 Next item number: 103
 
 ## Index
 
-- [38. Run the rendered UI tests on Linux and macOS](#38-run-the-rendered-ui-tests-on-linux-and-macos)
 - [89. Rerun the idle budgets and the real-input tests on a quiet machine](#89-rerun-the-idle-budgets-and-the-real-input-tests-on-a-quiet-machine)
-- [99. Find why the Git status stayed stale after an outside merge](#99-find-why-the-git-status-stayed-stale-after-an-outside-merge)
-- [100. Find why the chat-window test fails one run in three](#100-find-why-the-chat-window-test-fails-one-run-in-three)
-- [101. Find why a quit with blocked workers outlived the test driver's limit](#101-find-why-a-quit-with-blocked-workers-outlived-the-test-drivers-limit)
-- [102. Show Orin's window only once its first frame is drawn](#102-show-orins-window-only-once-its-first-frame-is-drawn)
 
 ## Adding an item
 
@@ -90,44 +85,6 @@ Next item number: 103
 
 ---
 
-## 38. Run the rendered UI tests on Linux and macOS
-
-**Why:** `feedback_tests_rendered_ui.md` ("Same test depth on every UI target") wants the same rendered suite on
-every target the app ships. Orin ships Linux and macOS builds, but `crates/app/orin/tests/desktop.rs` starts with
-`#![cfg(all(target_os = "windows", feature = "desktop"))]`: the driver, the cloaked window and the `PrintWindow`
-capture are Windows-only, so Linux and macOS have no rendered tests at all.
-**Goal:** the same rendered flows run on Linux and macOS, with each target's own baselines, without moving the real
-mouse or keyboard and without showing the window.
-
-### Behaviour
-- One driver protocol (`tests/rendered/protocol.rs`) and one set of flows; one window adapter per system.
-- Linux: run under a virtual display (Xvfb or a headless Wayland compositor) so nothing shows; capture from it.
-- macOS: an off-screen window captured with the window-server API.
-- Baselines per target under `tests/rendered/baselines/<target>/`.
-
-### Out of scope
-- Making the window adapters part of the app; they stay in the test crate.
-
-### Implementation
-1. `crates/app/orin/tests/rendered/window.rs` and `capture.rs`: split the Windows code behind a `Window` trait (show
-   hidden, capture, close); add the Linux and macOS adapters.
-2. `desktop.rs`: drop the Windows-only `cfg`, keep `desktop`.
-3. Record and review the Linux and macOS baselines.
-4. `.github/workflows/ci.yml`: run the rendered suite on the Linux and macOS runners.
-
-### Tests
-- The whole rendered suite on each system.
-
-### Docs
-- `docs/development.md`: how to run and update the rendered suite on each system. Changelog: none.
-
-### Progress (2026-11-22)
-- On hold (owner): the Linux and macOS adapters can only be proven on GitHub's runners, which need the work pushed;
-  the owner wants it left for their next `dbp`, so do this item in that run.
-
-### Done when
-- [ ] The rendered suite passes on Windows, Linux and macOS with reviewed baselines, in CI.
-
 ## 89. Rerun the idle budgets and the real-input tests on a quiet machine
 
 **Why:** item 61's last budget run measured the signed-out idle CPU at 1.25%, 1.25% and 0.94% against limits of 0.92%,
@@ -148,6 +105,16 @@ press, didn't see the release and spun forever. The press now lands on a small w
 Explorer, and a drag that doesn't end is cancelled and fails. Left: the budgets, once the machine is quiet. A Python job
 of another project kept it 13–17% busy all morning. The release build needs `GPUI_FXC_PATH` on this computer (SDK
 10.0.22000.0).
+
+**Progress (2026-12-15):** the budgets still didn't run. The machine stayed busy: two headless Android emulators (qemu)
+plus other projects' Python and `find` jobs held it near 77% CPU. A job left waiting for a quiet minute was stopped by
+the low system memory. The release `orin.exe` and `examples/empty_window.exe` are already built in `target/release`.
+Run the three budget passes once the emulators are closed and the machine has free memory.
+
+**Progress (2026-12-25):** two passes on a release build of the current code had every budget within its limit, with
+other projects' builds keeping the computer 22–66% busy: signed-out idle CPU 0.73% and 1.15% (limits 1.96% and 1.33%),
+signed-in 1.25% both times (2.48% and 2.06%), start-up 0.82 s and 0.65 s (0.93 s), streaming 10.5% and 8.2% (15%), idle
+memory at most 113.2 MiB (140 MiB). Left: the three passes on a quiet computer, whose figures go in row 8.
 
 ### Behaviour
 - Before measuring, the computer's total CPU stays under 5% for a minute with no build running; until it does, wait.
@@ -177,196 +144,3 @@ of another project kept it 13–17% busy all morning. The release build needs `G
 ### Done when
 - [ ] Three runs on a quiet computer have every budget within its limit.
 - [x] Every `desktop_real` test passes, and the scheduled task is gone.
-
----
-
-## 99. Find why the Git status stayed stale after an outside merge
-
-**Why:** on 2026-12-02, in one full rendered-suite run, `merge_conflicts_are_sent_to_a_new_agent`
-(`crates/app/orin/tests/rendered/agent_flow/conflicts.rs`) timed out waiting for the Resolve with agent button. The
-test commits, branches and merges with conflicts from outside Orin, after the workspace has loaded. Ten seconds after the
-merge, Orin's state still read `"git":{"branch":"main","files":{"README.md":"M","src/main.rs":"M"}}`. That is the
-status from before the merge was written, with `git_failed` false and no watcher error. The test passed alone, on the
-rerun, and 6 times in a row under full CPU load. If Orin can miss the last change of an outside Git command, Source
-Control and the Changes view show an old state until something else changes.
-**Goal:** after any outside Git command, Orin's Git status matches `git status` once the changes settle, every time.
-
-**Progress (2026-12-09, evening):** not caught again. The full rendered suite passed (173 tests; only the two idle-CPU budgets failed, for want of the empty-window baseline build, item 89), and `merge_conflicts_are_sent_to_a_new_agent` passed 20 runs in a row with every core kept busy by a scratch `multiprocessing` burner. That loop caught a related shape once in `a_session_is_renamed_from_its_right_click_menu`: after the agent's edit the review listed `src/main.rs` (+3) but its diff stayed "Loading…" for the test's 10 s, with nothing logged after a Git status read. The diff's generation bookkeeping (`crates/ui/project/src/changes/fetch.rs`, `is_change_current` in `crates/ui/workspace/src/event_handling.rs`) reads correctly, so it was either a `git diff` slowed past 10 s by the saturated machine or an answer dropped. Both are now logged at `debug` (`changed files counted` / `changed file diff read` with `elapsed_ms`, and `an outdated answer was dropped` with its kind): loop with `ORIN_LOG=orin=debug` and the burner until it recurs, then read which.
-
-**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
-
-### Behaviour
-- A merge, commit, checkout or reset run in a terminal outside Orin is reflected in Orin's Git status within the
-  watcher's settle time (`SETTLE` 250 ms, at most `LONGEST_WAIT` 2 s, in `crates/ui/shared/src/project_model/watching.rs`)
-  plus one status read.
-
-### Out of scope
-- Polling Git on a timer: the watcher is the design; this item finds the change it missed.
-
-### Implementation
-1. Reproduce: run the whole rendered suite (`cargo test --locked -p orin --all-features --test desktop -- --ignored
-   --test-threads=1`) until the conflicts test fails again. On a failure, keep the test's log (the driver prints it). If
-   needed, first add `debug` logs of the watcher's changes in `crates/model/project/src/watch.rs` (`WatchState::record`:
-   the paths) and of each Git read's start and answer in `crates/ui/shared/src/project_model/reading.rs`.
-2. From the log, find which link failed: no watcher event for `.git/index` (`WatchState::path_counts`), an event noted
-   but never read (`Pending` in `watching.rs`, the window's tick in `crates/ui/workspace/src/workspace/ticking.rs`), or
-   a read made but its answer dropped (`InFlight::start_git`/`finish_git`, `ProjectModel::is_current` generations).
-3. Fix that link in Orin, with a `regression` test in the crate where it is (the watch tests in
-   `crates/model/project/src/watch/tests.rs`, or the project model tests in `crates/ui/shared/src/project_model/tests.rs`).
-4. Remove the debug logs again unless they earn their place.
-
-What is already ruled out, by reading the code on 2026-12-02: `.git/index`, `HEAD` and `refs` count as changes; a change
-noted while a read is in flight makes the read run again (`Asked::AgainSince`); the window ticks while changes settle.
-
-### Tests
-- The regression test from step 3; the conflicts test 10 times in the full suite.
-
-### Docs
-- `docs/development.md` › Tests: drop "Git status unavailable"-style hints that the fix makes untrue. Changelog: the
-  fix, as the user sees it ("Source Control now updates after a merge made outside Orin").
-
-### Done when
-- [ ] The failing link is named, with the log that shows it.
-- [ ] The regression test fails before the fix and passes after.
-- [ ] The full rendered suite passes 3 times in a row, the conflicts test included.
-
-## 100. Find why the chat-window test fails one run in three
-
-**Why:** on 2026-12-02 `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left`
-(`crates/app/orin/tests/rendered/chat_flow.rs`, `a_chat_window_ends_its_chat_and_the_next_opens_as_it_was_left`)
-failed 3 times in 6 runs, on a machine kept busy by other builds:
-- In the full rendered suite, "timed out waiting for a chat window with its agent ready". The log said "a chat window
-  opened", but the driver's state listed no chat window (`"chat_windows":[]`).
-- Twice, a driver request got no answer within 15 s ("timed out waiting on channel", `AppDriver::request` in
-  `crates/app/orin/tests/rendered/driver.rs`). The error didn't say which request, and the log attached to it was
-  empty, though another failing run's log began with "a chat starts", so where the app stood is not known.
-It passed alone 3 times. Every other rendered test passed in the same runs, so either this flow starts slower than the
-others or a chat window's state can lag behind its window.
-**Goal:** the test passes 10 runs in a row on a busy machine, for a known reason.
-
-**Progress (2026-12-02):** a third failure shape, "an ended chat's folder is deleted", came from the test. The window
-leaves the state at once, and a worker deletes the folder only after the engine has stopped, so the test now waits up
-to 10 s for the folder to go (`gone_soon` in `chat_flow.rs`). A driver request with no answer now names the command
-sent. With both changes, this test and `new_chat_opens_a_chat_with_orin_in_its_own_window` passed 10 runs in a row
-on the busy machine (45–61 s a run). The two shapes above did not come back. Left: catch either one again, now that the
-error names the request, and find its cause.
-
-**Progress (2026-12-09):** the no-answer shape came back once, in the live Claude Code run above, on a machine kept at 85–100% by other projects: `{"command":"state","id":1932}` had no answer within 15 s, about three minutes into the run, with nothing logged meanwhile (the last line was a failed model probe, 3 min before). Earlier requests were answered every 100 ms, so the UI thread stalled rather than started slowly. A stack sampler for the UI thread (dbghelp `StackWalk64` once a second, symbols from the PDBs beside `orin.exe` and in `deps/`) was written for the next catch; it was not yet running then. The full-suite run of that day under the same load also failed `ctrl_enter_sends_when_chosen_in_settings`, `mission_control_shows_every_agent_as_a_tile_and_answers_from_it`, `review_accept_stages_and_reject_undoes_a_changed_file`, `review_changes_belong_to_the_selected_agent` and `editor_native_input_saves_undoes_and_preserves_external_conflicts`; the run was stopped for low memory before their logs were printed, so rerun them alone first.
-
-**Progress (2026-12-09, evening):** the five tests that failed under the morning's load passed in the full suite. `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` passed 20 loaded runs in a row (one busy process per core); neither shape came back. A chat window the driver can't read is now logged (`a chat window left out of the state`) instead of silently left out. The same loops caught `editor_ctrl_s_saves_the_edits` once with Enter applied before the typed text (`"
-fn helper() {}fn main…"`): typed characters are posted to the window, while `AppDriver::press` goes through the driver's pipe and can overtake them. Enter and Escape after typed text now go through the window (`AppWindow::enter`/`escape`) in the editor and rename tests.
-
-**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
-
-### Behaviour
-- A chat window that has opened is in the driver's `chat_windows` state once its agent is ready.
-- Orin answers the driver's first request within its limit on a busy machine, or the limit is shown to be too short.
-
-### Out of scope
-- The other rendered tests, which passed.
-
-### Implementation
-1. Reproduce: loop the test (`cargo test --locked -p orin --all-features --test desktop -- --ignored --test-threads=1
-   closing_a_chat_window`) with one busy process per core running beside it (a scratch Python script whose
-   `multiprocessing.Pool(cpu_count())` spins until a stop file appears), keeping each failing log.
-2. For a first request with no answer: time Orin's start to its first log line and to the driver's first answer. Find
-   whether the start itself is slow (a fresh build scanned, the disk), or the driver's limit is too short for a cold start.
-3. For the missing chat window: read how `chat_windows` is filled in the driver's state
-   (`crates/ui/workspace/src/driver/state.rs`). Find whether a chat window can open without being listed.
-4. Fix the cause in Orin with a `regression` test, or in the test when it is the test's assumption (wait for the event,
-   not for a time).
-
-### Tests
-- The loop above: 10 loaded runs in a row pass.
-
-### Docs
-- `docs/development.md` › Tests, if a limit or a wait changes. Changelog only for a fix in Orin.
-
-### Done when
-- [ ] Each failure's cause is named, with the log that shows it.
-- [x] 10 loaded runs in a row pass.
-
-## 101. Find why a quit with blocked workers outlived the test driver's limit
-
-**Why:** on 2026-12-02, after the exit fix that lifts Orin's threads to normal priority (`orin_process::exit`, called at
-the end of `main` in `crates/app/orin/src/main.rs`), `editor_ctrl_s_saves_the_edits` failed once in a full rendered
-run with "native app did not shut down cleanly". The process was still running 10 s after the quit request
-(`AppDriver::shutdown` in `crates/app/orin/tests/rendered/driver.rs`). Its log, quit at 19:46:12.19:
-- `orin-pty-reader` was still blocked 0.5 s after the stop.
-- The background workers `orin-io-0` and `orin-io-1` were still blocked at the 4 s deadline ("Shutdown step still
-  running at the deadline; leaving it to exit with Orin", step "background workers").
-- "Threads lifted for the exit" lifted 12 threads and refused none, and "Orin exited" came at 19:46:16.24.
-The process then lived about 6 s more. The machine was busy with other builds. The test passed on its rerun.
-**Goal:** a quit ends the process within the driver's 10 s on a busy machine, or the blocked work is named and fixed.
-
-**Progress (2026-12-09, evening):** `editor_ctrl_s_saves_the_edits` quit within the driver's limit in 20 loaded runs (every core busy). Not caught again.
-
-**Progress (2026-12-11):** 10 runs each of `merge_conflicts_are_sent_to_a_new_agent`, `a_session_is_renamed_from_its_right_click_menu`, `closing_a_chat_window_ends_the_chat_and_the_next_opens_as_it_was_left` and `editor_ctrl_s_saves_the_edits`, with all 12 cores kept busy and `ORIN_LOG=orin=debug,warn`: 40 of 40 passed. Not caught again.
-
-### Behaviour
-- Quitting while a background job or the shell is busy still ends the process promptly: the blocked workers are left
-  as designed, and the process exit doesn't wait on them.
-
-### Out of scope
-- The driver's 10 s limit, unless the cause is shown to be the limit itself.
-
-### Implementation
-1. Reproduce: loop `editor_ctrl_s_saves_the_edits` (`crates/app/orin/tests/desktop/workspace.rs`) with one busy process
-   per core beside it, keeping each failing log.
-2. Name what `orin-io-0`/`orin-io-1` were running at the quit (the job queued last: a Git read, a save, a listing), and
-   what kept the process alive after "Orin exited". Sample its threads while it lingers, with each thread's start module
-   (`NtQueryInformationThread` class 9), as was done for the driver threads.
-3. Fix it in Orin with a `regression` test, or show that it is the machine.
-
-### Tests
-- The loop: 10 loaded runs in a row pass.
-
-### Docs
-- `docs/development.md` › Tests: the quit paragraph, with the cause. Changelog only for a fix in Orin.
-
-### Done when
-- [ ] What held the process is named, with the log or thread sample that shows it.
-- [x] 10 loaded runs in a row pass.
-
-## 102. Show Orin's window only once its first frame is drawn
-
-**Why:** the first look at 0.6.0 (2026-12-23, release build, `--test-driver`, a `PrintWindow` every 30 ms) caught
-Orin's window all black for 0.13 to 0.14 s before Welcome appeared, in the dark and in the light theme. GPUI 0.2.2 shows
-the window as it creates it (`WindowsWindow::new`, `SetWindowPlacement`), then builds the workspace and draws. That
-run's window is cloaked, so what a person sees in that time isn't measured yet; in the light theme a black flash would
-show most.
-**Goal:** the first thing Orin's window ever shows is its finished first frame, in the theme chosen.
-
-### Behaviour
-- The main window and each chat window appear already drawn, at their remembered place, maximized if they were.
-- The window still takes the keyboard when a person starts Orin, and never in a `--test-driver` run, which stays hidden.
-- If the first frame never comes, the window appears anyway after 2 s, so a failure is never an invisible program.
-
-### Out of scope
-- Start-up time itself (its budget is in `docs/development.md` › Resource budgets).
-- Linux and macOS, unless a capture there shows the same.
-
-### Implementation
-1. Measure first: start the release build with `ORIN_SHOW_TEST_WINDOW=1` when nobody is using the computer, film the
-   screen, and note what shows before the first frame, in the light theme. If nothing does, delete this item.
-2. `crates/ui/workspace/src/window_opening.rs`: cloak the new window (`DWMWA_CLOAK`, as `test_window.rs` does) at the
-   start of the closure both windows open with, beside `settle`, and uncloak it from `window.on_next_frame`, which runs
-   after the first frame is presented. Cloaking keeps GPUI painting, which a window opened with `show: false` doesn't.
-3. The same file: a 2 s timer that uncloaks it if that hasn't happened, and logs an error.
-4. `crates/ui/workspace/src/test_window.rs`: share its `cloak` function, and never uncloak a hidden run's window.
-5. `crates/ui/workspace/src/launch.rs`: check that `cx.activate(true)` still gives the window the keyboard; if a cloaked
-   window can't take it, call it after uncloaking.
-
-### Tests
-- `crates/app/orin/tests/rendered/visibility.rs`: a shown run is uncloaked and its first uncloaked capture isn't black;
-  a hidden run stays cloaked.
-- A unit test of the choice between uncloaking after the frame, after the timer, and never (a hidden run).
-- The start-up budget still passes.
-
-### Docs
-- `docs/design-decisions.md`: why the window is cloaked until its first frame. Changelog: "Fixed the window showing black
-  for a moment while Orin starts".
-
-### Done when
-- [ ] A film of a cold start in the light and the dark theme shows no black frame.
-- [ ] The keyboard works at once after a start, and the tests above pass.

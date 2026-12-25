@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.573536
-//+ Revised: 	2026/11/26 10:09:43.328854
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.573536
++ Revised: 	2026/12/24 16:25:45.649475
+*/
 
 //! Installing an update: the swap, the restart, and what Windows shows afterwards.
 
@@ -14,20 +14,42 @@ pub(super) fn scratch_with_copy() -> Result<(tempfile::TempDir, PathBuf)> {
     static COPIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let scratch = super::super::privacy::scratch()?;
     let copy = scratch.path().join(format!(
-        "orin-under-test-{}-{}.exe",
+        "orin-under-test-{}-{}{}",
         std::process::id(),
-        COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        std::env::consts::EXE_SUFFIX
     ));
     fs::copy(env!("CARGO_BIN_EXE_orin"), &copy)?;
     Ok((scratch, copy))
 }
 
-/// The "new" Orin: the same program with a marker appended (Windows ignores trailing bytes),
+/// The "new" Orin: the same program with a marker appended (the system ignores trailing bytes),
 /// so the replaced file can be told from the old one.
 pub(super) fn new_binary() -> Result<Vec<u8>> {
-    let mut binary = fs::read(env!("CARGO_BIN_EXE_orin"))?;
+    let mut binary = downloadable()?;
     binary.extend_from_slice(b"ORIN-UPDATE-TEST-MARKER");
     Ok(binary)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn downloadable() -> Result<Vec<u8>> {
+    Ok(fs::read(env!("CARGO_BIN_EXE_orin"))?)
+}
+
+/// The program without its debug information. A Linux test build carries it inside the program,
+/// which makes it larger than the largest download Orin accepts; a release has none.
+#[cfg(target_os = "linux")]
+fn downloadable() -> Result<Vec<u8>> {
+    let scratch = tempfile::tempdir()?;
+    let stripped = scratch.path().join("orin");
+    let status = std::process::Command::new("strip")
+        .args(["--strip-debug", "-o"])
+        .arg(&stripped)
+        .arg(env!("CARGO_BIN_EXE_orin"))
+        .status()
+        .context("strip, from binutils, is needed to make a download")?;
+    ensure!(status.success(), "strip failed: {status}");
+    Ok(fs::read(&stripped)?)
 }
 
 pub(super) fn installed_marker(copy: &Path) -> Result<bool> {
@@ -86,6 +108,7 @@ pub fn install_restarts_into_same_project() -> Result<()> {
 /// An installed Orin that updates itself: Windows shows the version first installed until the
 /// new version starts, and the new version corrects it. The registration is made stale only
 /// once the old Orin is running, so nothing but the restarted one can have corrected it.
+#[cfg(windows)]
 pub fn installed_copy_shows_its_new_version() -> Result<()> {
     let server = release_server(new_binary()?);
     let (scratch, copy) = scratch_with_copy()?;
@@ -126,6 +149,7 @@ pub fn installed_copy_shows_its_new_version() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 pub(super) fn wait_for_value(installed: &Installed, name: &str, expected: &str) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {

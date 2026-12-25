@@ -1,26 +1,25 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 17:01:50.741154
-//+ Revised: 	2026/11/26 06:49:02.281623
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 17:01:50.741154
++ Revised: 	2026/12/24 13:44:43.819726
+*/
 
 //! Launching the app under test: the constructors of [`AppDriver`] that start Orin in a scratch
 //! folder, with or without a project, an agent or remembered folders, and wait until it has drawn
 //! its workspace. Driving a running app is in the parent module.
 
-use std::fs;
 #[cfg(feature = "agent-fixture")]
 use std::path::PathBuf;
+use std::{fs, rc::Rc};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::{AppDriver, leftovers::Leftovers};
+use super::{AppDriver, Pipe, leftovers::Leftovers};
 use crate::rendered::{
     fixture::{self, LaunchOptions},
     privacy,
-    protocol::response_reader,
     window::AppWindow,
 };
 
@@ -65,11 +64,9 @@ impl AppDriver {
     pub(super) fn start_isolated(options: LaunchOptions, scratch: TempDir) -> Result<Self> {
         let leftovers = options.executable.as_deref().and_then(Leftovers::of);
         let mut child = fixture::launch(scratch.path(), &options)?;
-        let input = child.stdin.take().context("driver stdin was not piped")?;
-        let responses =
-            response_reader(child.stdout.take().context("driver stdout was not piped")?);
+        let pipe = Rc::new(Pipe::of(&mut child)?);
         let window = match AppWindow::wait(child.id()) {
-            Ok(window) => window,
+            Ok(window) => window.driven_by(pipe.clone(), None),
             Err(error) => {
                 super::noted("stopping Orin", child.kill());
                 super::noted("waiting for Orin to end", child.wait());
@@ -78,9 +75,7 @@ impl AppDriver {
         };
         let mut driver = Self {
             child,
-            input,
-            responses,
-            sequence: 0,
+            pipe,
             _leftovers: leftovers,
             scratch,
             window,

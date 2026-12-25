@@ -1,15 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 13:11:27.122830
-//+ Revised: 	2026/11/26 15:30:42.696375
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 13:11:27.122830
++ Revised: 	2026/12/24 13:44:44.221719
+*/
 
 //! The window opens on the monitor it was left on, whatever the primary monitor's scale.
 
 use super::{
     driver::AppDriver,
-    monitor,
     state::{NARROW, Viewport},
+    window::monitor,
 };
 use anyhow::{Result, ensure};
 use windows::Win32::Foundation::RECT;

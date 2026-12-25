@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 22:43:38.949009
-//+ Revised: 	2026/11/25 19:50:51.220454
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 22:43:38.949009
++ Revised: 	2026/12/24 13:44:45.087221
+*/
 
 //! The updater in the real window: the check, the banner, Settings › Updates, and the
 //! download-verify-restart path, against a local release server (never the network).
@@ -20,10 +20,9 @@ use orin_update::signature;
 use serde_json::{Value, json};
 
 use super::{driver::AppDriver, fixture::LaunchOptions, pixels, snapshots};
-use orin_update::testing::{
-    registry::Installed,
-    release_server::{FixtureServer, Reply},
-};
+#[cfg(windows)]
+use orin_update::testing::registry::Installed;
+use orin_update::testing::release_server::{FixtureServer, Reply};
 
 mod release;
 pub use release::*;
@@ -38,7 +37,13 @@ pub use refusals::*;
 mod interruptions;
 pub use interruptions::*;
 
-const TARGET: &str = "windows-x86_64";
+const TARGET: &str = if cfg!(windows) {
+    "windows-x86_64"
+} else if cfg!(target_os = "macos") {
+    "macos-aarch64"
+} else {
+    "linux-x86_64"
+};
 
 /// The key the fixture releases are signed with; the app is told its public half.
 const RELEASE_SECRET: &str = "1111111111111111111111111111111111111111111111111111111111111111";

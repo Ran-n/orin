@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:49.927945
-+ Revised: 	2026/12/23 19:16:35.895865
++ Revised: 	2026/12/24 16:59:16.527523
 */
 
 //! Clicking through the review's Files tab, and typing in the terminal.
@@ -47,6 +47,13 @@ pub fn the_editor_tab_closes_the_file() -> Result<()> {
     app.shutdown()
 }
 
+/// Clears the screen, so the picture shows no version or folder, then writes the words looked for.
+const CLEAN_COMMAND: &str = if cfg!(windows) {
+    "prompt $G & cls & echo ORIN_TERMINAL_NATIVE_OK"
+} else {
+    "clear; echo ORIN_TERMINAL_NATIVE_OK"
+};
+
 pub fn terminal_native_input_runs_a_command_and_stop_ends_the_shell() -> Result<()> {
     let mut app = AppDriver::start()?;
     for (width, height) in VIEWPORTS {
@@ -61,8 +68,7 @@ pub fn terminal_native_input_runs_a_command_and_stop_ends_the_shell() -> Result<
         }
         app.wait_for("shell start", |state| state["terminal"]["running"] == true)?;
         app.click("terminal-input")?;
-        app.window
-            .type_text("prompt $G & cls & echo ORIN_TERMINAL_NATIVE_OK")?;
+        app.window.type_text(CLEAN_COMMAND)?;
         app.window.enter()?;
         app.wait_for("command output beside the files' Git status", |state| {
             state["git"]["branch"].is_string()

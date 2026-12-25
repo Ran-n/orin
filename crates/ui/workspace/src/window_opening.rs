@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:36.040313
-+ Revised: 	2026/12/02 16:35:33.540737
++ Revised: 	2026/12/24 13:44:48.755463
 */
 
 //! How a window of Orin's opens: where (the remembered place, as far as the displays there are
@@ -17,6 +17,9 @@ use gpui::{
     App, Bounds, DisplayId, TitlebarOptions, Window, WindowBounds, WindowOptions, point, px,
 };
 
+#[cfg(target_os = "macos")]
+use crate::test_window::is_hidden;
+
 const APP_ID: &str = "com.breren.Orin";
 
 /// What a window opens with: its remembered place, its first title, and who drives the run.
@@ -28,15 +31,36 @@ pub struct Opening {
 }
 
 /// Where the window opens, given the displays there are now, and on which of them.
-fn window_bounds(placement: Placement, cx: &App) -> (WindowBounds, Option<DisplayId>) {
+fn window_bounds(opening: Opening, cx: &App) -> (WindowBounds, Option<DisplayId>) {
+    let placement = opening.placement;
     let centred = Bounds::centered(None, placement.opening_size(), cx);
     let displays = cx.displays();
+    #[cfg(target_os = "macos")]
+    if is_hidden(opening.runner) {
+        return (
+            WindowBounds::Windowed(beside_the_screen(centred, &displays)),
+            None,
+        );
+    }
     let areas: Vec<_> = displays.iter().map(|display| display.bounds()).collect();
-    let opening = placement.opening(centred, &areas);
-    let display = display_of(opening.get_bounds(), &areas).map(|index| displays[index].id());
+    let bounds = placement.opening(centred, &areas);
+    let display = display_of(bounds.get_bounds(), &areas).map(|index| displays[index].id());
     // Windows takes a place off the primary display only with its display named; elsewhere the
     // place alone decides.
-    (opening, display.filter(|_| cfg!(windows)))
+    (bounds, display.filter(|_| cfg!(windows)))
+}
+
+/// Where the window of a hidden run opens on macOS, which can't cloak it: past the right edge of the
+/// screen but for a sliver, since GPUI stops drawing a window none of which can be seen.
+#[cfg(target_os = "macos")]
+fn beside_the_screen(
+    window: Bounds<gpui::Pixels>,
+    displays: &[std::rc::Rc<dyn gpui::PlatformDisplay>],
+) -> Bounds<gpui::Pixels> {
+    const SLIVER: gpui::Pixels = px(2.);
+    let edge = displays.iter().map(|display| display.bounds().right());
+    let edge = edge.fold(px(0.), gpui::Pixels::max);
+    Bounds::new(point(edge - SLIVER, window.origin.y), window.size)
 }
 
 /// Put the window where it was remembered, which GPUI misses on a display of another scale.
@@ -68,7 +92,7 @@ pub fn takes_focus(runner: Runner) -> bool {
 }
 
 pub fn window_options(opening: Opening, cx: &App) -> WindowOptions {
-    let (bounds, display_id) = window_bounds(opening.placement, cx);
+    let (bounds, display_id) = window_bounds(opening, cx);
     WindowOptions {
         window_bounds: Some(bounds),
         display_id,

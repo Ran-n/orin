@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:35.193245
-+ Revised: 	2026/12/02 16:35:31.348195
++ Revised: 	2026/12/24 13:44:48.313148
 */
 
 //! Closing a chat window ends its chat: its engine stops and its folder goes. While the agent is
@@ -61,7 +61,7 @@ pub(super) fn close_step(in_use: InUse, asking: Asking) -> CloseStep {
 impl ChatWindow {
     /// The window was asked to close; it closes once its chat has ended, so `false` either way.
     /// While Orin quits, it closes at once with the others.
-    pub(super) fn should_close(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn should_close(&mut self, cx: &mut Context<Self>) -> bool {
         if self.closing(cx) {
             return true;
         }

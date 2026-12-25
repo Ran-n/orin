@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:50.111572
-+ Revised: 	2026/12/23 17:25:47.393850
++ Revised: 	2026/12/24 13:44:44.150815
 */
 
 //! Every control the driver reports is really drawn, whole, and not painted over.
@@ -234,12 +234,13 @@ pub fn assert_drawn_rows(image: &RgbImage, rows: usize) -> Result<()> {
     if varying <= image.width() as usize * rows {
         // Keep what was captured, so a blank window can be told from one drawn wrong.
         let artifacts = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/rendered/artifacts/windows");
+            .join("tests/rendered/artifacts")
+            .join(crate::rendered::snapshots::TARGET);
         std::fs::create_dir_all(&artifacts)?;
         let saved = artifacts.join("blank-capture.png");
         image.save(&saved)?;
         anyhow::bail!(
-            "PrintWindow returned a blank or mostly blank capture (saved as {})",
+            "the window gave a blank or mostly blank capture (saved as {})",
             saved.display()
         );
     }

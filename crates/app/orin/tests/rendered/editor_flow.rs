@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:34:15.817650
-+ Revised: 	2026/12/09 22:24:44.144988
++ Revised: 	2026/12/24 18:34:13.694731
 */
 
 //! Scenarios of editing a file: typing, undo, saving, find, and a conflict with the disk.
@@ -82,11 +82,12 @@ fn edit_and_undo(app: &mut AppDriver) -> Result<String> {
 
 fn external_conflict(app: &mut AppDriver, width: u32) -> Result<()> {
     const EXTERNAL: &str = "// Changed outside Orin\nfn main() {}\n";
-    fs::write(app.fixture_file("src/main.rs"), EXTERNAL)?;
     app.click("editor-input")?;
     app.window.type_text(" local")?;
     let state = app.wait_for("second local edit", |state| state["editor_dirty"] == true)?;
     let local = editor_text(&state)?.to_owned();
+    // Only once the edit is in: Orin shows a change to a file without edits at once.
+    fs::write(app.fixture_file("src/main.rs"), EXTERNAL)?;
     editor_action(app, "editor-save")?;
     let state = app.wait_for("visible external change conflict", |state| {
         state["editor_conflict"] == true

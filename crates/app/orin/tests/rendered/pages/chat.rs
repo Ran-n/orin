@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:37.645932
-+ Revised: 	2026/12/02 16:35:22.773119
++ Revised: 	2026/12/24 13:44:44.072488
 */
 
 //! A chat's own window: opening one with New chat, reading what the driver reports of it, and
@@ -59,7 +59,8 @@ impl AppDriver {
             .as_str()
             .context("the chat's folder")?
             .to_owned();
-        let window = AppWindow::wait_titled(self.child_id(), FIRST_TITLE)?;
+        let window = AppWindow::wait_titled(self.child_id(), FIRST_TITLE)?
+            .driven_by(self.pipe(), Some(folder.clone()));
         Ok(ChatWindow { window, folder })
     }
 }

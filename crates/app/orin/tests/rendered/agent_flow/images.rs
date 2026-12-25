@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:28.152967
-+ Revised: 	2026/12/02 16:35:22.083923
++ Revised: 	2026/12/24 15:27:15.966985
 */
 
 //! Images in a message: two dropped on the message box show as thumbnails above the draft, go to
@@ -65,7 +65,8 @@ fn start_after_a_crash() -> Result<(AppDriver, PathBuf)> {
         agent_program: Some(PathBuf::from(env!("CARGO_BIN_EXE_orin-test-agent"))),
         env: vec![
             ("TMP".into(), temp_text.clone()),
-            ("TEMP".into(), temp_text),
+            ("TEMP".into(), temp_text.clone()),
+            ("TMPDIR".into(), temp_text),
         ],
         ..LaunchOptions::default()
     };
@@ -84,7 +85,11 @@ fn start_after_a_crash() -> Result<(AppDriver, PathBuf)> {
 
 /// The id of a process that has ended.
 fn ended_process() -> Result<u32> {
-    let mut child = Command::new("cmd").args(["/C", "exit"]).spawn()?;
+    let mut child = if cfg!(windows) {
+        Command::new("cmd").args(["/C", "exit"]).spawn()?
+    } else {
+        Command::new("true").spawn()?
+    };
     child.wait()?;
     Ok(child.id())
 }

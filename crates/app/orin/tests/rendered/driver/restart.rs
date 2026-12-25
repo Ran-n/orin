@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 13:47:19.974721
-+ Revised: 	2026/12/23 18:38:39.282642
++ Revised: 	2026/12/24 15:52:01.880466
 */
 
 //! Starting the app again with the settings an earlier run saved.
@@ -16,9 +16,10 @@ impl AppDriver {
     /// Start again on the project with `saved` as the settings file, as the next run would.
     pub fn restart_with(saved: &Value) -> Result<Self> {
         let scratch = privacy::scratch()?;
-        // The project is made anew in another folder; the old one isn't open beside it.
+        // The project is made anew in another folder: it opens as one Orin hasn't seen, with no file
+        // open, and the old one isn't open beside it.
         let mut saved = saved.clone();
-        saved["project"] = json!(scratch.path().join("fixture"));
+        saved["project"] = Value::Null;
         saved["open_projects"] = json!([]);
         fs::write(
             scratch.path().join("settings.json"),

@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The rendered UI tests run on Linux and macOS too, each against its own images (Ubuntu 24.04 and macOS 26, whose fonts they hold), for every pull request and release (the long diff they scroll has a tenth of the lines on Linux, whose virtual display turns the wheel one notch at a time); `gh workflow run ci.yml -f record=true` records the images again
+- The rendered tests wait for a slow computer: a control is clicked once it is drawn where it is, a picture is taken once Git has answered, and a program the system is slow to open or end is waited for, and it is always ten in the morning, so the times in the pictures match (those of a switched model were recorded again); on Linux, one that opens no window has what each of its threads waits for in the error
+- The rendered tests' window on macOS answers as one in use would, beside the screen where nobody sees it: it keeps drawing, over other tests' windows and at the scale of the main screen, and its fields learn that they lost the keyboard
 - The log names a background job that waited or ran for 2 s or more, and one still running as Orin quits, by the place in the code that asked for it
 
 ### Changed

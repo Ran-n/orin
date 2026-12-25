@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:23.068665
-+ Revised: 	2026/12/02 16:35:23.106054
++ Revised: 	2026/12/24 20:54:49.322649
 */
 
 //! Compares a capture with its reviewed baseline, or records it with `ORIN_UPDATE_BASELINES=1`.
@@ -19,12 +19,30 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use image::{Rgb, RgbImage};
 
+/// Text and shapes are drawn a little differently by each system, so each has its own images.
+pub(super) const TARGET: &str = env::consts::OS;
+
 const MAX_CHANNEL_DIFFERENCE: u8 = 8;
 const MAX_CHANGED_FRACTION: f64 = 0.002;
 
+/// Keep `image` among the artifacts of a failing test, to be looked at.
+pub fn keep(name: &str, image: &RgbImage) {
+    let artifacts = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/rendered/artifacts")
+        .join(TARGET);
+    let kept = fs::create_dir_all(&artifacts).map_err(anyhow::Error::from);
+    let kept = kept.and_then(|()| Ok(image.save(artifacts.join(format!("{name}.png")))?));
+    if let Err(error) = kept {
+        super::note::note(&format!("{name} could not be kept: {error:#}"));
+    }
+}
+
 pub fn assert_snapshot(name: &str, actual: &RgbImage) -> Result<()> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/rendered");
-    let baseline = root.join("baselines/windows").join(format!("{name}.png"));
+    let baseline = root
+        .join("baselines")
+        .join(TARGET)
+        .join(format!("{name}.png"));
     if env::var("ORIN_UPDATE_BASELINES").as_deref() == Ok("1") {
         record(&baseline, name, actual, &mut io::stdout())?;
         return Ok(());
@@ -37,7 +55,7 @@ pub fn assert_snapshot(name: &str, actual: &RgbImage) -> Result<()> {
             )
         })?
         .into_rgb8();
-    let artifacts = root.join("artifacts/windows");
+    let artifacts = root.join("artifacts").join(TARGET);
     fs::create_dir_all(&artifacts)?;
     actual.save(artifacts.join(format!("{name}-actual.png")))?;
     ensure!(

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:37.904952
-+ Revised: 	2026/12/02 21:41:24.069295
++ Revised: 	2026/12/24 15:27:16.018454
 */
 
 //! Chats in windows of their own: New chat (Ctrl+Shift+N) beside a project's agent, the chat's
@@ -12,7 +12,7 @@
 use super::{
     agent_flow::{current, session},
     assertions::assert_screen,
-    driver::{AppDriver, processes},
+    driver::{AppDriver, ensure_ended, started_by},
     fixture::{CHATS, LaunchOptions},
     pages::chat::{ChatWindow, chat_session, chat_windows, drawn},
     pixels, snapshots,
@@ -25,8 +25,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The fixture's program, as `tasklist` names it.
-const FIXTURE_IMAGE: &str = "orin-test-agent.exe";
 const QUESTION: &str = "How do I parse JSON in Rust?";
 /// A chat window's size the first time, in logical pixels (the tests run at 100 %).
 const FIRST_SIZE: (u32, u32) = (720, 800);
@@ -44,7 +42,6 @@ fn with_fixture() -> LaunchOptions {
 /// chats open.
 pub fn a_chat_opens_in_its_own_window() -> Result<()> {
     for theme in ["dark", "light"] {
-        let before = processes(FIXTURE_IMAGE)?;
         let mut app = AppDriver::start_with(LaunchOptions {
             open_project: true,
             ..with_fixture()
@@ -69,7 +66,7 @@ pub fn a_chat_opens_in_its_own_window() -> Result<()> {
         listed_under_chats(&mut app, theme)?;
         asks_before_ending(&mut app, &chat, theme)?;
         app.open_chat()?;
-        quit_leaves_nothing(app, &before)?;
+        quit_leaves_nothing(app)?;
     }
     Ok(())
 }
@@ -133,15 +130,13 @@ fn asks_before_ending(app: &mut AppDriver, chat: &ChatWindow, theme: &str) -> Re
 }
 
 /// Quit with the project's agent and two chats: every engine ends and no chat folder is left.
-fn quit_leaves_nothing(mut app: AppDriver, before: &[u32]) -> Result<()> {
+fn quit_leaves_nothing(mut app: AppDriver) -> Result<()> {
     let chats = app.scratch().join(CHATS);
     ensure!(chat_windows(&app.state()?).len() == 2, "two chats are open");
+    let started = started_by(app.child_id())?;
+    ensure!(started.len() >= 3, "an agent and two chats: {started:?}");
     app.shutdown()?;
-    let left: Vec<u32> = processes(FIXTURE_IMAGE)?
-        .into_iter()
-        .filter(|id| !before.contains(id))
-        .collect();
-    ensure!(left.is_empty(), "chat engines were left running: {left:?}");
+    ensure_ended(&started).context("after quitting with chats open")?;
     ensure!(
         empty(&chats)?,
         "chat folders were left in {}",

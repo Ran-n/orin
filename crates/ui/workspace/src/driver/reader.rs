@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.909398
-//+ Revised: 	2026/11/29 03:04:38.121193
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.909398
++ Revised: 	2026/12/24 17:05:06.460766
+*/
 
 //! The driver's reader thread: one JSON request per line of stdin. It blocks on stdin, so an idle
 //! driven window costs no wake-ups; `quit`, a closed stdin or the end of the process stops it.
@@ -130,14 +130,8 @@ mod tests {
     use std::sync::mpsc::sync_channel;
 
     fn request(id: u64, command: &str) -> Request {
-        Request {
-            id,
-            command: command.into(),
-            width: None,
-            height: None,
-            keys: None,
-            paths: Vec::new(),
-        }
+        let asked = serde_json::json!({"id": id, "command": command});
+        serde_json::from_value(asked).unwrap()
     }
 
     #[test]

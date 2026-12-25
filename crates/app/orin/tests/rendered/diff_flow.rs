@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:38:11.684645
-//+ Revised: 	2026/11/29 18:09:38.591385
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:38:11.684645
++ Revised: 	2026/12/24 16:51:53.710660
+*/
 
 //! A diff far longer than the screen: the window keeps answering, the rows keep their colours,
 //! and the wheel reaches the last line.
@@ -10,13 +10,20 @@
 use super::{driver::AppDriver, state::*};
 use anyhow::{Result, ensure};
 use image::RgbImage;
+use serde_json::Value;
 use std::{
     fs,
     process::Command,
     time::{Duration, Instant},
 };
 
-const LINES: usize = 50_000;
+/// A virtual display turns the wheel one notch at a time, on a processor that also draws every frame:
+/// a tenth of the lines keeps the way to the last one under a few minutes.
+const LINES: usize = if cfg!(target_os = "linux") {
+    5_000
+} else {
+    50_000
+};
 /// Gruvbox Dark's grounds for added and removed lines (`added_surface`, `removed_surface`).
 const ADDED_SURFACE: [u8; 3] = [0x26, 0x2a, 0x17];
 const REMOVED_SURFACE: [u8; 3] = [0x2c, 0x1a, 0x1a];
@@ -47,6 +54,27 @@ fn write_large_change(app: &AppDriver) -> Result<()> {
 
 fn pixels_of(image: &RgbImage, rgb: [u8; 3]) -> usize {
     image.pixels().filter(|pixel| pixel.0 == rgb).count()
+}
+
+fn at_the_last_line(state: &Value) -> bool {
+    let diff = &state["diff"];
+    let (scrolled, end) = (diff["scrolled"].as_f64(), diff["scrollable"].as_f64());
+    scrolled
+        .zip(end)
+        .is_some_and(|(scrolled, end)| end > 0.0 && scrolled >= end - 0.5)
+}
+
+/// Turn the wheel a part at a time until the last line shows: a notch passes several lines, so the
+/// later parts are seldom needed, and each takes seconds where the processor draws.
+fn scroll_to_the_end(app: &mut AppDriver) -> Result<Value> {
+    const PARTS: usize = 20;
+    for _ in 0..PARTS {
+        app.scroll_below("view-unstaged", 200.0, -i32::try_from(LINES / PARTS)?)?;
+        if at_the_last_line(&app.state()?) {
+            break;
+        }
+    }
+    app.wait_for("scrolled to the last line", at_the_last_line)
 }
 
 /// Every state request is answered quickly while the diff is on screen.
@@ -83,16 +111,9 @@ pub fn large_diff_scrolls_to_its_last_line_and_keeps_its_colours() -> Result<()>
             "only {count} pixels of {name} rows"
         );
     }
-    app.scroll_below("view-unstaged", 200.0, -i32::try_from(LINES)?)?;
-    let state = app.wait_for("scrolled to the last line", |state| {
-        let diff = &state["diff"];
-        let (scrolled, end) = (diff["scrolled"].as_f64(), diff["scrollable"].as_f64());
-        scrolled
-            .zip(end)
-            .is_some_and(|(scrolled, end)| end > 0.0 && scrolled >= end - 0.5)
-    })?;
+    let state = scroll_to_the_end(&mut app)?;
     ensure!(
-        state["diff"]["scrollable"].as_f64() > Some(100_000.0),
+        state["diff"]["scrollable"].as_f64() > Some(LINES as f64 * 2.0),
         "{state}"
     );
     assert_responsive(&mut app)?;
