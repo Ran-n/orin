@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/25 10:22:58.877052
++ Revised: 	2026/12/25 13:11:24.811865
 -->
 
 # TODO
@@ -115,6 +115,9 @@ Run the three budget passes once the emulators are closed and the machine has fr
 other projects' builds keeping the computer 22–66% busy: signed-out idle CPU 0.73% and 1.15% (limits 1.96% and 1.33%),
 signed-in 1.25% both times (2.48% and 2.06%), start-up 0.82 s and 0.65 s (0.93 s), streaming 10.5% and 8.2% (15%), idle
 memory at most 113.2 MiB (140 MiB). Left: the three passes on a quiet computer, whose figures go in row 8.
+Two more tries that day, with every build stopped, never got under 5% within 4 and 6 minutes (8.5% and 13.9% at the
+end): Windows Defender (13%) and the search indexer (8%) were still going through the files of the last builds. The same
+computer was at 4.7% at 04:53, when no other work was going on, so start the passes at such an hour.
 
 ### Behaviour
 - Before measuring, the computer's total CPU stays under 5% for a minute with no build running; until it does, wait.
