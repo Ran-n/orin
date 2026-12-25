@@ -150,22 +150,47 @@ impl Project {
     /// The branch and changed files, or `None` when the project isn't in a Git repository's working
     /// tree: a bare repository and a `.git` folder have none.
     pub fn git_status(&self) -> Result<Option<GitStatus>, ProjectError> {
-        let place = ["rev-parse", "--is-inside-work-tree", "--show-prefix"];
-        let place = git(self.reading()?, &place)?;
+        let started = std::time::Instant::now();
+        let (place, filters) = self.place_and_filters();
+        let place = place?;
         let Some(prefix) = place.as_deref().and_then(prefix_in_work_tree) else {
             return Ok(None);
         };
-        let output = git(self.reading_content()?, &STATUS)?.unwrap_or_default();
+        let mut command = self.reading()?;
+        filters::disable(&mut command, &filters?)?;
+        let output = git(command, &STATUS)?.unwrap_or_default();
         let status = GitStatus::parse(&output, prefix);
         tracing::debug!(
             target: "orin::project",
             changed = status.files.len(),
             ignored = status.ignored.len(),
+            elapsed_ms = started.elapsed().as_millis() as u64,
             "git status read"
         );
         Ok(Some(status))
     }
 }
+
+impl Project {
+    /// Where the project is in its working tree, and its filter settings, asked at the same time:
+    /// on a busy machine starting Git takes most of a read, and until it is over the status shown is
+    /// the one before.
+    fn place_and_filters(&self) -> (Place, Result<Vec<u8>, ProjectError>) {
+        const PLACE: [&str; 3] = ["rev-parse", "--is-inside-work-tree", "--show-prefix"];
+        // A thread starts under a flag of its own, so it is handed the caller's.
+        let cancel = &orin_process::cancel::Cancel::current();
+        std::thread::scope(|scope| {
+            let filters = scope.spawn(|| cancel.scope(|| self.filter_settings()));
+            let place = self.reading().and_then(|command| git(command, &PLACE));
+            let filters = filters.join();
+            let filters = filters.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+            (place, filters)
+        })
+    }
+}
+
+/// What Git says of the project's place, as [`prefix_in_work_tree`] reads it.
+type Place = Result<Option<String>, ProjectError>;
 
 /// The folder's path in its working tree, from whether it is in one and that path, a line each.
 fn prefix_in_work_tree(place: &str) -> Option<&str> {

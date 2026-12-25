@@ -174,12 +174,16 @@ impl ChangesView {
             Ok(files) => {
                 self.files = files;
                 self.counting = Counting::Done;
+                self.count_asked_again = false;
                 self.error = None;
                 self.read_diff(cx);
             }
             Err(error) => {
                 tracing::warn!(target: "orin::desktop", %error, "the changed files could not be counted");
                 self.error = Some(project_error_message(&error).to_owned());
+                if !std::mem::replace(&mut self.count_asked_again, true) {
+                    self.project.update(cx, |model, cx| model.reread_later(cx));
+                }
             }
         }
         cx.notify();
@@ -246,6 +250,7 @@ impl ChangesView {
         match result {
             Ok(text) => {
                 self.error = None;
+                self.diff_asked_again = None;
                 self.show_diff(self.diff_of.clone(), text);
             }
             // Never a blank area: the reason takes the diff's place.
@@ -253,9 +258,20 @@ impl ChangesView {
                 tracing::warn!(target: "orin::desktop", %error, "a changed file's diff could not be read");
                 self.error = Some(project_error_message(&error).to_owned());
                 self.show_diff(self.diff_of.clone(), String::new());
+                self.ask_for_the_diff_again(cx);
             }
         }
         cx.notify();
+    }
+
+    /// Read the diff that just failed once more when the project is next read: on a busy machine
+    /// Git runs out of time, and nothing else would ask until the file changes. One that fails for
+    /// good is left at that.
+    fn ask_for_the_diff_again(&mut self, cx: &mut Context<Self>) {
+        if self.diff_asked_again != self.diff_of {
+            self.diff_asked_again = self.diff_of.clone();
+            self.project.update(cx, |model, cx| model.reread_later(cx));
+        }
     }
 
     /// Show `text`, the diff of the file `of`.

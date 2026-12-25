@@ -164,12 +164,14 @@ impl ChangesView {
         let AgentFile { session, file } = pending;
         let result = match outcome {
             Decided::Staged(result) => result
+                .inspect_err(|error| log_failure(error))
                 .map(|()| ChangesEvent::Accepted {
                     session,
                     reported: file.reported.clone(),
                 })
                 .map_err(|error| project_error_message(&error).to_owned()),
             Decided::Undone(result) => result
+                .inspect_err(|error| log_failure(error))
                 .map(|_| ChangesEvent::Undone {
                     session,
                     path: file.path.clone(),
@@ -184,7 +186,6 @@ impl ChangesView {
                 self.reread(cx);
             }
             Err(note) => {
-                tracing::warn!(target: "orin::project", "a decision on a changed file failed");
                 self.decision = Decision::Note(note);
             }
         }
@@ -221,6 +222,10 @@ fn undo_failure(path: &Path, error: &RevertError) -> String {
         RevertError::Tracked => tracked_text(path),
         _ => refused_text(path),
     }
+}
+
+fn log_failure(error: &dyn std::error::Error) {
+    tracing::warn!(target: "orin::project", %error, "a decision on a changed file failed");
 }
 
 /// The note when the agent's edits can't be found as it made them.

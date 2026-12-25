@@ -57,6 +57,27 @@ fn regression_a_replace_that_moves_the_document_aside_and_stops_keeps_the_new_te
 }
 
 #[test]
+fn regression_a_replace_stopped_by_another_reader_is_tried_again() {
+    // Undoing an agent's change failed on a busy machine, with both files left as they were.
+    let directory = tempfile::tempdir().unwrap();
+    let document = directory.path().join("main.rs");
+    fs::write(&document, "old").unwrap();
+    let calls = std::cell::Cell::new(0);
+    let held_once = |destination: &[u16], source: &[u16]| {
+        calls.set(calls.get() + 1);
+        match calls.get() {
+            1 => Err(io::Error::from_raw_os_error(1175)),
+            _ => replace_file_once(destination, source),
+        }
+    };
+    persist_with(staged(directory.path(), "new"), &document, held_once)
+        .unwrap()
+        .unwrap();
+    assert_eq!(calls.get(), 2);
+    assert_eq!(fs::read_to_string(&document).unwrap(), "new");
+}
+
+#[test]
 fn unit_a_refused_replace_is_an_error_and_leaves_the_document() {
     let directory = tempfile::tempdir().unwrap();
     let document = directory.path().join("main.rs");

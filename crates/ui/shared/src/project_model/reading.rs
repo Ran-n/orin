@@ -124,10 +124,16 @@ impl ProjectModel {
         cx: &mut Context<Self>,
     ) {
         let asked = self.in_flight.finish_git();
+        let failed_before = self.git_answer == GitAnswer::Failed;
         self.git_answer = match result {
             Ok(_) => GitAnswer::Arrived,
             Err(_) => GitAnswer::Failed,
         };
+        // On a busy machine Git runs out of time, and nothing else would ask until the next change
+        // on disk: it is asked once more. One that fails again is left at that.
+        if self.git_answer == GitAnswer::Failed && !failed_before {
+            self.reread_later(cx);
+        }
         self.git = result.unwrap_or_else(|error| {
             // Decorations are optional: the status bar says Git is unavailable.
             tracing::warn!(target: "orin::project", %error, "Git status unavailable");

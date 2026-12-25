@@ -36,8 +36,10 @@ fn delay(attempt: u32) -> Duration {
 }
 
 fn is_sharing_conflict(error: &io::Error) -> bool {
-    // ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32), ERROR_LOCK_VIOLATION (33).
-    cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33))
+    // ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32), ERROR_LOCK_VIOLATION (33), and what
+    // ReplaceFileW says when a file it had open was opened again under it, leaving both as they
+    // were: ERROR_UNABLE_TO_REMOVE_REPLACED (1175).
+    cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33 | 1175))
 }
 
 #[cfg(test)]

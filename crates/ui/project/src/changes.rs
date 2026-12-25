@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.229400
-+ Revised: 	2026/12/02 16:35:29.662166
++ Revised: 	2026/12/24 17:05:06.426750
 */
 
 //! The review region's Changes tab: the selected agent's changed files, each with its Git letter
@@ -86,6 +86,8 @@ pub struct ChangesView {
     counting: Counting,
     /// A count couldn't be started: it is asked again when the project is next read.
     recount: bool,
+    /// The last count failed and was asked again, once: Git may only have been slow.
+    count_asked_again: bool,
     /// Why the files couldn't be counted, or the diff read; shown in place of the diff.
     pub error: Option<String>,
     /// Each session's chosen file, for as long as its folder is open.
@@ -104,6 +106,8 @@ pub struct ChangesView {
     pub diff_text: String,
     /// The file `diff_text` is of.
     diff_of: Option<PathBuf>,
+    /// The file whose diff failed and is asked again, once: Git may only have been slow.
+    diff_asked_again: Option<PathBuf>,
     pub stats_generation: u64,
     pub diff_generation: u64,
     /// The chosen file's Accept or Reject, and the one under way.
@@ -126,17 +130,7 @@ impl ChangesView {
         project: Entity<ProjectModel>,
         cx: &mut Context<Self>,
     ) -> Self {
-        cx.observe(&project, |view, _, cx| {
-            view.forget_closed_folder(cx);
-            view.follow(cx);
-        })
-        .detach();
-        cx.subscribe(&project, |view, _, event, cx| {
-            if *event == ProjectEvent::ChangedOnDisk {
-                view.reread(cx);
-            }
-        })
-        .detach();
+        Self::listen_to(&project, cx);
         let (shared, controls, sender) = parts;
         let folder = project.read(cx).generation;
         Self {
@@ -159,12 +153,29 @@ impl ChangesView {
             diff: DiffList::default(),
             diff_text: String::new(),
             diff_of: None,
+            diff_asked_again: None,
+            count_asked_again: false,
             stats_generation: 0,
             diff_generation: 0,
             decision: decision::Decision::default(),
             pending: None,
             decision_generation: 0,
         }
+    }
+
+    /// Follow the project's folder, and read again what changes on disk.
+    fn listen_to(project: &Entity<ProjectModel>, cx: &mut Context<Self>) {
+        cx.observe(project, |view, _, cx| {
+            view.forget_closed_folder(cx);
+            view.follow(cx);
+        })
+        .detach();
+        cx.subscribe(project, |view, _, event, cx| {
+            if *event == ProjectEvent::ChangedOnDisk {
+                view.reread(cx);
+            }
+        })
+        .detach();
     }
 
     /// Follow `agent`, the selected agent (none while no session is selected).

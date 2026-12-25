@@ -22,6 +22,15 @@ fn access_events_are_ignored_and_mutations_coalesce() {
 }
 
 #[test]
+fn unit_changes_the_system_had_no_room_to_name_count_as_a_change() {
+    // A burst larger than the watcher's buffer is reported as "look again", with no path.
+    let state = WatchState::default();
+    let look_again = Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan);
+    state.record(Ok(look_again));
+    assert!(state.take(Path::new("root")).unwrap());
+}
+
+#[test]
 fn errors_remain_visible_independently_from_pending_mutations() {
     let state = WatchState::default();
     state.record(Ok(Event::new(EventKind::Any)));

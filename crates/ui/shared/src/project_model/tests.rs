@@ -219,6 +219,27 @@ fn component_git_that_fails_is_shown_as_unavailable(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn regression_a_git_read_that_fails_is_made_once_more(cx: &mut TestAppContext) {
+    // A read that ran out of time on a busy machine left Git unavailable until the next change.
+    let (model, shared) = model(cx);
+    shared.update(cx, |shared, _| {
+        shared.workers = Some(Workers::new(1, 4).unwrap())
+    });
+    let failed = || Err(ProjectError::Git("Git could not finish.".into()));
+    model.update(cx, |model, cx| {
+        model.git_checked(failed(), cx);
+        assert!(model.settling(), "asked again");
+        model.watch_pending = None;
+        model.git_checked(failed(), cx);
+        assert!(!model.settling(), "one that fails for good is left at that");
+        model.git_checked(Ok(None), cx);
+        model.git_checked(failed(), cx);
+        assert!(model.settling(), "asked again after one that answered");
+    });
+    shared.update(cx, |shared, _| drop(shared.workers.take()));
+}
+
+#[gpui::test]
 fn regression_git_is_awaited_until_it_answers_for_the_open_folder(cx: &mut TestAppContext) {
     let (model, shared) = model(cx);
     let workers = Workers::new(1, 4).unwrap();

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/24 03:11:01.185468
++ Revised: 	2026/12/25 03:47:58.269234
 -->
 
 
@@ -15,11 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Git status is read in less time on a busy computer: two of the three Git commands it takes now run at the same time
 - The checks are one script, `packaging/ci.sh`, run on the PC before each push; GitHub runs it on Windows, Linux and macOS only for pull requests and by hand, and on Linux and macOS for releases
 - Updated `serde` to 1.0.230 and `pin-project-lite` to 0.2.19, because the versions used before were withdrawn from crates.io
 
 ### Fixed
 
+- Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more
+- Fixed undoing or saving a file failing on Windows when another program opened it at the wrong moment: the replacement is now tried again
 - Fixed the Windows installer showing a generic icon instead of Orin's acorn
 - Fixed quitting keeping 0.4 s for a restart even when none follows: the last settings save now gets that time, which a slow disk may need
 

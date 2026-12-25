@@ -190,3 +190,40 @@ fn regression_a_count_started_takes_back_what_a_refused_git_read_said(cx: &mut T
     assert!(counts_after_a_refresh(&view, cx) > 0, "the count started");
     view.read_with(cx, |view, _| assert_eq!(view.error, None));
 }
+
+/// Whether the project was about to be read again; its changes then settle, so it no longer is.
+fn read_again(view: &ChangesView, cx: &mut gpui::App) -> bool {
+    view.project.update(cx, |model, cx| {
+        let asked = model.settling();
+        let later = Instant::now() + Duration::from_secs(60);
+        model.poll_watch_at(Saving::Idle, later, cx);
+        asked
+    })
+}
+
+#[gpui::test]
+fn regression_a_diff_or_count_that_fails_is_read_once_more(cx: &mut TestAppContext) {
+    // A Git command that ran out of time on a busy machine left its failure in the diff's place
+    // until the file next changed.
+    let folder = tempfile::tempdir().unwrap();
+    let view = over_a_project(folder.path(), cx);
+    set_workers(&view, one_worker(), cx);
+    let failed = || orin_project::ProjectError::Git("Git could not finish.".into());
+    view.update(cx, |view, cx| {
+        read_again(view, cx);
+        view.show_diff(Some("a.rs".into()), String::new());
+        view.diff_loaded(Err(failed()), cx);
+        assert!(read_again(view, cx), "the diff is asked for again");
+        view.diff_loaded(Err(failed()), cx);
+        assert!(!read_again(view, cx), "one that fails for good is not");
+        view.diff_loaded(Ok("+added\n".into()), cx);
+        view.diff_loaded(Err(failed()), cx);
+        assert!(read_again(view, cx), "asked again after one that was read");
+
+        view.stats_loaded(Err(failed()), cx);
+        assert!(read_again(view, cx), "the count is asked for again");
+        view.stats_loaded(Err(failed()), cx);
+        assert!(!read_again(view, cx), "one that fails for good is not");
+    });
+    set_workers(&view, None, cx);
+}
