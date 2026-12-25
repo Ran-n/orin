@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more
 - Fixed undoing or saving a file failing on Windows when another program opened it at the wrong moment: the replacement is now tried again
+- Fixed a model, session or project name ending in "…" on Linux although it fitted, and a long theme name in Settings › Appearance cut through a letter
+- Fixed the cards in Mission control showing three letters of each text on macOS ("Ple" for "Please update the main program."): a text once shortened to nothing kept that length
 - Fixed the Windows installer showing a generic icon instead of Orin's acorn
 - Fixed quitting keeping 0.4 s for a restart even when none follows: the last settings save now gets that time, which a slow disk may need
 

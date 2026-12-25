@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:45:51.342001
-//+ Revised: 	2026/11/27 02:04:48.210440
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:45:51.342001
++ Revised: 	2026/12/24 16:59:16.635980
+*/
 
 //! Settings › Appearance: the card that previews a theme and chooses it.
 
@@ -131,6 +131,6 @@ fn theme_name(choice: Theme, selection: Selection) -> Div {
         } else {
             current.soft_text
         }))
-        .child(theme::clipped(choice.label()))
+        .child(theme::ellipsized(choice.label()).flex_1())
         .when(selected, |row| row.child(icon(Icon::Check, current.accent)))
 }
