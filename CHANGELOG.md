@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/25 03:47:58.269234
++ Revised: 	2026/12/25 11:36:00.948240
 -->
 
 
@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fixed an Orin that an update had restarted on macOS never hearing the system's request to end (such as `kill`): the old Orin started it with signals blocked
 - Fixed a request to end that comes while Orin is starting on Linux or macOS ending it without a save: it now stops and saves once its window is there
 - Fixed Settings › Agents and the message box naming Ctrl+Enter on macOS, where Cmd+Enter sends, and gaps inside the text of Save open files before sending
+- Fixed the coverage check before a push failing on programs left from an older commit: they are cleared first
 - Fixed the Windows installer showing a generic icon instead of Orin's acorn
 - Fixed quitting keeping 0.4 s for a restart even when none follows: the last settings save now gets that time, which a slow disk may need
 

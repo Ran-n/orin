@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 23:22:03.109670
-#+ Revised: 	2026/12/25 00:15:23.686519
+#+ Revised: 	2026/12/25 11:36:00.909933
 # ------------------------------------------------------------------------------
 
 
@@ -38,6 +38,8 @@ rendered() {
 }
 
 coverage() {
+    # Test programs left from an older commit would be counted, their changed code as never run
+    cargo llvm-cov clean --workspace
     cargo coverage
     cargo coverage-all
 }
