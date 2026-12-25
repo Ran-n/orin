@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:08:09.939742
-+ Revised: 	2026/12/02 16:35:24.059560
++ Revised: 	2026/12/25 11:47:00.015782
 */
 
 //! A project's past agent sessions, as Orin records them so one can be reopened later: one line
@@ -198,9 +198,7 @@ impl History {
             .context("The session history could not be written")?;
         temporary.write_all(&bytes)?;
         temporary.as_file().sync_all()?;
-        temporary
-            .persist(&self.path)
-            .map_err(|error| error.error)
+        orin_process::sharing::persist(temporary, &self.path)
             .context("The session history could not be saved")?;
         Ok(())
     }

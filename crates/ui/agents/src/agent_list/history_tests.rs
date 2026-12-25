@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:52:26.389588
-+ Revised: 	2026/12/02 16:35:27.763951
++ Revised: 	2026/12/25 11:47:00.393386
 */
 
 //! The project's past sessions in the list: a finished turn records its session and writes the
@@ -58,9 +58,9 @@ fn ids(list: &Entity<AgentList>, cx: &mut TestAppContext) -> Vec<String> {
     })
 }
 
-/// Wait for the background write to put `count` sessions in the file.
+/// Wait for the background write to put `count` sessions in the file; a busy disk takes seconds.
 fn written(root: &Path, count: usize) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline {
         let file = history::file_for(root, Path::new("project"));
         if std::fs::read(&file).is_ok()

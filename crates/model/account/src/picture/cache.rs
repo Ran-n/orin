@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 01:52:41.943684
-//+ Revised: 	2026/11/30 03:59:38.037090
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 01:52:41.943684
++ Revised: 	2026/12/25 11:46:59.973915
+*/
 
 //! The picture kept on this computer, by revision, as `picture-<revision>.png` in the cache
 //! folder's `account` folder, so the next start draws it before any request. Each is written to a
@@ -72,7 +72,7 @@ impl PictureCache {
             .folder
             .join(format!("{PREFIX}{revision}{EXTENSION}.tmp"));
         fs::write(&temporary, png)?;
-        fs::rename(&temporary, &file)?;
+        orin_process::sharing::retry(|| fs::rename(&temporary, &file))?;
         self.delete_except(Some(&file))
     }
 

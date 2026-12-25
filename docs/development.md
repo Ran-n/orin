@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/25 00:15:23.727835
++ Revised: 	2026/12/25 11:47:00.505516
 -->
 
 
@@ -40,7 +40,7 @@ orin/
 │   │   ├── agents/         ACP sessions (protocol, transport, permissions, engine), session options, adapter discovery (PATH, then npx), agent sign-in status, and the offline ACP fixture agent (`agent-fixture` feature)
 │   │   ├── editor/         Text buffers, undo history, and save checkpoints
 │   │   ├── markdown/       Markdown parsing into the blocks the preview and agent replies draw
-│   │   ├── project/        Project root confinement, file reading and saving, Git diffs and status, file watching, and retries for Windows file-sharing conflicts
+│   │   ├── project/        Project root confinement, file reading and saving, Git diffs and status, and file watching
 │   │   ├── settings/       Versioned workspace settings (schema 3: region layout, page, recent folders, agent choices, update choices, scroll places, the window's place and its display's scale), migrations, atomic saves
 │   │   ├── syntax/         Syntax highlighting tokens, and warming a language's grammar before its first use
 │   │   ├── terminal/       The developer's shell in a PTY, with a VT screen model and terminal key encoding
@@ -48,7 +48,7 @@ orin/
 │   ├── platform/
 │   │   ├── credentials/    Secrets in the system's credential store (`keyring`'s native backends), and an in-memory store for tests and the UI test driver
 │   │   ├── http/           The HTTP client the updater and the account share: timeouts, the HTTPS rule, the proxy check and the failure sentences
-│   │   └── process/        Child-process launch and process-tree cleanup per platform, waiting for another process to end, the signals that tell Orin to end (Linux and macOS), the bounded worker pool for disk and process work, and the signal that wakes the window; its `test-support` feature has a worker pool too busy to take more, for the UI tests of a refusal, and `testing::logged`, which captures what a test logged
+│   │   └── process/        Child-process launch and process-tree cleanup per platform, waiting for another process to end, the signals that tell Orin to end (Linux and macOS), the bounded worker pool for disk and process work, retries for Windows file-sharing conflicts, and the signal that wakes the window; its `test-support` feature has a worker pool too busy to take more, for the UI tests of a refusal, and `testing::logged`, which captures what a test logged
 │   ├── tools/
 │   │   └── release/        Release tools: `orin-sign`, which signs release assets, and `orin-asset-name`, used by the release workflow
 │   └── ui/                 GPUI components; each depends on the model and platform crates and the shared base, never on another part

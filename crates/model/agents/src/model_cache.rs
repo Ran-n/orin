@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:09:57.140921
-+ Revised: 	2026/12/02 16:35:24.261604
++ Revised: 	2026/12/25 11:47:00.069438
 */
 
 //! The models each engine offers, kept between runs so Orin's model picker can list an engine
@@ -88,9 +88,7 @@ impl ModelCache {
         let mut temporary = tempfile::NamedTempFile::new_in(folder)?;
         temporary.write_all(&bytes)?;
         temporary.as_file().sync_all()?;
-        temporary
-            .persist(path)
-            .map_err(|error| error.error)
+        orin_process::sharing::persist(temporary, path)
             .context("The model cache could not be replaced.")?;
         Ok(())
     }

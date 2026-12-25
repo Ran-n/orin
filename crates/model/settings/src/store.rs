@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:37.003729
-//+ Revised: 	2026/11/25 19:50:55.083082
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:37.003729
++ Revised: 	2026/12/25 11:47:00.219126
+*/
 
 //! Atomic preference replacement; invalid existing files are never reset implicitly.
 
@@ -59,7 +59,7 @@ impl SettingsStore {
 
     /// The stored JSON as written, or `None` when there is no settings file yet.
     fn read_json(&self) -> Result<Option<Value>, SettingsError> {
-        let file = match orin_project::sharing::retry(|| File::open(&self.path)) {
+        let file = match orin_process::sharing::retry(|| File::open(&self.path)) {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
@@ -125,20 +125,9 @@ impl SettingsStore {
             .unwrap_or(Path::new("."))
     }
 
-    /// Renames the complete temporary file over the settings file. A failed attempt hands the
-    /// temporary file back; it is deleted if every attempt fails.
+    /// Renames the complete temporary file over the settings file.
     fn replace_with(&self, temporary: NamedTempFile) -> Result<(), SettingsError> {
-        let mut pending = Some(temporary);
-        orin_project::sharing::retry(|| {
-            let file = pending
-                .take()
-                .expect("temporary file is returned by each failed attempt");
-            file.persist(&self.path).map(drop).map_err(|error| {
-                pending = Some(error.file);
-                error.error
-            })
-        })?;
-        Ok(())
+        Ok(orin_process::sharing::persist(temporary, &self.path)?)
     }
 }
 

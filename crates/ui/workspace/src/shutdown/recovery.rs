@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 04:32:49.153785
-//+ Revised: 	2026/11/25 19:51:11.562323
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 04:32:49.153785
++ Revised: 	2026/12/25 11:47:00.447842
+*/
 
 //! Unsaved text kept when the session ends: a recovery copy per editor group per session, in a
 //! folder beside the settings file. Copies are written atomically, capped at the largest file
@@ -75,10 +75,7 @@ fn write_atomic(dir: &Path, target: &Path, bytes: &[u8]) -> Result<(), String> {
         .write_all(bytes)
         .and_then(|()| temporary.as_file().sync_all())
         .map_err(|error| error.to_string())?;
-    temporary
-        .persist(target)
-        .map_err(|error| error.error.to_string())?;
-    Ok(())
+    orin_process::sharing::persist(temporary, target).map_err(|error| error.to_string())
 }
 
 fn millis_now() -> u128 {

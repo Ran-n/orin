@@ -4403,6 +4403,7 @@ name = "orin-settings"
 version = "0.6.0"
 dependencies = [
  "directories",
+ "orin-process",
  "orin-project",
  "proptest",
  "semver",

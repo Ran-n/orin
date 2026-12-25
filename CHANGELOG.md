@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/25 11:36:00.948240
++ Revised: 	2026/12/25 11:46:59.930916
 -->
 
 
@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more
 - Fixed undoing or saving a file failing on Windows when another program opened it at the wrong moment: the replacement is now tried again
+- Fixed the session history, the agents' model list, the profile picture and the recovery copy of unsaved edits not being saved on Windows when another program had the file open at that moment: the replacement is tried again there too
 - Fixed a model, session or project name ending in "…" on Linux although it fitted, and a long theme name in Settings › Appearance cut through a letter
 - Fixed the cards in Mission control showing three letters of each text on macOS ("Ple" for "Please update the main program."): a text once shortened to nothing kept that length
 - Fixed an Orin that an update had restarted on macOS never hearing the system's request to end (such as `kill`): the old Orin started it with signals blocked

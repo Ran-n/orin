@@ -9,6 +9,7 @@ license-file.workspace = true
 repository.workspace = true
 
 [dependencies]
+orin-process.workspace = true
 orin-project.workspace = true
 directories.workspace = true
 semver.workspace = true

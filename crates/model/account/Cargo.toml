@@ -18,6 +18,7 @@ directories.workspace = true
 image.workspace = true
 orin-credentials.workspace = true
 orin-http.workspace = true
+orin-process.workspace = true
 orin-settings.workspace = true
 png.workspace = true
 serde.workspace = true

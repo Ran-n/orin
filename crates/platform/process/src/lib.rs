@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:20.421592
-+ Revised: 	2026/12/02 18:29:54.519505
++ Revised: 	2026/12/25 11:47:00.285882
 */
 
 //! Process ownership shared by the shell PTY and structured agent transports.
@@ -19,6 +19,7 @@ pub mod own_thread;
 mod proc_stat;
 #[cfg(unix)]
 pub mod quit_signal;
+pub mod sharing;
 #[cfg(any(unix, test))]
 mod stop_each;
 #[cfg(any(test, feature = "test-support"))]

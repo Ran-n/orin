@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.363777
-+ Revised: 	2026/12/02 16:35:25.732500
++ Revised: 	2026/12/25 11:47:00.120433
 */
 
 //! Local project access confined to a canonical workspace root.
@@ -14,7 +14,6 @@ mod mentionable;
 mod reported;
 mod revert;
 mod saving;
-pub mod sharing;
 mod version;
 mod watch;
 

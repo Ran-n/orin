@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 14:07:32.449604
-//+ Revised: 	2026/11/26 06:01:28.322577
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 14:07:32.449604
++ Revised: 	2026/12/25 11:47:00.174185
+*/
 
 //! Putting a staged file in the place of the document, in one step the system makes whole.
 //!
@@ -76,14 +76,14 @@ fn persist_with(
     let temporary_path = temporary.into_temp_path();
     let wide_source = wide_nul_terminated(&temporary_path);
     let wide_destination = wide_nul_terminated(path);
-    match crate::sharing::retry(|| replace(&wide_destination, &wide_source)) {
+    match orin_process::sharing::retry(|| replace(&wide_destination, &wide_source)) {
         Ok(()) => {}
         Err(error) if left_replacement_behind(&error) => {
             move_into_place(temporary_path, path, &error)?
         }
         Err(error) => return Err(io_error(path, error)),
     }
-    Ok(crate::sharing::retry(|| fs::File::open(path)))
+    Ok(orin_process::sharing::retry(|| fs::File::open(path)))
 }
 
 /// The call failed after taking the document away (or aside) and left the new text under its
@@ -102,7 +102,7 @@ fn move_into_place(
     first: &io::Error,
 ) -> Result<(), ProjectError> {
     tracing::warn!(target: "orin::project", error = %first, "the document's replacement stopped half way; moving it in place");
-    let result = crate::sharing::retry(|| fs::rename(&staged, path));
+    let result = orin_process::sharing::retry(|| fs::rename(&staged, path));
     if let Err(error) = result {
         let kept = staged.keep().map_err(|kept| io_error(path, kept.error))?;
         let message = format!("{error}; the new text is kept in {}", kept.display());
