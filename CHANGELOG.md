@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The log names a background job that waited or ran for 2 s or more, and one still running as Orin quits, by the place in the code that asked for it
+
 ### Changed
 
 - Git status is read in less time on a busy computer: two of the three Git commands it takes now run at the same time

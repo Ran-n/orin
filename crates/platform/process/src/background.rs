@@ -7,28 +7,59 @@
 //! A bounded worker pool for filesystem and process operations.
 
 use crate::{Joined, WORKER_JOIN_LIMIT, cancel::Cancel, join_within, outcome};
+use std::panic::Location;
 use std::sync::{
     Arc, Mutex,
     mpsc::{self, Receiver, SyncSender},
 };
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-type Job = Box<dyn FnOnce() + Send + 'static>;
+/// A job this long in the queue or at work is logged: what waits behind it looks out of date.
+const SLOW: Duration = Duration::from_secs(2);
+
+/// Queued work, with the place in the code that asked for it, which names it in the log.
+struct Job {
+    work: Box<dyn FnOnce() + Send + 'static>,
+    asked_at: &'static Location<'static>,
+    queued: Instant,
+}
+
+/// The job a worker is at, and since when.
+#[derive(Clone, Default)]
+struct AtWork(Arc<Mutex<Option<(&'static Location<'static>, Instant)>>>);
+
+impl AtWork {
+    fn set(&self, job: Option<(&'static Location<'static>, Instant)>) {
+        *self.0.lock().unwrap_or_else(|poison| poison.into_inner()) = job;
+    }
+
+    fn get(&self) -> Option<(&'static Location<'static>, Instant)> {
+        *self.0.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+}
+
+struct Worker {
+    thread: JoinHandle<()>,
+    at_work: AtWork,
+}
 
 /// One pool thread: runs queued jobs until the queue closes, skipping them once the pool is closing.
 fn spawn_worker(
     index: usize,
     receiver: Arc<Mutex<Receiver<Job>>>,
     closing: Cancel,
-) -> std::io::Result<JoinHandle<()>> {
-    thread::Builder::new()
+) -> std::io::Result<Worker> {
+    let at_work = AtWork::default();
+    let shown = at_work.clone();
+    let thread = thread::Builder::new()
         .name(format!("orin-io-{index}"))
-        .spawn(move || closing.scope(|| run_jobs(&receiver, &closing)))
+        .spawn(move || closing.scope(|| run_jobs(&receiver, &closing, &shown)))?;
+    Ok(Worker { thread, at_work })
 }
 
 /// Runs queued jobs until the queue closes, a panicking job is logged and the thread carries on.
-fn run_jobs(receiver: &Mutex<Receiver<Job>>, closing: &Cancel) {
+fn run_jobs(receiver: &Mutex<Receiver<Job>>, closing: &Cancel, at_work: &AtWork) {
     loop {
         let job = receiver
             .lock()
@@ -39,17 +70,34 @@ fn run_jobs(receiver: &Mutex<Receiver<Job>>, closing: &Cancel) {
         if closing.is_cancelled() {
             continue;
         }
-        // A panic is logged there; a job somebody waits for wraps its own work in `outcome` too,
-        // so it can answer.
-        if outcome("queued job", job).is_err() {
-            continue;
-        }
+        run_job(job, at_work);
+    }
+}
+
+/// Run `job`, shown in `at_work` meanwhile, and log it if it was slow.
+fn run_job(job: Job, at_work: &AtWork) {
+    let started = Instant::now();
+    let waited = started.saturating_duration_since(job.queued);
+    at_work.set(Some((job.asked_at, started)));
+    // A panic is logged there; a job somebody waits for wraps its own work in `outcome` too, so it
+    // can answer.
+    let _logged = outcome("queued job", job.work);
+    at_work.set(None);
+    let ran = started.elapsed();
+    if waited >= SLOW || ran >= SLOW {
+        tracing::info!(
+            target: "orin::background",
+            job = %job.asked_at,
+            waited_ms = waited.as_millis() as u64,
+            ran_ms = ran.as_millis() as u64,
+            "A background job was slow"
+        );
     }
 }
 
 pub struct Workers {
     sender: Option<SyncSender<Job>>,
-    handles: Vec<JoinHandle<()>>,
+    threads: Vec<Worker>,
     /// Raised when the pool shuts down: jobs still queued are dropped instead of run, and a
     /// command a running job captures is stopped.
     closing: Cancel,
@@ -62,21 +110,38 @@ impl Workers {
         let receiver = Arc::new(Mutex::new(receiver));
         let mut pool = Self {
             sender: Some(sender),
-            handles: Vec::new(),
+            threads: Vec::new(),
             closing: Cancel::new(),
         };
         for index in 0..size {
-            let handle = spawn_worker(index, receiver.clone(), pool.closing.clone())?;
-            pool.handles.push(handle);
+            let worker = spawn_worker(index, receiver.clone(), pool.closing.clone())?;
+            pool.threads.push(worker);
         }
         Ok(pool)
     }
 
-    pub fn submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), &'static str> {
+    /// Queue `work`; the log names it by the caller's place in the code.
+    #[track_caller]
+    pub fn submit(&self, work: impl FnOnce() + Send + 'static) -> Result<(), &'static str> {
+        self.submit_from(Location::caller(), work)
+    }
+
+    /// [`Workers::submit`], for work asked for at `asked_at`: by a caller that queues it for
+    /// another.
+    pub fn submit_from(
+        &self,
+        asked_at: &'static Location<'static>,
+        work: impl FnOnce() + Send + 'static,
+    ) -> Result<(), &'static str> {
+        let job = Job {
+            work: Box::new(work),
+            asked_at,
+            queued: Instant::now(),
+        };
         self.sender
             .as_ref()
             .ok_or("The workspace is closing.")?
-            .try_send(Box::new(job))
+            .try_send(job)
             .map_err(|_| "The workspace is busy. Try again in a moment.")
     }
 
@@ -90,15 +155,31 @@ impl Workers {
     /// [`Workers::shutdown`], waiting no later than `deadline`: a caller with several things to
     /// stop shares one deadline among them.
     pub fn shutdown_by(&mut self, deadline: Instant) {
-        tracing::debug!(target: "orin::background", workers = self.handles.len(), "stopping background workers");
+        tracing::debug!(target: "orin::background", workers = self.threads.len(), "stopping background workers");
         self.closing.cancel();
         self.sender.take();
-        for handle in self.handles.drain(..) {
+        for worker in self.threads.drain(..) {
             let left = deadline.saturating_duration_since(Instant::now());
-            if join_within(handle, left) == Joined::Panicked {
-                tracing::error!(target: "orin::background", "Could not join a background worker");
+            match join_within(worker.thread, left) {
+                Joined::Finished => {}
+                Joined::Abandoned => log_left_at_work(&worker.at_work),
+                Joined::Panicked => {
+                    tracing::error!(target: "orin::background", "Could not join a background worker");
+                }
             }
         }
+    }
+}
+
+/// Say what a worker left behind is still doing: it may keep the process from ending.
+fn log_left_at_work(at_work: &AtWork) {
+    if let Some((job, since)) = at_work.get() {
+        tracing::warn!(
+            target: "orin::background",
+            %job,
+            ran_ms = since.elapsed().as_millis() as u64,
+            "A background job is still running as Orin quits"
+        );
     }
 }
 
@@ -112,7 +193,6 @@ impl Drop for Workers {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Duration;
 
     /// Queue `count` jobs that each add one to the count returned, which they hold until they
     /// run or are dropped.
@@ -170,6 +250,30 @@ mod tests {
             0,
             "queued jobs ran after shutdown"
         );
+    }
+
+    #[test]
+    fn unit_a_worker_shows_the_job_it_is_at_by_who_asked_for_it() {
+        let workers = Workers::new(1, 1).unwrap();
+        let (started, running) = mpsc::channel();
+        let (release, held) = mpsc::channel::<()>();
+        let line = line!() + 2;
+        workers
+            .submit(move || {
+                started.send(()).unwrap();
+                let _ = held.recv_timeout(Duration::from_secs(60));
+            })
+            .unwrap();
+        running.recv_timeout(Duration::from_secs(10)).unwrap();
+        let at_work = workers.threads[0].at_work.clone();
+        let (job, _) = at_work.get().expect("the job held is shown");
+        assert_eq!((job.file(), job.line()), (file!(), line));
+        drop(release);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while at_work.get().is_some() {
+            assert!(Instant::now() < deadline, "a finished job is still shown");
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]

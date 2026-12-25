@@ -14,6 +14,7 @@
 use gpui::{App, Context, Entity};
 use orin_project::ProjectError;
 use orin_settings::{Appearance, RegionId, ReviewTab, WorkspaceSettings};
+use std::panic::Location;
 
 /// What a component holding the [`Shared`] entity can do with it. Each component implements
 /// `shared`; the rest comes with the trait, so every part of the window reads and changes the
@@ -79,19 +80,23 @@ pub trait SharedAccess: Sized + 'static {
     }
 
     /// Run `job` on the shared worker pool; a refusal is shown in the error banner.
+    #[track_caller]
     fn submit(&self, job: impl FnOnce() + Send + 'static, cx: &mut App) -> bool {
+        let asked_at = Location::caller();
         self.shared()
-            .update(cx, |shared, cx| shared.submit(job, cx))
+            .update(cx, |shared, cx| shared.submit_from(asked_at, job, cx))
     }
 
     /// Run `work` on a worker, or on a thread named `thread` when no worker takes it; here only
     /// when no thread can be started. A refusal is no news for the banner: the work still runs.
+    #[track_caller]
     fn run_off_the_ui_thread(&self, thread: &str, work: impl FnOnce() + Send + 'static, cx: &App) {
         self.shared().read(cx).run_off_the_ui_thread(thread, work);
     }
 
     /// Run `job` on the shared worker pool; a refusal is only logged, for a caller that then runs
     /// it another way.
+    #[track_caller]
     fn try_submit(&self, job: impl FnOnce() + Send + 'static, cx: &App) -> bool {
         let refused = self.shared().read(cx).try_submit(job);
         if let Err(message) = refused {

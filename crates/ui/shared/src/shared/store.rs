@@ -11,6 +11,7 @@ use gpui::Context;
 use orin_process::{background::Workers, own_thread};
 use orin_settings::{Page, WorkspaceSettings};
 use std::{
+    panic::Location,
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -68,22 +69,32 @@ impl Shared {
 
     /// Run `job` on the worker pool, or say why not, without showing it: for a caller that has
     /// another way to run it.
+    #[track_caller]
     pub fn try_submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), &'static str> {
+        self.try_submit_from(Location::caller(), job)
+    }
+
+    /// [`Shared::try_submit`], for a job asked for at `asked_at`.
+    fn try_submit_from(
+        &self,
+        asked_at: &'static Location<'static>,
+        job: impl FnOnce() + Send + 'static,
+    ) -> Result<(), &'static str> {
         // No workers means either shutdown took them or they never started.
         let missing = if self.closing { CLOSING } else { NO_WORKERS };
-        self.workers
-            .as_ref()
-            .ok_or(missing)
-            .and_then(|workers| workers.submit(job))
+        let workers = self.workers.as_ref().ok_or(missing)?;
+        workers.submit_from(asked_at, job)
     }
 
     /// Run `work` on a worker, or on a thread named `thread` when no worker takes it; here only
     /// when no thread can be started.
+    #[track_caller]
     pub fn run_off_the_ui_thread(&self, thread: &str, work: impl FnOnce() + Send + 'static) {
         // Whoever gets to it first runs it: the worker, or the thread a refusal starts.
         let work = Arc::new(Mutex::new(Some(Box::new(work) as own_thread::Work)));
         let queued = work.clone();
-        let Err(message) = self.try_submit(move || own_thread::run_once(&queued)) else {
+        let queued = move || own_thread::run_once(&queued);
+        let Err(message) = self.try_submit_from(Location::caller(), queued) else {
             return;
         };
         tracing::info!(target: "orin::project", message, thread, "no worker took the work; it gets a thread of its own");
@@ -91,8 +102,19 @@ impl Shared {
     }
 
     /// Run `job` on the worker pool; when it can't, say why in the error banner.
+    #[track_caller]
     pub fn submit(&mut self, job: impl FnOnce() + Send + 'static, cx: &mut Context<Self>) -> bool {
-        if let Err(message) = self.try_submit(job) {
+        self.submit_from(Location::caller(), job, cx)
+    }
+
+    /// [`Shared::submit`], for a job asked for at `asked_at`.
+    pub(super) fn submit_from(
+        &mut self,
+        asked_at: &'static Location<'static>,
+        job: impl FnOnce() + Send + 'static,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if let Err(message) = self.try_submit_from(asked_at, job) {
             tracing::warn!(target: "orin::desktop", message, "Background job refused");
             self.fail(message, cx);
             return false;
