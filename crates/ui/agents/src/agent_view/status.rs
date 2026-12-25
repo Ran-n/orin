@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:39.506261
-+ Revised: 	2026/12/02 16:35:29.322877
++ Revised: 	2026/12/25 02:27:38.311518
 */
 
 //! How an agent's status is worded and coloured, and the parts of its conversation opened.
@@ -17,9 +17,12 @@ pub const PROMPT_PLACEHOLDER: &str = "Give this agent an intention…";
 /// agent is ready.
 pub const DRAFT_PLACEHOLDER: &str =
     "Write your next message. Enter queues it until the agent is ready.";
-/// The same, when Ctrl+Enter sends.
-const DRAFT_PLACEHOLDER_CTRL: &str =
-    "Write your next message. Ctrl+Enter queues it until the agent is ready.";
+/// The same, when Ctrl+Enter (Cmd+Enter on macOS) sends.
+const DRAFT_PLACEHOLDER_CTRL: &str = if cfg!(target_os = "macos") {
+    "Write your next message. Cmd+Enter queues it until the agent is ready."
+} else {
+    "Write your next message. Ctrl+Enter queues it until the agent is ready."
+};
 const SIGN_IN_PLACEHOLDER: &str = "Sign in to send this agent a message.";
 const ENDED_PLACEHOLDER: &str = "This session has ended. Start a new agent to go on.";
 

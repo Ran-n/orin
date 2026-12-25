@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.032519
-+ Revised: 	2026/12/02 16:35:21.032519
++ Revised: 	2026/12/25 02:27:38.274663
 */
 
 //! Settings › Agents' message box keys: Enter or Ctrl+Enter to send, and whether Escape stops the
@@ -20,15 +20,26 @@ use orin_settings::{EscapeKey, SendKey};
 /// The send keys, as the buttons name them.
 const SEND_CHOICES: [(SendKey, &str, &str); 2] = [
     (SendKey::Enter, "agents-send-enter", "Enter"),
-    (SendKey::CtrlEnter, "agents-send-ctrl-enter", "Ctrl+Enter"),
+    (SendKey::CtrlEnter, "agents-send-ctrl-enter", WITH_CTRL),
 ];
+const WITH_CTRL: &str = if cfg!(target_os = "macos") {
+    "Cmd+Enter"
+} else {
+    "Ctrl+Enter"
+};
+const SEND_HELP: &str = if cfg!(target_os = "macos") {
+    "Enter sends and Shift+Enter adds a line; or Cmd+Enter sends and Enter adds a line, for writing \
+     long messages."
+} else {
+    "Enter sends and Shift+Enter adds a line; or Ctrl+Enter sends and Enter adds a line, for writing \
+     long messages."
+};
 
 impl SettingsPage {
     pub(super) fn send_key_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
             "Send with",
-            "Enter sends and Shift+Enter adds a line; or Ctrl+Enter (Cmd+Enter on macOS) sends and \
-             Enter adds a line, for writing long messages.",
+            SEND_HELP,
             theme::row()
                 .gap_1()
                 .children(SEND_CHOICES.map(|choice| self.send_key_button(choice, cx)))

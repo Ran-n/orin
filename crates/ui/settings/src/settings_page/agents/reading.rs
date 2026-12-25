@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.164414
-+ Revised: 	2026/12/02 16:35:21.164414
++ Revised: 	2026/12/25 02:27:38.240484
 */
 
 //! Settings › Agents' reading choices: whether sending scrolls the conversation to its end,
@@ -55,16 +55,24 @@ const TOGGLES: [Toggle; 5] = [
     Toggle {
         id: "agents-focus-view",
         label: "Focus view: only messages and replies",
-        help: "Each turn's tool calls, reasoning and notices fold into one line, \"12 steps\", or \
-               what runs now while the agent works; a click opens them. Ctrl+Alt+F or the \
-               conversation's … menu switch it too.",
+        help: if cfg!(target_os = "macos") {
+            "Each turn's tool calls, reasoning and notices fold into one line, \"12 steps\", or what \
+             runs now while the agent works; a click opens them. Ctrl+Option+F or the \
+             conversation's … menu switch it too."
+        } else {
+            "Each turn's tool calls, reasoning and notices fold into one line, \"12 steps\", or what \
+             runs now while the agent works; a click opens them. Ctrl+Alt+F or the conversation's … \
+             menu switch it too."
+        },
         on: |chat| chat.conversation_view == ConversationView::Focus,
         flip: |chat| chat.conversation_view = chat.conversation_view.toggled(),
     },
     Toggle {
         id: "agents-save-before-send",
         label: "Save open files before sending",
-        help: "Before a message goes to an agent, every open file of the project with unsaved                edits is saved, so the agent reads what you see. A file changed on disk since you                opened it holds the message until you save or reload it.",
+        help: "Before a message goes to an agent, every open file of the project with unsaved \
+               edits is saved, so the agent reads what you see. A file changed on disk since you \
+               opened it holds the message until you save or reload it.",
         on: |chat| chat.before_send == BeforeSend::SaveFiles,
         flip: |chat| {
             chat.before_send = match chat.before_send {
