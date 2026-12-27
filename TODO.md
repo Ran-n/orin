@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/27 06:36:39.102690
++ Revised: 	2026/12/27 08:42:08.873859
 -->
 
 # TODO
@@ -119,6 +119,13 @@ memory at most 113.2 MiB (140 MiB). Left: the three passes on a quiet computer, 
 Two more tries that day, with every build stopped, never got under 5% within 4 and 6 minutes (8.5% and 13.9% at the
 end): Windows Defender (13%) and the search indexer (8%) were still going through the files of the last builds. The same
 computer was at 4.7% at 04:53, when no other work was going on, so start the passes at such an hour.
+
+**Progress (2026-12-27):** three passes on the release build of 0.7.0, with no build or test suite running beside them,
+had every budget within its limit: signed-out idle CPU 0.94%, 0.83% and 0.52% (limits 1.54%, 2.06% and 1.65%), signed-in
+the same three figures (2.06%, 1.65% and 1.75%), idle memory at most 113.8 MiB (140 MiB), start-up at most 0.65 s
+(0.93 s), a Rust file open in at most 0.024 s (0.032 s), streaming at most 10.8% (15%). The computer was still about 25%
+busy right after them, so the quiet passes are still to be done. `desktop_real` passed, all 16, on a hosted Windows
+runner (`gh workflow run ci.yml -f real_input=true`).
 
 ### Behaviour
 - Before measuring, the computer's total CPU stays under 5% for a minute with no build running; until it does, wait.
