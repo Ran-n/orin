@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.766174
-+ Revised: 	2026/12/24 20:23:01.558189
++ Revised: 	2026/12/27 07:12:35.861875
 */
 
 //! The app's native window: finding it and posting mouse and keyboard messages to it. The real
@@ -13,13 +13,16 @@
 mod others;
 
 use std::{
+    rc::Rc,
     sync::Once,
     thread,
     time::{Duration, Instant},
 };
 
 use super::monitor;
+use crate::rendered::driver::Pipe;
 use anyhow::{Context, Result, bail};
+use serde_json::json;
 use windows::Win32::{
     Foundation::{HWND, LPARAM, RECT, WPARAM},
     UI::{
@@ -37,6 +40,8 @@ pub struct AppWindow {
     /// Set for a live session on the tester's own agent account, whose text can name them: no
     /// capture is taken, so none of it can reach a baseline or the README.
     pub(crate) live: std::cell::Cell<bool>,
+    /// The app's driver, and the chat this window shows if it isn't the main one.
+    pub(crate) driver: Option<(Rc<Pipe>, Option<String>)>,
 }
 
 struct Search {
@@ -72,13 +77,18 @@ impl AppWindow {
         Ok(())
     }
 
-    /// Its input is posted to it, so it needs neither the driver nor the chat it shows.
-    pub fn driven_by(
-        self,
-        _: std::rc::Rc<crate::rendered::driver::Pipe>,
-        _: Option<String>,
-    ) -> Self {
+    /// Its input is posted to it; it asks `pipe` only to draw it, or the chat in `chat`, again.
+    pub fn driven_by(mut self, pipe: Rc<Pipe>, chat: Option<String>) -> Self {
+        self.driver = Some((pipe, chat));
         self
+    }
+
+    /// Wait until it has drawn itself again.
+    pub fn drawn_afresh(&self) -> Result<()> {
+        if let Some((pipe, chat)) = &self.driver {
+            pipe.request(json!({"command": "drawn", "window": chat}))?;
+        }
+        Ok(())
     }
 
     pub fn wait(process: u32) -> Result<Self> {
@@ -100,6 +110,7 @@ impl AppWindow {
             if !search.handle.0.is_null() {
                 let window = Self {
                     live: Default::default(),
+                    driver: None,
                     handle: search.handle,
                 };
                 monitor::move_to_unscaled(&window)?;

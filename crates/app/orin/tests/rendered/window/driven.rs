@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 11:58:46.473304
-+ Revised: 	2026/12/25 00:15:23.646196
++ Revised: 	2026/12/27 07:12:35.809925
 */
 
 //! A window whose keys go through the driver. What only the system knows (finding, measuring,
@@ -132,6 +132,14 @@ impl AppWindow {
             return Ok(());
         }
         (0..FRAMES).try_for_each(|_| self.request(json!({"command": "drawn"})))
+    }
+
+    /// Wait until it has drawn itself again.
+    pub fn drawn_afresh(&self) -> Result<()> {
+        match self.pipe {
+            Some(_) => self.request(json!({"command": "drawn"})),
+            None => Ok(()),
+        }
     }
 
     /// Have it handle what the system told it, before it is asked about.

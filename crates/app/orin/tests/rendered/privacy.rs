@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/15 18:15:54.738920
-+ Revised: 	2026/12/24 13:44:44.294380
++ Revised: 	2026/12/27 07:12:35.767344
 */
 
 //! Keeping the developer's own data out of what the rendered tests show and capture.
@@ -11,7 +11,11 @@
 //! in a scratch folder outside the user's profile, and every state the driver reports is checked
 //! for the user's name before a test can capture it.
 
-use std::path::{Path, PathBuf};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -29,13 +33,32 @@ pub fn scratch() -> Result<TempDir> {
     let root = neutral_root()?.join(SCRATCH_ROOT);
     std::fs::create_dir_all(&root)
         .with_context(|| format!("{} couldn't be created", root.display()))?;
-    let scratch = tempfile::tempdir_in(&root)?;
+    let scratch = numbered_folder(&root)?;
     let shown = scratch.path().to_string_lossy();
     ensure!(
         exposed(&shown, &personal_terms()).is_none(),
         "the scratch folder {shown} would show personal data in captures"
     );
     Ok(scratch)
+}
+
+/// A new folder with a name of its own in `root`. The name has digits only, which are about equally
+/// wide in every font: a menu is as wide as the path it shows, so letters would move its edge from
+/// one run to the next.
+fn numbered_folder(root: &Path) -> Result<TempDir> {
+    const NAMES: u32 = 1_000_000;
+    loop {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?;
+        let number = now.subsec_nanos() / 100 % NAMES;
+        let made = tempfile::Builder::new()
+            .prefix(&format!(".tmp{number:06}"))
+            .rand_bytes(0)
+            .tempdir_in(root);
+        match made {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            made => return made.context("a scratch folder"),
+        }
+    }
 }
 
 /// The system's temporary folder: outside every home folder, and it names nobody. macOS's own
@@ -145,6 +168,23 @@ mod tests {
 
     fn terms() -> Vec<String> {
         vec!["maria".to_owned()]
+    }
+
+    #[test]
+    fn unit_scratch_folders_have_names_of_their_own_as_wide_as_each_other() {
+        let root = tempfile::tempdir().unwrap();
+        let folders: Vec<_> = (0..20)
+            .map(|_| numbered_folder(root.path()).unwrap())
+            .collect();
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 20);
+        for folder in &folders {
+            let name = folder.path().file_name().unwrap().to_str().unwrap();
+            let digits = name.strip_prefix(".tmp").unwrap();
+            assert!(
+                digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_digit()),
+                "{name}"
+            );
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.918300
-+ Revised: 	2026/12/24 21:05:52.474108
++ Revised: 	2026/12/27 07:12:35.724380
 */
 
 //! Captures the app's window, which nobody sees: cloaked on Windows, on a virtual display on Linux
@@ -47,6 +47,8 @@ impl AppWindow {
     pub fn capture_settled(&self) -> Result<RgbImage> {
         self.refuse_if_live()?;
         self.park_pointer()?;
+        // A tooltip already shown goes only when the window is next drawn.
+        self.drawn_afresh()?;
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut previous = self.capture_when_sized(deadline)?;
         loop {
@@ -93,6 +95,7 @@ mod tests {
         let window = AppWindow {
             handle: HWND::default(),
             live: true.into(),
+            driver: None,
         };
         let refused = window.capture().unwrap_err().to_string();
         assert!(refused.contains("never captured"), "{refused}");
