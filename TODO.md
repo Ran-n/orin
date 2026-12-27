@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 13:19:21.692778
-+ Revised: 	2026/12/25 13:11:24.811865
++ Revised: 	2026/12/27 06:36:39.102690
 -->
 
 # TODO
@@ -12,13 +12,14 @@ says otherwise. Ideas not planned yet live in `BACKLOG.md`.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **1** | **7** |
+| **2** | **7** |
 
-Next item number: 103
+Next item number: 104
 
 ## Index
 
 - [89. Rerun the idle budgets and the real-input tests on a quiet machine](#89-rerun-the-idle-budgets-and-the-real-input-tests-on-a-quiet-machine)
+- [103. End every cut name and path with an ellipsis](#103-end-every-cut-name-and-path-with-an-ellipsis)
 
 ## Adding an item
 
@@ -147,3 +148,37 @@ computer was at 4.7% at 04:53, when no other work was going on, so start the pas
 ### Done when
 - [ ] Three runs on a quiet computer have every budget within its limit.
 - [x] Every `desktop_real` test passes, and the scheduled task is gone.
+
+## 103. End every cut name and path with an ellipsis
+
+**Why:** a name or path longer than its row is cut wherever the row ends, often through a letter, so it looks broken
+and nothing says there is more. The project menu on macOS shows it: `/private/tmp/orin-tests/.tmpHm` and half a `C`.
+`theme::clipped` was written before `theme::ellipsized`, which ends a cut text with "…" and is used in the agents' rows.
+**Goal:** a text that doesn't fit its row ends with "…" everywhere, and one that fits looks as it does today.
+
+### Behaviour
+- A text that fits is drawn in full, without "…".
+- A text that doesn't fit ends with "…", never through a letter, at 100% and at the largest text size.
+- What stands at the right of the row (a shortcut, a count, a close button) keeps its place and its full width.
+
+### Out of scope
+- Shortening a path in the middle, and new tooltips.
+
+### Implementation
+1. `crates/ui/shared/src/theme/elements.rs`: make `clipped` fill the remaining width (`flex_1`) around the shortened
+   text that `ellipsized` draws, and rewrite its doc comment, which says GPUI can't do it. Its callers then need no change.
+2. `crates/ui/workspace/src/menus/entry/look.rs`: the entry's second text cuts itself with `overflow_hidden` and
+   `whitespace_nowrap`; draw it with `theme::ellipsized`, keeping its colour and its place.
+3. Look at every caller (`grep -rn "clipped(" crates/ui`) for one that sets `flex_1` or a width again, and remove the repeat.
+
+### Tests
+- `crates/ui/shared`: a short text keeps its natural width and has no "…"; a long one is no wider than its row.
+- Rendered: record the pictures that change on Windows, and on Linux and macOS with
+  `gh workflow run ci.yml --ref <branch> -f record=true`; look at each one before committing it.
+
+### Docs
+- Changelog, Fixed: "Fixed long names and paths in lists and menus cut through a letter: they end with "…" now".
+
+### Done when
+- [ ] No caller of `clipped` cuts a text through a letter, seen in the pictures of the three systems.
+- [ ] The rendered tests pass on Windows, Linux and macOS.
