@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:31:17.319225
-+ Revised: 	2026/12/10 00:31:17.319225
++ Revised: 	2026/12/27 03:53:53.585150
 */
 
 //! The workers and folders the picture tests start from: a signed-in worker with its cache folder,
@@ -25,7 +25,7 @@ pub fn picture_bytes() -> Arc<[u8]> {
 pub fn plain(service: &FakeService, folder: Option<&Path>) -> Worker {
     let store: Arc<dyn CredentialStore> = Arc::new(MemoryStore::default());
     let cache = folder.map(PictureCache::new);
-    Worker::new(AccountClient::new(&service.endpoint()), store).with_cache(cache)
+    Worker::new(AccountClient::patient(&service.endpoint()), store).with_cache(cache)
 }
 
 /// Sign `worker` in to the account `orin_user`, which must exist.

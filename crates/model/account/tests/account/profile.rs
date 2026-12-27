@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:35.504460
-//+ Revised: 	2026/11/30 03:59:35.504460
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:35.504460
++ Revised: 	2026/12/27 03:53:53.668082
+*/
 
 //! The profile against the stand-in: renaming, uploading, fetching with its 304, removing; and the
 //! worker's cache: an uploaded picture kept, a damaged one fetched again, a failed upload keeping
@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 fn worker(service: &FakeService, cache: &PictureCache) -> Worker {
     let store = Arc::new(MemoryStore::default());
-    Worker::new(AccountClient::new(&service.endpoint()), store).with_cache(Some(cache.clone()))
+    Worker::new(AccountClient::patient(&service.endpoint()), store).with_cache(Some(cache.clone()))
 }
 
 fn signed_in(service: &FakeService, cache: &PictureCache) -> Worker {

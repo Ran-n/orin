@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.806047
-//+ Revised: 	2026/11/30 03:59:39.462853
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.806047
++ Revised: 	2026/12/27 03:53:53.933483
+*/
 
 //! The account log holds no username, password, token, recovery code, display name or picture path. A test program of its own:
 //! the log is captured on this thread, and tracing decides once per call site whether anyone
@@ -36,7 +36,7 @@ fn recovery(username: &str, code: &str) -> Recovery {
 }
 
 fn worker(service: &FakeService, store: &Arc<MemoryStore>) -> Worker {
-    Worker::new(AccountClient::new(&service.endpoint()), store.clone())
+    Worker::new(AccountClient::patient(&service.endpoint()), store.clone())
 }
 
 fn run(worker: &mut Worker, job: Job) {

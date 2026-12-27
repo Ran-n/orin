@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.596291
-//+ Revised: 	2026/11/29 23:27:59.596291
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.596291
++ Revised: 	2026/12/27 03:53:53.491972
+*/
 
 //! Where requests go: a release build's HTTPS rule refuses plain HTTP before sending anything.
 
@@ -14,7 +14,7 @@ use orin_http::Https;
 fn integration_plain_http_is_refused_under_a_release_build_s_rule() {
     let service = FakeService::start();
     let release = Endpoint::at(service.url(), Https::Required);
-    let error = AccountClient::new(&release)
+    let error = AccountClient::patient(&release)
         .sign_in(&credentials("orin_user", PASSWORD))
         .unwrap_err();
     assert_eq!(

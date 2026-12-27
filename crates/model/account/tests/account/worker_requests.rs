@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:31:17.669422
-+ Revised: 	2026/12/10 00:31:17.669422
++ Revised: 	2026/12/27 03:53:53.894116
 */
 
 //! The worker's account requests on their refusal and failure paths: a taken name, a wrong recovery
@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 fn worker(service: &FakeService, store: &Arc<MemoryStore>) -> Worker {
     let store: Arc<dyn CredentialStore> = store.clone();
-    Worker::new(AccountClient::new(&service.endpoint()), store)
+    Worker::new(AccountClient::patient(&service.endpoint()), store)
 }
 
 fn run(worker: &mut Worker, job: Job) -> orin_account::Outcome {
@@ -162,7 +162,7 @@ fn integration_signing_out_with_a_store_that_cannot_delete_still_signs_out() {
     let store = Arc::new(MemoryStore::new(Availability::Unavailable));
     let gone = Endpoint::at("http://127.0.0.1:9", Https::Optional);
     let store_dyn: Arc<dyn CredentialStore> = store.clone();
-    let mut worker = Worker::new(AccountClient::new(&gone), store_dyn);
+    let mut worker = Worker::new(AccountClient::patient(&gone), store_dyn);
     assert_eq!(run(&mut worker, Job::SignOut).answer, Answer::SignedOut);
     assert_eq!(run(&mut worker, Job::SignOut).keeping, None);
 }

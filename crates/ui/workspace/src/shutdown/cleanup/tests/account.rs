@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:36.795362
-//+ Revised: 	2026/11/30 03:59:36.795362
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:36.795362
++ Revised: 	2026/12/27 03:53:53.973200
+*/
 
 //! The last preferences change at quit: sent when the service answers, and never holding the quit
 //! past its limit when the service hangs.
@@ -28,7 +28,7 @@ const PASSWORD: &str = "correct horse battery";
 fn signed_in(service: &FakeService) -> AccountThread {
     service.add_account("orin_user", PASSWORD);
     let store = Arc::new(MemoryStore::default());
-    let mut worker = Worker::new(AccountClient::new(&service.endpoint()), store);
+    let mut worker = Worker::new(AccountClient::patient(&service.endpoint()), store);
     let credentials = Credentials {
         username: "orin_user".into(),
         password: orin_account::Secret::new(PASSWORD),

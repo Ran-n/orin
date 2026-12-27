@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.658879
-//+ Revised: 	2026/11/30 03:59:39.316016
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.658879
++ Revised: 	2026/12/27 03:53:53.731686
+*/
 
 //! Replaying the service's golden files: a server that answers with a file's answer, its
 //! placeholders filled (a `png` answer is a picture with its `ETag`), and checks the request it got
@@ -83,7 +83,7 @@ impl Replay {
     }
 
     pub fn client(&self) -> AccountClient {
-        AccountClient::new(&Endpoint::at(self.server.url(), Https::Optional))
+        AccountClient::patient(&Endpoint::at(self.server.url(), Https::Optional))
     }
 
     /// The request the client sent equals the golden one: method, route, token and body.

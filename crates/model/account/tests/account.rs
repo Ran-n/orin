@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:27:59.270555
-+ Revised: 	2026/12/10 00:31:51.116602
++ Revised: 	2026/12/27 03:53:53.405415
 */
 
 //! The account client, worker and contract, through the public API, against local stand-ins of the
@@ -75,6 +75,6 @@ pub fn recovery(username: &str, code: &str) -> Recovery {
 /// A stand-in and a client of it.
 pub fn service() -> (FakeService, AccountClient) {
     let service = FakeService::start();
-    let client = AccountClient::new(&service.endpoint());
+    let client = AccountClient::patient(&service.endpoint());
     (service, client)
 }

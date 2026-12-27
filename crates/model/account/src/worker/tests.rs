@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:31:18.434749
-+ Revised: 	2026/12/10 00:31:18.434749
++ Revised: 	2026/12/27 03:53:53.356734
 */
 
 //! The worker's guard for requests routed to the wrong handler: they fail, and the sign-in is kept.
@@ -18,7 +18,7 @@ fn unit_a_request_routed_to_the_wrong_handler_fails_and_keeps_the_sign_in() {
     store.write(TOKEN_KEY, "a-saved-token").unwrap();
     let endpoint = Endpoint::at("http://127.0.0.1:9", Https::Optional);
     let shared: Arc<dyn CredentialStore> = store.clone();
-    let mut worker = Worker::new(AccountClient::new(&endpoint), shared);
+    let mut worker = Worker::new(AccountClient::patient(&endpoint), shared);
     assert_eq!(
         worker.with_token(Job::SignOut),
         Answer::Failed(AccountError::Unreadable)

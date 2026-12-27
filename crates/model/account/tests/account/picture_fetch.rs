@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:31:17.561551
-+ Revised: 	2026/12/10 00:31:17.561551
++ Revised: 	2026/12/27 03:53:53.541647
 */
 
 //! The worker's fetch of the picture: nothing to show empties the cache, a cached copy costs no
@@ -118,7 +118,7 @@ fn integration_a_fetched_answer_that_is_not_a_picture_is_unreadable() {
     store.write(TOKEN_KEY, "a-saved-token").unwrap();
     let endpoint = Endpoint::at(server.url(), Https::Optional);
     let store: Arc<dyn CredentialStore> = store;
-    let mut worker = Worker::new(AccountClient::new(&endpoint), store);
+    let mut worker = Worker::new(AccountClient::patient(&endpoint), store);
     let outcome = worker.run_profile(ProfileJob::Fetch {
         revision: Some(4),
         shown: None,

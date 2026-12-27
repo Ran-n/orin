@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.525173
-//+ Revised: 	2026/11/29 23:27:59.525173
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.525173
++ Revised: 	2026/12/27 03:53:53.448227
+*/
 
 //! A service that answers badly: a rate limit with its wait, one that is busy or broken, a hung
 //! server, an answer cut off, one too large and one that isn't the service's.
@@ -125,7 +125,7 @@ fn integration_a_server_that_isn_t_there_is_unreachable() {
     };
     let endpoint =
         orin_account::Endpoint::at(&format!("http://{address}"), orin_http::Https::Optional);
-    let error = AccountClient::new(&endpoint)
+    let error = AccountClient::patient(&endpoint)
         .sign_in(&credentials("orin_user", PASSWORD))
         .unwrap_err();
     assert!(matches!(error, AccountError::Unreachable(_)), "{error:?}");

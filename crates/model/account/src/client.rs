@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:57.439625
-//+ Revised: 	2026/11/30 03:59:37.694627
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:57.439625
++ Revised: 	2026/12/27 03:53:53.313558
+*/
 
 //! The account service's client: one blocking call per route the app uses, through `orin-http`, so
 //! it shares the updater's timeouts, HTTPS rule, proxy check and failure sentences. The profile's
@@ -111,6 +111,19 @@ pub struct AccountClient {
 impl AccountClient {
     pub fn new(endpoint: &Endpoint) -> Self {
         Self::with_timeouts(endpoint, TIMEOUTS)
+    }
+
+    /// A client for the tests that don't measure time: on a computer busy with builds, their own
+    /// server has taken over 20 s to answer.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn patient(endpoint: &Endpoint) -> Self {
+        let long = Duration::from_secs(180);
+        let timeouts = Timeouts {
+            connect: long,
+            total: long,
+            idle: long,
+        };
+        Self::with_timeouts(endpoint, timeouts)
     }
 
     /// A client that gives up sooner, for the tests of a hung server.

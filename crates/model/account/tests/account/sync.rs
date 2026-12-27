@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:35.578862
-//+ Revised: 	2026/11/30 03:59:35.578862
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:35.578862
++ Revised: 	2026/12/27 03:53:53.798920
+*/
 
 //! Two computers syncing through the stand-in, each with its own settings: the first fills an
 //! empty account, the second takes its preferences (keeping its own for "Keep this computer's
@@ -30,7 +30,7 @@ struct Computer {
 impl Computer {
     fn signed_in(service: &FakeService, theme: Theme) -> Self {
         let store = Arc::new(MemoryStore::default());
-        let mut worker = Worker::new(AccountClient::new(&service.endpoint()), store);
+        let mut worker = Worker::new(AccountClient::patient(&service.endpoint()), store);
         worker.run(Job::SignIn(credentials("orin_user", PASSWORD)), &|| false);
         let mut settings = WorkspaceSettings::default();
         settings.appearance.theme = theme;

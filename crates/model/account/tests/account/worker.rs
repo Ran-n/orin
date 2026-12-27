@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:59.725480
-//+ Revised: 	2026/11/29 23:27:59.725480
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:59.725480
++ Revised: 	2026/12/27 03:53:53.855337
+*/
 
 //! The worker: where it keeps the token, what it does when the store can't keep it, signing out
 //! whatever the network does, a cancelled sign-in undone, and a log without secrets.
@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 fn worker(service: &FakeService, store: &Arc<MemoryStore>) -> Worker {
     let store: Arc<dyn CredentialStore> = store.clone();
-    Worker::new(AccountClient::new(&service.endpoint()), store)
+    Worker::new(AccountClient::patient(&service.endpoint()), store)
 }
 
 fn run(worker: &mut Worker, job: Job) -> orin_account::Outcome {
@@ -64,7 +64,7 @@ fn integration_signing_out_forgets_the_token_even_when_the_service_is_gone() {
     let store = Arc::new(MemoryStore::default());
     store.write(TOKEN_KEY, "a-saved-token").unwrap();
     let gone = Endpoint::at("http://127.0.0.1:9", Https::Optional);
-    let mut worker = Worker::new(AccountClient::new(&gone), store.clone());
+    let mut worker = Worker::new(AccountClient::patient(&gone), store.clone());
     assert_eq!(run(&mut worker, Job::SignOut).answer, Answer::SignedOut);
     assert_eq!(store.read(TOKEN_KEY), Ok(None));
 }
