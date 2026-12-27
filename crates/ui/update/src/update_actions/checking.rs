@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:45.960230
-//+ Revised: 	2026/11/27 02:29:55.959167
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:45.960230
++ Revised: 	2026/12/27 02:22:18.330132
+*/
 
 //! Checking for a newer release: on a timer, on request, and what the answer changes.
 
@@ -11,7 +11,7 @@ use crate::{
     events::{Event, EventSender},
     shared::SharedAccess,
 };
-use gpui::{App, Context};
+use gpui::{App, AsyncApp, Context};
 use orin_process::outcome;
 use orin_update::{
     check::{UpdateStatus, check},
@@ -19,9 +19,11 @@ use orin_update::{
     target::{current_version, release_target},
 };
 use semver::Version;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const CHECK_THREAD: &str = "orin-update";
+/// How often a wait looks whether the computer slept through the rest of it.
+const LOOK_AGAIN: Duration = Duration::from_secs(60);
 const CHECK_NOT_STARTED: &str = "Orin couldn't start checking for updates. Try again.";
 
 /// Why a check runs: asked for by hand with Check now, or on the timer.
@@ -55,16 +57,16 @@ pub struct CheckedUpdate {
 }
 
 impl CheckedUpdate {
-    fn failed(&self) -> bool {
+    pub(super) fn failed(&self) -> bool {
         matches!(self.status, UpdateStatus::Failed(_))
     }
 
-    /// How long until the next automatic check: sooner after a failed one.
-    fn next_interval(&self) -> Duration {
-        if self.failed() {
-            RETRY_INTERVAL
-        } else {
-            CHECK_INTERVAL
+    /// How long until the next automatic check: sooner after a failed one, and while a release
+    /// has no build for this system yet.
+    pub(super) fn next_interval(&self) -> Duration {
+        match self.status {
+            UpdateStatus::Failed(_) | UpdateStatus::NoBuild(_) => RETRY_INTERVAL,
+            _ => CHECK_INTERVAL,
         }
     }
 }
@@ -93,9 +95,30 @@ fn answered(work: impl FnOnce() -> UpdateStatus) -> UpdateStatus {
     })
 }
 
+/// Wait `delay`, the time the computer slept included, which its timers leave out: the wait is over
+/// soon after it wakes.
+async fn wait(delay: Duration, cx: &AsyncApp) {
+    let begun = SystemTime::now();
+    let mut left = delay;
+    while !left.is_zero() {
+        let slice = left.min(LOOK_AGAIN);
+        cx.background_executor().timer(slice).await;
+        left -= slice;
+        if begun.elapsed().is_ok_and(|passed| passed >= delay) {
+            break;
+        }
+    }
+}
+
 impl UpdateBar {
+    /// The version not to offer: none once a newer Orin's data was met.
+    fn skipped(&self, cx: &App) -> Option<Version> {
+        let skipped = self.settings(cx).updates.skipped();
+        skipped.filter(|_| self.state.newer_data.is_none())
+    }
+
     fn automatic_checks(&self, cx: &App) -> bool {
-        self.settings(cx).updates.check_automatically
+        (self.settings(cx).updates.check_automatically || self.state.newer_data.is_some())
             && self.state.automatic_checks == AutomaticChecks::AsSet
             && release_target().is_some()
     }
@@ -108,7 +131,7 @@ impl UpdateBar {
         }
         tracing::debug!(target: "orin::update", seconds = delay.as_secs(), "next update check scheduled");
         let timer = cx.spawn(async move |view, cx| {
-            cx.background_executor().timer(delay).await;
+            wait(delay, cx).await;
             let result = view.update(cx, |view, cx| view.timed_check(cx));
             if result.is_err() {
                 tracing::debug!(target: "orin::update", "window closed before the update check");
@@ -137,7 +160,7 @@ impl UpdateBar {
         };
         self.state.checking = true;
         let sender = self.sender.clone();
-        let skipped = self.settings(cx).updates.skipped();
+        let skipped = self.skipped(cx);
         let spawned = std::thread::Builder::new()
             .name(CHECK_THREAD.into())
             .spawn(move || run_check(&sender, kind, target, skipped.as_ref()));
@@ -168,9 +191,9 @@ impl UpdateBar {
             return;
         }
         // The version may have been skipped while the check ran.
-        let skipped = self.settings(cx).updates.skipped();
+        let skipped = self.skipped(cx);
         checked.status = checked.status.respecting(skipped.as_ref());
-        let interval = checked.next_interval();
+        let interval = self.interval_after(&checked);
         self.record_check(&checked, cx);
         // A failed check says nothing new about releases, so a known offer stays.
         if !(checked.failed() && self.state.offered().is_some()) {
@@ -210,8 +233,27 @@ impl UpdateBar {
 
 #[cfg(test)]
 mod tests {
-    use super::answered;
+    use super::{answered, wait};
+    use gpui::TestAppContext;
     use orin_update::check::UpdateStatus;
+    use std::{cell::Cell, rc::Rc, time::Duration};
+
+    #[gpui::test]
+    fn component_a_long_wait_ends_when_its_time_is_over(cx: &mut TestAppContext) {
+        let over = Rc::new(Cell::new(false));
+        let ended = over.clone();
+        cx.spawn(async move |cx| {
+            wait(Duration::from_secs(150), &cx).await;
+            ended.set(true);
+        })
+        .detach();
+        for (seconds, expected) in [(60, false), (60, false), (29, false), (1, true)] {
+            cx.run_until_parked();
+            cx.executor().advance_clock(Duration::from_secs(seconds));
+            cx.run_until_parked();
+            assert_eq!(over.get(), expected, "{seconds} s later");
+        }
+    }
 
     #[test]
     fn regression_a_panicking_check_answers_with_a_failure() {

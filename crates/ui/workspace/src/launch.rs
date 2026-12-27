@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:42.701798
-+ Revised: 	2026/12/24 23:02:33.131536
++ Revised: 	2026/12/27 02:22:18.458867
 */
 
 //! Starting the application: settings, the shortcuts (defaults with the user's changes), and
@@ -58,7 +58,8 @@ fn prepare(options: LaunchOptions) -> Result<Startup, String> {
         wait_for_replaced(replaced);
     }
     let store = settings_store(&options)?;
-    let (settings, error, writable) = load_settings(&store);
+    let loaded = load_settings(&store);
+    let settings = loaded.settings;
     let models = load_model_cache(&store);
     update_tidy::tidy_after_updates();
     sweep_image_leftovers();
@@ -77,8 +78,9 @@ fn prepare(options: LaunchOptions) -> Result<Startup, String> {
         settings,
         providers,
         models,
-        error,
-        writable,
+        writable: loaded.unread.is_none(),
+        newer_data: loaded.newer_data,
+        error: loaded.unread,
     })
 }
 
@@ -147,24 +149,39 @@ fn settings_store(options: &LaunchOptions) -> Result<SettingsStore, String> {
     }
 }
 
-/// The saved settings, or the defaults with a message and saving turned off when the file
-/// can't be read, so a damaged file is never written over.
-fn load_settings(store: &SettingsStore) -> (WorkspaceSettings, Option<String>, bool) {
-    let loaded = std::thread::scope(|scope| scope.spawn(|| store.load()).join());
-    match loaded {
-        Ok(Ok(settings)) => (settings, None, true),
-        Ok(Err(error)) => {
-            tracing::error!(target: "orin::settings", %error, "Saved workspace could not be restored");
-            unread_settings(unread_at_start(&error))
-        }
-        // The panic hook has logged why.
-        Err(_) => unread_settings(SETTINGS_UNREADABLE.into()),
-    }
+/// The settings a run starts with.
+#[derive(Default)]
+struct LoadedSettings {
+    settings: WorkspaceSettings,
+    /// Why the file couldn't be read: these are then the defaults, and saving is turned off, so a
+    /// damaged file is never written over.
+    unread: Option<String>,
+    /// The file is a newer Orin's.
+    newer_data: bool,
 }
 
-/// The defaults with `message`, and saving turned off.
-fn unread_settings(message: String) -> (WorkspaceSettings, Option<String>, bool) {
-    (WorkspaceSettings::default(), Some(message), false)
+/// The saved settings, or the defaults with a message when the file can't be read.
+fn load_settings(store: &SettingsStore) -> LoadedSettings {
+    let loaded = std::thread::scope(|scope| scope.spawn(|| store.load()).join());
+    match loaded {
+        Ok(Ok(settings)) => LoadedSettings {
+            settings,
+            ..Default::default()
+        },
+        Ok(Err(error)) => {
+            tracing::error!(target: "orin::settings", %error, "Saved workspace could not be restored");
+            LoadedSettings {
+                unread: Some(unread_at_start(&error)),
+                newer_data: error.from_newer(),
+                ..Default::default()
+            }
+        }
+        // The panic hook has logged why.
+        Err(_) => LoadedSettings {
+            unread: Some(SETTINGS_UNREADABLE.into()),
+            ..Default::default()
+        },
+    }
 }
 
 fn open_window(startup: Startup, cx: &mut App) -> Result<(), String> {

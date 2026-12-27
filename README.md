@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.694237
-+ Revised: 	2026/12/23 23:15:03.717765
++ Revised: 	2026/12/27 02:22:18.116577
 -->
 
 <div align="center">
@@ -113,7 +113,7 @@ The Linux and macOS installers come with every release from 0.4.1; earlier relea
 | macOS (Apple silicon) | `orin-<version>-macos-aarch64-setup.dmg` | **The installer. Pick this one on macOS.** Open the disk image and drag **Orin** into `~/Applications`, your per-user Applications folder; no administrator password |
 | macOS (Apple silicon) | `orin-<version>-macos-aarch64-portable` | Portable |
 
-Orin checks for a new version once a day and updates itself from **Settings › Updates**, so you only download it once. You can turn the check off there.
+Orin checks for a new version at every start, and each hour while it is open, and updates itself from **Settings › Updates**, so you only download it once. You can turn the check off there.
 Your settings are kept when you update, reinstall, or uninstall.
 
 > [!NOTE]
@@ -153,7 +153,7 @@ The [user guide](docs/user-guide.md) covers every region, setting, and keyboard 
 ## Privacy and your data
 
 - **No account needed, no telemetry.** Orin works on folders on your computer and runs the agents you already use. An Orin account is optional, and nothing is sent to it until you sign in.
-- **What goes over the network:** `npx` fetching a missing agent adapter, and a daily update check against GitHub and GitLab, which you can turn off in **Settings › Updates**. Neither sends any personal data. If you sign in to an Orin account, Orin also talks to `api.orin.breren.com`: your sign-ins, one check at start-up, your profile picture and display name, and your synced preferences (theme, text size, layout, Markdown preview, chosen agent and its options, automatic update checks and changed shortcuts; never your projects, paths, files, fonts or window places). **Sync preferences** in the account card turns that last part off on a computer.
+- **What goes over the network:** `npx` fetching a missing agent adapter, and an update check against GitHub and GitLab at each start and each hour, which you can turn off in **Settings › Updates**. Neither sends any personal data. If you sign in to an Orin account, Orin also talks to `api.orin.breren.com`: your sign-ins, one check at start-up, your profile picture and display name, and your synced preferences (theme, text size, layout, Markdown preview, chosen agent and its options, automatic update checks and changed shortcuts; never your projects, paths, files, fonts or window places). **Sync preferences** in the account card turns that last part off on a computer.
 - **Your agents are still your agents'.** What an agent sends to its vendor's service is governed by that agent and its vendor, not by Orin.
 - **Nothing happens behind your back.** When an agent asks permission to change files or run a command, nothing proceeds until you answer. Which actions ask first is set by each agent's own permission settings.
 - **What Orin saves:** its window layout, appearance, open project, recent folders, each agent's chosen model, view choices, and update choices, in a settings file on your computer. It does not store your conversations or credentials.

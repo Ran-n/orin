@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:08:36.863042
-+ Revised: 	2026/12/23 17:26:00.578517
++ Revised: 	2026/12/27 02:22:18.552885
 */
 
 //! The whole window drawn headlessly in each layout and option: every region builds and
@@ -74,6 +74,7 @@ pub(crate) fn open(
         providers: Vec::new(),
         models: Default::default(),
         error: None,
+        newer_data: false,
         writable: true,
     };
     let (view, window) = cx.add_window_view(|window, cx| Workspace::idle(startup, window, cx));

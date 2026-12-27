@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:27:01.254950
-+ Revised: 	2026/12/23 17:25:58.643845
++ Revised: 	2026/12/27 02:22:18.511288
 */
 
 //! Presentation state and event delivery for one native workspace window.
@@ -51,6 +51,8 @@ pub struct Startup {
     pub models: orin_agents::ModelCache,
     /// A problem found while loading settings, shown once the window is up.
     pub error: Option<String>,
+    /// The settings file is a newer Orin's.
+    pub newer_data: bool,
     /// False when the existing settings file could not be read and must not be overwritten.
     pub writable: bool,
 }

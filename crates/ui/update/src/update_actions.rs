@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/13 17:30:07.679171
-//+ Revised: 	2026/11/27 02:40:23.051971
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/13 17:30:07.679171
++ Revised: 	2026/12/27 02:22:18.218189
+*/
 
 //! Update checks and installs, wired to the window: timers, worker threads, banner state.
 //!
@@ -22,6 +22,7 @@ mod clock;
 mod download_worker;
 mod installing;
 mod messages;
+mod newer_data;
 #[cfg(all(test, feature = "test-support"))]
 mod press_tests;
 mod section;
@@ -43,11 +44,13 @@ use orin_update::{cancel::Cancel, check::UpdateStatus};
 use semver::Version;
 use std::{path::PathBuf, sync::Arc, thread::JoinHandle, time::Duration};
 
-/// The first automatic check waits a minute, so it doesn't compete with opening the project.
-const FIRST_CHECK: Duration = Duration::from_secs(60);
-const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
-/// After a failed automatic check: try again later without nagging.
-const RETRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
+/// The check at every start, however recent the last one was: an update is announced within
+/// seconds, and nobody has to look for it.
+pub const FIRST_CHECK: Duration = Duration::from_secs(2);
+/// Between checks while Orin stays open.
+const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
+/// After a check that failed, or found a release still being put up.
+const RETRY_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
 /// A download in progress, for the banner's percentage.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +86,16 @@ pub struct UpdateState {
     timer: Option<Task<()>>,
     /// Under the test driver automatic checks are always off, so tests never touch the network.
     pub automatic_checks: AutomaticChecks,
+    /// Set once this run met data a newer Orin wrote.
+    newer_data: Option<NewerData>,
+}
+
+/// Data of a newer Orin (its settings file, or its account's preferences) was met: only an update
+/// helps, so Orin checks whatever the setting says, and offers a skipped version too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct NewerData {
+    /// The checks that failed since, one after another.
+    failures: u32,
 }
 
 /// Whether automatic checks may run at all.
@@ -160,17 +173,4 @@ impl UpdateBar {
     pub fn visible(&self) -> bool {
         self.state.banner_visible()
     }
-}
-
-/// How long until the next automatic check, given the last successful one. A last check in the
-/// future (a clock set back, or an edited settings file) waits at most one interval.
-pub fn next_check_delay(last_check: Option<u64>, now: u64) -> Duration {
-    let due = last_check.map_or(Duration::ZERO, |last| {
-        Duration::from_secs(
-            last.saturating_add(CHECK_INTERVAL.as_secs())
-                .saturating_sub(now)
-                .min(CHECK_INTERVAL.as_secs()),
-        )
-    });
-    due.max(FIRST_CHECK)
 }

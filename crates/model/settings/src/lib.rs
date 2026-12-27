@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.732235
-+ Revised: 	2026/12/23 17:25:48.401868
++ Revised: 	2026/12/27 02:22:18.150710
 */
 
 //! Versioned workspace preferences, separate from conversations and credentials.
@@ -38,4 +38,23 @@ pub enum SettingsError {
     Invalid(&'static str),
     #[error("No user configuration directory is available")]
     NoConfigDirectory,
+}
+
+impl SettingsError {
+    /// The file is a newer Orin's, which only an update can read.
+    pub fn from_newer(&self) -> bool {
+        matches!(self, Self::UnsupportedSchema(schema) if *schema > SCHEMA_VERSION)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SCHEMA_VERSION, SettingsError};
+
+    #[test]
+    fn unit_only_a_later_schema_is_a_newer_orins() {
+        assert!(SettingsError::UnsupportedSchema(SCHEMA_VERSION + 1).from_newer());
+        assert!(!SettingsError::UnsupportedSchema(0).from_newer());
+        assert!(!SettingsError::Invalid("text size").from_newer());
+    }
 }

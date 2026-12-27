@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.307741
-//+ Revised: 	2026/11/25 19:51:09.561232
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.307741
++ Revised: 	2026/12/27 02:22:18.419155
+*/
 
 //! Tests for the update schedule, banner state and progress text.
 
@@ -11,26 +11,21 @@ use super::*;
 use orin_update::release::UpdateError;
 
 #[test]
-fn unit_first_check_waits_a_minute_and_then_a_day() {
-    let now = 1_000_000;
-    assert_eq!(next_check_delay(None, now), FIRST_CHECK);
-    assert_eq!(
-        next_check_delay(Some(now - 3_600), now),
-        Duration::from_secs(23 * 3_600)
-    );
-    assert_eq!(next_check_delay(Some(now - 2 * 86_400), now), FIRST_CHECK);
-    assert_eq!(next_check_delay(Some(now - 86_400 + 10), now), FIRST_CHECK);
-}
-
-#[test]
-fn regression_a_last_check_in_the_future_waits_one_interval_and_never_overflows() {
-    let now = 1_000_000;
-    assert_eq!(
-        next_check_delay(Some(now + 7 * 86_400), now),
-        CHECK_INTERVAL
-    );
-    assert_eq!(next_check_delay(Some(u64::MAX), now), CHECK_INTERVAL);
-    assert_eq!(next_check_delay(Some(0), u64::MAX), FIRST_CHECK);
+fn unit_the_next_check_is_in_an_hour_or_sooner_after_no_answer() {
+    let after = |status| {
+        let checked = CheckedUpdate {
+            kind: CheckKind::Automatic,
+            status,
+            at: 7,
+        };
+        checked.next_interval()
+    };
+    let minutes = |count: u64| Duration::from_secs(count * 60);
+    assert_eq!(after(UpdateStatus::UpToDate), minutes(60));
+    let version = Version::new(9, 1, 0);
+    assert_eq!(after(UpdateStatus::Skipped(version.clone())), minutes(60));
+    assert_eq!(after(UpdateStatus::NoBuild(version)), minutes(15));
+    assert_eq!(after(UpdateStatus::Failed(vec![])), minutes(15));
 }
 
 #[test]

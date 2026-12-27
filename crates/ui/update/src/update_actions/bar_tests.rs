@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.858577
-//+ Revised: 	2026/11/27 02:40:23.112154
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.858577
++ Revised: 	2026/12/27 02:22:18.289377
+*/
 
 //! The update bar as a component: what its events do to its own state, the shared state, and
 //! what it asks of the window around it.
@@ -324,5 +324,40 @@ fn regression_a_check_that_finishes_after_orin_quits_changes_nothing(cx: &mut Te
     shared.read_with(cx, |shared, _| {
         assert_eq!(shared.settings.updates.last_check, None);
         assert!(shared.dirty.is_none());
+    });
+}
+
+#[gpui::test]
+fn component_a_newer_orins_data_brings_back_a_skipped_version(cx: &mut TestAppContext) {
+    let (bar, _, _) = bar(cx);
+    bar.update(cx, |bar, cx| {
+        bar.update_checked(automatic(available("9.1.0"), 7), cx);
+        bar.skip_update(cx);
+        bar.newer_data_met(cx);
+        bar.update_checked(automatic(available("9.1.0"), 8), cx);
+    });
+    bar.read_with(cx, |bar, _| {
+        assert!(bar.visible(), "only the update can read that data")
+    });
+}
+
+#[gpui::test]
+fn component_a_check_that_fails_over_newer_data_is_quiet_and_soon_made_again(
+    cx: &mut TestAppContext,
+) {
+    let (bar, shared, _) = bar(cx);
+    let failed = || automatic(UpdateStatus::Failed(vec![("GitHub", "no route".into())]), 7);
+    bar.update(cx, |bar, cx| {
+        bar.newer_data_met(cx);
+        let waits = [(); 3].map(|()| bar.interval_after(&failed()).as_secs() / 60);
+        assert_eq!(waits, [1, 2, 4]);
+        // One already on its way left the skipped version out.
+        let skipped = automatic(UpdateStatus::Skipped(Version::new(9, 1, 0)), 8);
+        assert!(bar.interval_after(&skipped).is_zero());
+        assert_eq!(bar.interval_after(&failed()).as_secs(), 60, "counted anew");
+        bar.update_checked(failed(), cx);
+    });
+    shared.read_with(cx, |shared, _| {
+        assert!(shared.error.is_none(), "the data's own message stays");
     });
 }

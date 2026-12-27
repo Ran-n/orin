@@ -1,15 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 02:28:17.347365
-//+ Revised: 	2026/11/25 19:51:12.115894
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 02:28:17.347365
++ Revised: 	2026/12/27 02:22:18.640201
+*/
 
 //! The window's tick: it sleeps until a worker has news (or time-based work is due), then
 //! collects finished work, polls the sessions, and saves what changed.
 
 use super::{Workspace, saving::SAVE_DELAY};
-use crate::project_model::Saving;
+use crate::{project_model::Saving, update_actions::UpdateBar};
 use gpui::{App, Context, Window};
+use orin_account::SyncStatus;
 use std::time::{Duration, Instant};
 
 /// How soon the window looks again while time-based work is due (a save, settling file changes,
@@ -56,6 +57,9 @@ impl Workspace {
         self.poll_driver(window, cx);
         self.observe_bounds(window, cx);
         self.save_if_ready(cx);
+        if self.orin_account.read(cx).syncer().status() == &SyncStatus::Paused {
+            self.update_bar.update(cx, UpdateBar::newer_data_met);
+        }
         #[cfg(unix)]
         if orin_process::quit_signal::received() {
             self.end_session(cx);

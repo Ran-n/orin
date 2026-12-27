@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.241299
-+ Revised: 	2026/12/23 17:26:01.928308
++ Revised: 	2026/12/27 02:22:18.714515
 -->
 
 
@@ -346,8 +346,10 @@ scrolls to keep the one you are on in view.
 - **Keyboard:** every shortcut by what it does; see [Changing shortcuts](#changing-shortcuts).
 - **About:** what Orin is, the version and build you run, who makes it (Breren), its license (PayBack License (PBL) v2.0), links to the source,
   releases, changelog and issue tracker, and **Open log folder** (see [Troubleshooting](#troubleshooting)).
-- **Updates:** the version you run and the result of the last check. Orin checks for a new release about a day after the last check
-  (and at least a minute after it starts); **Check for updates automatically** turns that off, and **Check now** checks at once.
+- **Updates:** the version you run and the result of the last check. Orin checks for a new release two seconds after
+  every start, each hour while it is open, and 15 minutes after a check that failed; **Check for updates automatically**
+  turns that off, and **Check now** checks at once. If your settings file or your account's preferences were written by a
+  newer Orin, it checks at once whatever that setting says, because only the new version can read them.
   When a newer version has a build for your system, a banner says so: **Skip this version** stays quiet until a newer one
   appears (**Stop skipping** in Settings › Updates offers it again), and × hides the banner until Orin starts again
   or a different version is offered. **Update and restart** downloads the new version (**Cancel** stops it), checks that
@@ -726,8 +728,8 @@ Windows keeps its Ctrl keys.
   both the password and the recovery code loses the account.
   The Accounts page runs `claude auth status --json` and `codex login status`, and for Gemini CLI only checks whether
   `~/.gemini/oauth_creds.json` or an API key variable exists; Orin never reads or keeps what they contain.
-- Orin sends no telemetry. Its network use is `npx` fetching a missing adapter, and a daily update check against
-  GitHub and GitLab, which you can turn off in **Settings › Updates**, plus the Orin account's requests once you
+- Orin sends no telemetry. Its network use is `npx` fetching a missing adapter, and an update check against
+  GitHub and GitLab at each start and each hour, which you can turn off in **Settings › Updates**, plus the Orin account's requests once you
   sign in to one. Neither the adapter fetch nor the update check sends any personal
   data: the update check sends only the request and `User-Agent: Orin/<version>`. What an agent sends to its vendor is
   governed by that agent and its vendor.

@@ -1,25 +1,24 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.922388
-//+ Revised: 	2026/11/24 07:50:33.442642
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.922388
++ Revised: 	2026/12/27 02:22:18.369574
+*/
 
 //! The person's choices about updates: automatic checks, skipping a version, hiding the banner.
 
-use super::{CheckKind, UpdateBar, next_check_delay, now};
+use super::{CheckKind, FIRST_CHECK, UpdateBar};
 use crate::shared::SharedAccess;
 use gpui::Context;
 use orin_update::check::UpdateStatus;
 
 impl UpdateBar {
     pub fn toggle_update_checks(&mut self, cx: &mut Context<Self>) {
-        let delay = self.edit_settings(cx, |settings| {
+        self.edit_settings(cx, |settings| {
             let updates = &mut settings.updates;
             updates.check_automatically = !updates.check_automatically;
-            next_check_delay(updates.last_check, now())
         });
         // Turning checks off ends the wait for the next one.
-        self.schedule_update_check(delay, cx);
+        self.schedule_update_check(FIRST_CHECK, cx);
         cx.notify();
     }
 

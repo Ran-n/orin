@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:46.808261
-+ Revised: 	2026/12/02 16:35:33.957968
++ Revised: 	2026/12/27 02:22:18.593835
 */
 
 //! Building the workspace for a new window and starting what runs beside it.
@@ -15,7 +15,7 @@ use crate::{
     orin_account::OrinAccount,
     shared::SharedAccess,
     theme,
-    update_actions::{UpdateBar, UpdateBarEvent, next_check_delay, now},
+    update_actions::{FIRST_CHECK, UpdateBar, UpdateBarEvent},
 };
 use gpui::{App, Context, Window};
 use orin_account::preferences::Window as LayoutWindow;
@@ -34,9 +34,12 @@ impl Workspace {
     pub fn new(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let opened = startup.options.project.clone();
         let project = opened.or_else(|| startup.settings.project.clone());
-        let chat = startup.options.chat;
+        let (chat, newer_data) = (startup.options.chat, startup.newer_data);
         let mut workspace = Self::idle(startup, window, cx);
         workspace.initialize(window, cx);
+        if newer_data {
+            workspace.update_bar.update(cx, UpdateBar::newer_data_met);
+        }
         workspace.prepare_chats(cx);
         if chat {
             workspace.chat_at_start(window);
@@ -91,9 +94,8 @@ impl Workspace {
         if self.test_driver {
             self.start_test_driver(cx);
         }
-        let delay = next_check_delay(self.settings(cx).updates.last_check, now());
         self.update_bar
-            .update(cx, |bar, cx| bar.schedule_update_check(delay, cx));
+            .update(cx, |bar, cx| bar.schedule_update_check(FIRST_CHECK, cx));
         Self::shut_down_on_close(window, cx);
         Self::shut_down_on_session_end(window, cx);
         Self::start_ticking(window, cx);

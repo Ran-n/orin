@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/24 15:52:02.145901
++ Revised: 	2026/12/27 02:22:18.677552
 -->
 
 
@@ -299,9 +299,12 @@ forge can't hide a release.
   such as a rate limit, or unparsable JSON) is ignored while the other answers; 10 s to connect, 30 s in total, HTTPS only, and only
   `Accept` and `User-Agent: Orin/<version>` are sent. A release is offered when it is newer, has this target's binary,
   `.b3` and `.minisig`, and is not a pre-release (unless a pre-release is running; GitHub's `releases/latest` skips releases marked
-  as pre-releases, so a pre-release build is mostly offered stable releases). The first automatic check runs 60 s after the
-  window opens, then 24 h after the last successful one (1 h after a failure); a failed automatic check only updates
-  Settings › Updates, while **Check now** also shows the error. Checks run on their own thread and are abandoned at quit.
+  as pre-releases, so a pre-release build is mostly offered stable releases). The first automatic check runs 2 s after the
+  window opens, however recent the last one was, then 1 h after each answer and 15 min after a failure or a release with no
+  build for this system yet, the time the computer slept included; a failed automatic check only updates
+  Settings › Updates, while **Check now** also shows the error. A settings file or account preferences written by a newer
+  Orin bring a check at once, whatever the setting and with a skipped version offered too, and after 1, 2, 4… minutes (an
+  hour at most) while no source answers, since only an update can read them. Checks run on their own thread and are abandoned at quit.
 - **Signature:** a `.minisig` is a [minisign](https://jedisct1.github.io/minisign/) signature file. It holds an
   Ed25519 signature over the asset's BLAKE2b-512 hash, and a second one over that signature and the trusted comment
   `orin-release-v2 version:<version> file:<asset> blake3:<hash>`. Two public keys are compiled into Orin (`update::signature::RELEASE_KEYS`) and either one's signature is accepted:
@@ -398,7 +401,7 @@ statement starts with `orin-release-v1` and a line break.
   signature check and Settings › Updates shows the error, rather than falling back to the other forge's release.
 - GitLab must carry every asset, `.b3`, `.minisig` and `.sig` of a release, because the check asks it too; the `dbp` release flow
   attaches the GitHub assets to GitLab.
-- Orin's network use grows from `npx` alone to include the daily check, which can be turned off.
+- Orin's network use grows from `npx` alone to include the update check at each start and each hour, which can be turned off.
 - Debug builds accept `ORIN_RELEASE_TARGET`, `ORIN_UPDATE_SOURCES`, `ORIN_UPDATE_KEY`, `ORIN_UPDATE_DIR` and `ORIN_UPDATE_REGISTRATION` at run time, so rendered tests
   exercise the whole path against a local server; release builds ignore them.
 
@@ -829,7 +832,7 @@ The first implementation settled several areas in code. They can still be revisi
 | 3 | Workspace behavior | Three layouts chosen in Settings › Layout ([ADR-011](#adr-011-three-selectable-layouts)): Supervisor (agents, conversation, review and open documents side by side, each a region of its own) and Workbench (an Explorer, Source Control, editor tabs in up to two groups, an agent column or conversation tabs, a terminal column) and Mission control (an All agents grid of live tiles that answer permission requests, and a tab per opened agent); in each the terminal docks at the bottom or as a column, regions hide, resize and reorder, each layout keeps its own sizes and options, and all of it is remembered; a Settings page with four themes, interface and code fonts, text size, and agent sign-ins ([ADR-007](#adr-007-settings-page-and-agent-accounts)); Welcome page with recent folders, accounts menu, syntax highlighting (in the background), and a VS Code-style Markdown preview ([ADR-008](#adr-008-vs-code-style-first-run-and-agents-ready-from-the-start)); folder picker, lazy explorer with file watching, 1 MiB viewing limit, File / Unstaged / Staged views, editor with undo, redo, and conflict protection | Diff size limits beyond the file limit; ellipsis for long names outside the agent rows and tiles (GPUI 0.2.2 clips them; `theme::ellipsized` is the way round it) |
 | 4 | Terminal | `portable-pty` with a `vt100` screen model (0.18: 0.15.2 overflowed once the scrollback offset passed the screen's row count, and 0.18 bounds it to the history held, so the full 1,000-line history stays reachable with no fork or different crate; Orin also clamps the offset itself. Its `vte` 0.15 drops the text after a character split across two reads when an invalid byte follows, so `crates/model/terminal/src/screen/split_character.rs` holds a cut-off character back until the rest arrives); the shell starts with the project and goes on while another project is shown; its whole process tree is stopped on close (on Windows the shell joins its job just after it starts, since `portable-pty` starts it running, so a program it launches in those first moments isn't stopped with it) | Multiple terminals |
 | 5 | Data and settings | JSON settings (schema version 3; versions 1 and 2 are upgraded) in the per-user configuration folder, saved atomically; damaged files are preserved, never overwritten; the optional Orin account's username is kept there, its token in the system's credential store ([ADR-013](#adr-013-an-optional-orin-account)) | Migrations for future schema versions |
-| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and a daily update check against GitHub and GitLab, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
+| 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and an update check against GitHub and GitLab at each start and each hour, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |
 | 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. Signed in to the Orin account (against the stand-in, after its start-up check) the same idle limits hold: idle private bytes 113.0 MiB (112.7 MiB signed out in the same session) and idle CPU 0.31% to 1.25% of one core against limits of 1.44% to 1.65% over three runs; measured 2026-11-30. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
 | 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows, Linux and macOS, each with its own images; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Other locales and themes, operating-system code signing, and rollback |

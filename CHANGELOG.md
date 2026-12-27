@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/25 11:46:59.930916
++ Revised: 	2026/12/27 02:22:18.082849
 -->
 
 
@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Orin looks for a new version 2 s after every start and each hour while it is open, and 15 minutes after a check that failed; until now it could take a day
+- A settings file or account preferences written by a newer Orin make it look for an update at once, whatever the setting, and offer a version you skipped too
 - Git status is read in less time on a busy computer: two of the three Git commands it takes now run at the same time
 - The checks are one script, `packaging/ci.sh`, run on the PC before each push; GitHub runs it on Windows, Linux and macOS only for pull requests and by hand, and on Linux and macOS for releases
 - Updated `serde` to 1.0.230 and `pin-project-lite` to 0.2.19, because the versions used before were withdrawn from crates.io

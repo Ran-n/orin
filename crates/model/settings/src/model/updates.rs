@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.191778
-//+ Revised: 	2026/11/16 12:25:48.191778
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.191778
++ Revised: 	2026/12/27 02:22:18.183536
+*/
 
 //! What the update check remembers between runs.
 
@@ -15,9 +15,10 @@ pub(super) const MAX_VERSION_TEXT: usize = 64;
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Updates {
-    /// Check once a day without being asked; on by default.
+    /// Check at every start, and each hour while open, without being asked; on by default.
     pub check_automatically: bool,
-    /// When the last check succeeded, in seconds since the Unix epoch.
+    /// When the last check succeeded, in seconds since the Unix epoch: only shown, never a reason to
+    /// put the next one off.
     pub last_check: Option<u64>,
     /// A release the user chose to skip; newer ones are offered again.
     pub skipped_version: Option<String>,

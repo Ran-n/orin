@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:49:02.285464
-+ Revised: 	2026/12/02 16:35:31.286489
++ Revised: 	2026/12/27 02:22:18.254070
 */
 
 //! Settings › Updates: the checkbox that turns automatic checks on and off, and the words that
@@ -46,8 +46,8 @@ pub(super) fn automatic_checks_setting<T: 'static>(
     let checkbox = automatic_checkbox(state, controls, cx, toggle);
     checkbox_with_help(
         checkbox,
-        "Once a day, Orin asks GitHub and GitLab for its newest release. Nothing about you or \
-         your projects is sent. Off means Orin only checks when you press Check now.",
+        "At every start, and each hour while it is open, Orin asks GitHub and GitLab for its \
+         newest release. Nothing about you or your projects is sent. Off means Orin only checks when you press Check now.",
         Vec::new(),
     )
     .into_any_element()
