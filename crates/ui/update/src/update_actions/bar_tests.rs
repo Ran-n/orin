@@ -342,6 +342,19 @@ fn component_a_newer_orins_data_brings_back_a_skipped_version(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn component_a_newer_orins_data_brings_back_a_hidden_offer(cx: &mut TestAppContext) {
+    let (bar, _, _) = bar(cx);
+    bar.update(cx, |bar, cx| {
+        bar.update_checked(automatic(available("9.1.0"), 7), cx);
+        bar.dismiss_update(cx);
+        bar.newer_data_met(cx);
+    });
+    bar.read_with(cx, |bar, _| {
+        assert!(bar.visible(), "shown before a new check")
+    });
+}
+
+#[gpui::test]
 fn component_a_check_that_fails_over_newer_data_is_quiet_and_soon_made_again(
     cx: &mut TestAppContext,
 ) {

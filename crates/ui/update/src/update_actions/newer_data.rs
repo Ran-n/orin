@@ -29,6 +29,8 @@ impl UpdateBar {
         }
         tracing::info!(target: "orin::update", "Data of a newer Orin was met; checking for an update");
         self.state.newer_data = Some(NewerData::default());
+        // An offer hidden earlier is what the person needs now.
+        self.state.dismissed = false;
         self.schedule_update_check(Duration::ZERO, cx);
     }
 

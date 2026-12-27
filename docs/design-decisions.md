@@ -303,7 +303,7 @@ forge can't hide a release.
   window opens, however recent the last one was, then 1 h after each answer and 15 min after a failure or a release with no
   build for this system yet, the time the computer slept included; a failed automatic check only updates
   Settings › Updates, while **Check now** also shows the error. A settings file or account preferences written by a newer
-  Orin bring a check at once, whatever the setting and with a skipped version offered too, and after 1, 2, 4… minutes (an
+  Orin bring a check at once, whatever the setting and with a skipped or hidden version offered too, and after 1, 2, 4… minutes (an
   hour at most) while no source answers, since only an update can read them. Checks run on their own thread and are abandoned at quit.
 - **Signature:** a `.minisig` is a [minisign](https://jedisct1.github.io/minisign/) signature file. It holds an
   Ed25519 signature over the asset's BLAKE2b-512 hash, and a second one over that signature and the trusted comment
