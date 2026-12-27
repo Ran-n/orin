@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 00:33:48.634785
-+ Revised: 	2026/12/27 04:09:33.904768
++ Revised: 	2026/12/27 11:13:54.287425
 */
 
 //! Orin's window: the shell that builds every component, places them in the chosen layout, and
@@ -13,6 +13,8 @@ mod driver;
 mod event_handling;
 mod launch;
 mod layout;
+#[cfg(target_os = "macos")]
+mod mac_window;
 mod menus;
 mod options;
 mod placement;

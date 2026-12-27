@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:42.701798
-+ Revised: 	2026/12/27 04:09:31.911195
++ Revised: 	2026/12/27 11:27:26.318090
 */
 
 //! Starting the application: settings, the shortcuts (defaults with the user's changes), and
@@ -77,8 +77,7 @@ fn prepare(options: LaunchOptions) -> Result<Startup, StartFailure> {
     };
     let tools = tool_path(&settings.tool_directories, discovery);
     let providers = providers::probe_all_in(tools.as_deref());
-    // Before GPUI creates its first window on this thread, so the window is never seen.
-    test_window::hide_if_asked(test_window::Runner::from(options.test_driver));
+    set_up_windows(test_window::Runner::from(options.test_driver));
     Ok(Startup {
         options,
         store,
@@ -89,6 +88,15 @@ fn prepare(options: LaunchOptions) -> Result<Startup, StartFailure> {
         newer_data: loaded.newer_data,
         error: loaded.unread,
     })
+}
+
+/// Settle how windows behave before GPUI creates the first one on this thread, so a test's is never seen.
+fn set_up_windows(runner: test_window::Runner) {
+    #[cfg(target_os = "macos")]
+    if let Err(error) = crate::mac_window::know_the_screen_from_the_start() {
+        tracing::error!(target: "orin::startup", %error, "Windows may be drawn at the wrong scale");
+    }
+    test_window::hide_if_asked(runner);
 }
 
 /// The models each engine offered when last read, for the model picker. Unreadable, it is logged

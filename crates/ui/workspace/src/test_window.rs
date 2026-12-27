@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/15 21:28:18.343453
-+ Revised: 	2026/12/25 02:16:09.258122
++ Revised: 	2026/12/27 11:13:45.854056
 */
 
 //! Keeps the window of a `--test-driver` run off the user's screen.
@@ -157,10 +157,10 @@ mod platform {
 /// use would, although nobody sees it and the keyboard stays with whoever is at the machine.
 #[cfg(target_os = "macos")]
 mod platform {
+    use crate::mac_window::answer;
     use cocoa::{base::id, foundation::NSRect};
     use objc::{
-        class, msg_send,
-        runtime::{BOOL, Class, Imp, NO, Object, Sel, YES, class_addMethod},
+        runtime::{BOOL, Imp, Object, Sel, YES},
         sel, sel_impl,
     };
     use std::ffi::CStr;
@@ -170,8 +170,6 @@ mod platform {
         c"{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}@";
     /// `NSUInteger (id, SEL)`.
     const STATE_TYPES: &CStr = c"Q@:";
-    /// `NSScreen *(id, SEL)`.
-    const SCREEN_TYPES: &CStr = c"@@:";
     /// `BOOL (id, SEL)`.
     const KEY_TYPES: &CStr = c"B@:";
     /// AppKit's `NSWindowOcclusionStateVisible`.
@@ -187,12 +185,6 @@ mod platform {
         VISIBLE
     }
 
-    /// A window beside the screen may be on none, and GPUI then draws it at 200% whatever it began at.
-    extern "C" fn main_screen(_: &Object, _: Sel) -> id {
-        // SAFETY: a class method of AppKit's, on the main thread, where windows are asked.
-        unsafe { msg_send![class!(NSScreen), mainScreen] }
-    }
-
     /// GPUI only tells a field that it lost the keyboard in the window that has it.
     extern "C" fn has_keyboard(_: &Object, _: Sel) -> BOOL {
         YES
@@ -201,41 +193,20 @@ mod platform {
     pub fn hide_windows_of_this_thread() -> Result<(), String> {
         let frame: extern "C" fn(&Object, Sel, NSRect, id) -> NSRect = as_asked;
         let state: extern "C" fn(&Object, Sel) -> u64 = visible;
-        let screen: extern "C" fn(&Object, Sel) -> id = main_screen;
         let key: extern "C" fn(&Object, Sel) -> BOOL = has_keyboard;
         // SAFETY: each function has the signature of the method it stands in for.
-        let (frame, state, screen, key) = unsafe {
+        let (frame, state, key) = unsafe {
             (
                 std::mem::transmute::<extern "C" fn(&Object, Sel, NSRect, id) -> NSRect, Imp>(
                     frame,
                 ),
                 std::mem::transmute::<extern "C" fn(&Object, Sel) -> u64, Imp>(state),
-                std::mem::transmute::<extern "C" fn(&Object, Sel) -> id, Imp>(screen),
                 std::mem::transmute::<extern "C" fn(&Object, Sel) -> BOOL, Imp>(key),
             )
         };
-        replace(sel!(constrainFrameRect:toScreen:), frame, FRAME_TYPES)?;
-        replace(sel!(occlusionState), state, STATE_TYPES)?;
-        replace(sel!(screen), screen, SCREEN_TYPES)?;
-        replace(sel!(isKeyWindow), key, KEY_TYPES)
-    }
-
-    /// Have GPUI's windows answer `method`, which they have from `NSWindow`, with `answer`.
-    fn replace(method: Sel, answer: Imp, types: &CStr) -> Result<(), String> {
-        let class = Class::get("GPUIWindow").ok_or("GPUI has no window class")?;
-        // SAFETY: a registered class, a function of the method's own signature, before any window.
-        let added = unsafe {
-            class_addMethod(
-                (class as *const Class).cast_mut(),
-                method,
-                answer,
-                types.as_ptr(),
-            )
-        };
-        if added == NO {
-            return Err(format!("GPUI's window has its own {method:?}"));
-        }
-        Ok(())
+        answer(sel!(constrainFrameRect:toScreen:), frame, FRAME_TYPES)?;
+        answer(sel!(occlusionState), state, STATE_TYPES)?;
+        answer(sel!(isKeyWindow), key, KEY_TYPES)
     }
 }
 

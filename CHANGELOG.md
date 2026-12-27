@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/27 08:32:00.827419
++ Revised: 	2026/12/27 11:27:41.862420
 -->
 
 
@@ -12,6 +12,10 @@ All notable changes to Orin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed Orin's page drawn at half its size, in a corner of the window, on a Mac whose screen isn't a Retina one: a window now knows its screen's scale before it is shown
 
 ## [0.7.0] - 2026-12-27
 
