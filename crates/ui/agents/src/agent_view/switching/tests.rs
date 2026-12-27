@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:52.107854
-+ Revised: 	2026/12/02 16:35:29.387309
++ Revised: 	2026/12/27 04:04:02.813094
 */
 
 //! The conversation while it moves to another engine: what is written waits in the queue, the
@@ -64,7 +64,7 @@ fn component_what_is_written_while_moving_waits_in_the_queue(cx: &mut TestAppCon
         assert_eq!(view.switching_to(), Some(&gpt()));
     });
     let placeholder = view.read_with(cx, |view, cx| view.composer.read(cx).placeholder);
-    assert_eq!(placeholder, crate::agent_view::status::DRAFT_PLACEHOLDER);
+    assert_eq!(placeholder, crate::texts::message_box::draft_enter());
 }
 
 #[gpui::test]

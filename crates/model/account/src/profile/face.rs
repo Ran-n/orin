@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 01:52:42.189016
-//+ Revised: 	2026/11/30 03:59:38.455981
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 01:52:42.189016
++ Revised: 	2026/12/27 03:49:33.711022
+*/
 
 //! What stands for the account without a picture: the display name's first letter, on a colour
 //! chosen by a hash of the username, so every computer draws the same one.
 
+use crate::texts::fields as texts;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// The longest display name the service takes, in characters after trimming.
@@ -17,9 +18,9 @@ pub const MAX_DISPLAY_NAME: usize = 40;
 pub fn display_name_problem(name: &str) -> Option<&'static str> {
     let name = name.trim();
     if name.chars().any(char::is_control) {
-        return Some("No control characters");
+        return Some(texts::display_name_control());
     }
-    (name.chars().count() > MAX_DISPLAY_NAME).then_some("At most 40 characters")
+    (name.chars().count() > MAX_DISPLAY_NAME).then(texts::display_name_long)
 }
 
 /// The name a field's text sends: trimmed, and `None` when empty.

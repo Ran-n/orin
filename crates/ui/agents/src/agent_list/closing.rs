@@ -1,16 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.329058
-+ Revised: 	2026/12/23 17:25:50.827014
++ Revised: 	2026/12/27 04:03:58.446350
 */
 
 //! Closing a session: it leaves the list and stops on a worker, unless it holds an unsent message.
 //! A chat's folder is deleted once its engine has ended, and its window goes.
 
-use super::{
-    AgentList, AgentListEvent, AgentTab,
-    session_work::{UNSENT_DRAFT, end_session},
-};
+use super::{AgentList, AgentListEvent, AgentTab, session_work::end_session};
 use crate::{events::Event, shared::SharedAccess};
 use gpui::Context;
 use orin_agents::AgentSession;
@@ -54,7 +51,7 @@ impl AgentList {
         };
         // Closing would drop the message with the session.
         if tab.view.read(cx).has_draft(cx) {
-            self.fail(UNSENT_DRAFT, cx);
+            self.fail(crate::texts::sessions::unsent_draft(), cx);
             return;
         }
         if !self.end_in_background(Ending::of(tab), cx) {
@@ -80,7 +77,8 @@ impl AgentList {
         let sender = self.sender.clone();
         self.submit(
             move || {
-                let ended = end_session(&ending.sessions, ending.chat.as_deref());
+                let ended = end_session(&ending.sessions, ending.chat.as_deref())
+                    .map_err(|left| left.sentence().to_owned());
                 if sender.send(Event::Stopped(ended)).is_err() {
                     tracing::debug!("Workspace closed during agent stop");
                 }

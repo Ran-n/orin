@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:20.918026
-+ Revised: 	2026/12/02 16:35:24.174978
++ Revised: 	2026/12/27 03:43:36.538159
 */
 
 //! ACP v1 sessions: structured conversations over owned local subprocesses.
@@ -39,18 +39,20 @@ mod summary;
 #[cfg(test)]
 mod tests;
 mod text;
+mod texts;
 mod tool_status;
 mod transport;
 mod updates;
+mod words;
 
 pub use activity::{ActivityLine, CallState};
-pub use agent_launch::{Launch, NO_SUCH_PROGRAM};
+pub use agent_launch::Launch;
 pub use attachments::{AttachError, ImageAttachment};
 pub use engine_switch::{EngineSwitch, ModelPick, SwitchStep};
 pub use mentions::{EmbeddedText, ResourceLink};
 pub use model::{
     AgentMessage, AgentSnapshot, AgentStatus, AuthMethod, AvailableCommand, ContextUsage, Cost,
-    MessageRole, PendingPermission, PermissionOption, PlanEntry, ToolCall, ToolDiff,
+    FailureCause, MessageRole, PendingPermission, PermissionOption, PlanEntry, ToolCall, ToolDiff,
 };
 pub use model_cache::ModelCache;
 pub use model_probe::{ModelProbe, ProbeCommand, ProbeSessions};
@@ -61,3 +63,4 @@ pub use reopen::{REOPEN_FAILED, Reopen, Start};
 pub use session::AgentSession;
 pub use summary::{AgentGroup, TASK_TITLE_LENGTH};
 pub use tool_status::STOPPED;
+pub use words::{Words, full_sentence, sentence};

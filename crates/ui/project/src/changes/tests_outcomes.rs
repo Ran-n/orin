@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 05:00:34.018032
-//+ Revised: 	2026/11/26 19:08:25.349668
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 05:00:34.018032
++ Revised: 	2026/12/27 04:09:30.888667
+*/
 
 //! The Changes tab's outcomes as a component: the errors said in plain words, an unreadable Git,
 //! the count badge, and a closed session's forgotten choice.
 
 use super::tests::{agent, changed, view};
-use crate::project_model::GitAnswer;
+use crate::{project_model::GitAnswer, sentence::Sentence};
 use gpui::TestAppContext;
 use orin_project::ProjectError;
 use std::path::PathBuf;
@@ -19,9 +19,9 @@ fn regression_errors_are_said_in_plain_words(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| {
         let failure = || ProjectError::Git("fatal: bad object HEAD".into());
         view.stats_loaded(Err(failure()), cx);
-        assert!(!view.error.as_deref().unwrap().contains("fatal"));
+        assert!(!view.error.unwrap().text().contains("fatal"));
         view.diff_loaded(Err(failure()), cx);
-        assert!(!view.error.as_deref().unwrap().contains("fatal"));
+        assert!(!view.error.unwrap().text().contains("fatal"));
     });
 }
 
@@ -35,7 +35,7 @@ fn regression_an_unreadable_git_is_said_not_taken_for_no_repository(cx: &mut Tes
     view.update(cx, |view, cx| {
         view.set_agent(Some(agent(id, &["a.rs"])), cx);
         assert!(!view.is_git());
-        let error = view.error.clone().unwrap_or_default();
+        let error = view.error.map(Sentence::text).unwrap_or_default();
         assert!(error.contains("Git couldn't be read"), "{error}");
         assert!(view.diff_text.is_empty() && view.files.is_empty());
     });
@@ -49,7 +49,7 @@ fn regression_a_git_read_no_worker_took_is_not_called_unreadable(cx: &mut TestAp
     let id = view.entity_id();
     view.update(cx, |view, cx| {
         view.set_agent(Some(agent(id, &["a.rs"])), cx);
-        let error = view.error.clone().unwrap_or_default();
+        let error = view.error.map(Sentence::text).unwrap_or_default();
         assert!(error.contains("Refresh the project"), "{error}");
         assert!(!error.contains("Git couldn't be read"), "{error}");
     });

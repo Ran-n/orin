@@ -1,22 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:01.011809
-+ Revised: 	2026/12/02 16:35:26.456750
++ Revised: 	2026/12/27 04:09:26.479530
 */
 
 //! The section around every state: its heading, the card's box, the rows the card is made of
 //! (each split from the one above by a hairline), and the sentence about the last request.
 
-use crate::{orin_account::OrinAccount, theme, widgets::section_heading};
+use crate::{orin_account::OrinAccount, texts::card as texts, theme, widgets::section_heading};
 use gpui::{AnyElement, Div, FontWeight, SharedString, Stateful, div, prelude::*, rgb};
 use orin_account::{AccountError, Notice, Phase};
 
 /// The card's id, which the test driver measures.
 pub const CARD: &str = "orin-account-card";
-
-/// What the Orin account heading says under its name.
-const ABOUT: &str =
-    "Optional. It carries your profile and preferences to every computer you sign in on.";
 
 /// The card's box: bordered and filled like the agents' list, its rows in a column.
 pub fn card() -> Stateful<Div> {
@@ -33,7 +29,7 @@ pub fn card() -> Stateful<Div> {
 
 /// "Orin account" and what it is for, above the card.
 pub fn heading() -> Div {
-    section_heading("Orin account", ABOUT, None)
+    section_heading(texts::heading(), texts::about(), None)
 }
 
 /// The card's `parts`, each a row with the card's padding, every one after the first split from

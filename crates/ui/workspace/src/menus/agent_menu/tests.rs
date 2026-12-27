@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.488708
-+ Revised: 	2026/12/02 16:35:32.459716
++ Revised: 	2026/12/27 04:09:34.400164
 */
 
 //! The menu of + New agent: one Orin entry, New chat, and the way to set up agents, each greyed
@@ -72,7 +72,7 @@ fn unit_the_menu_offers_orin_and_a_chat_then_the_way_to_set_up_agents(cx: &mut T
     let chat = entries[1].clone().expect("an entry");
     assert_eq!(
         (chat.0.as_str(), chat.1.as_str(), chat.3),
-        (super::NEW_CHAT_ID, super::NEW_CHAT, true)
+        (super::NEW_CHAT_ID, "New chat", true)
     );
     assert_eq!(entries[2], None, "a separator");
     let setup = entries[3].clone().expect("an entry");

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:08:36.863042
-+ Revised: 	2026/12/27 02:22:18.552885
++ Revised: 	2026/12/27 04:09:39.317952
 */
 
 //! The whole window drawn headlessly in each layout and option: every region builds and
@@ -21,6 +21,7 @@ pub(crate) mod folder;
 mod folders;
 mod groups;
 mod keyboard;
+mod language;
 mod leaving;
 mod mention;
 mod menus;

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.877444
-//+ Revised: 	2026/11/26 10:09:43.502586
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.877444
++ Revised: 	2026/12/27 04:17:42.101301
+*/
 
 //! The fixture release: its assets, checksums, signatures, and the server offering it.
 
@@ -62,7 +62,7 @@ pub(super) fn sig_text(secret: &str, bytes: &[u8]) -> String {
 }
 
 /// A server offering the next version, whose binary is `binary`.
-pub(super) fn release_server(binary: Vec<u8>) -> FixtureServer {
+pub fn release_server(binary: Vec<u8>) -> FixtureServer {
     let server = FixtureServer::start(vec![]);
     server.route("/github", Reply::ok(github_release(&server)));
     server.route("/gitlab", Reply::ok(gitlab_release(&server)));

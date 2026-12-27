@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 20:44:12.876543
-//+ Revised: 	2026/11/26 22:30:44.398684
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 20:44:12.876543
++ Revised: 	2026/12/27 03:40:23.811348
+*/
 
 //! What the banner says of the open file, taken back once that is over (a file no longer shown,
 //! edits undone, a refused read, a closed folder), and said again once what covered it is over.
 
 use super::fixture::{chosen, edit, missing, opened};
-use crate::project_errors::{EXTERNAL_CHANGE, project_error_message, save_error_message};
+use crate::project_errors::{EXTERNAL_CHANGE, project_error_message, save_error};
 use gpui::TestAppContext;
 use orin_project::ProjectError;
 
@@ -61,7 +61,7 @@ fn regression_a_reload_leaves_what_the_view_did_not_say(cx: &mut TestAppContext)
     opened.start_workers(cx);
     opened.code.update(cx, |code, cx| code.reload_editor(cx));
     opened.stop_workers(cx);
-    assert_eq!(opened.banner(cx).as_deref(), Some(EXTERNAL_CHANGE));
+    assert_eq!(opened.banner(cx).as_deref(), Some(EXTERNAL_CHANGE.text()));
 }
 
 #[gpui::test]
@@ -137,8 +137,8 @@ fn regression_a_failed_save_stays_said_until_a_reload_brings_the_text(cx: &mut T
     opened.start_workers(cx);
     opened.code.update(cx, |code, cx| code.reload_editor(cx));
     opened.stop_workers(cx);
-    let failed = save_error_message(&ProjectError::Binary);
-    assert_eq!(opened.banner(cx).as_deref(), Some(failed));
+    let failed = save_error(&ProjectError::Binary);
+    assert_eq!(opened.banner(cx).as_deref(), Some(failed.text()));
     let kept = opened
         .code
         .read_with(cx, |code, _| code.showing.failed_save);

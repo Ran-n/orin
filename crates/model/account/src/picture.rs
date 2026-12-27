@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 01:52:41.608381
-//+ Revised: 	2026/11/30 03:59:38.302884
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 01:52:41.608381
++ Revised: 	2026/12/27 03:49:33.646125
+*/
 
 //! The profile picture as the service takes it: a chosen PNG, JPEG or WebP of at most 20 MiB and
 //! 8,192 pixels a side, turned the way its EXIF says, cut to its centre square, resized to
@@ -14,6 +14,7 @@ mod encode;
 
 pub use cache::PictureCache;
 
+use crate::texts::profile as texts;
 use image::{
     DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage, imageops::FilterType,
 };
@@ -51,14 +52,12 @@ impl PictureError {
     /// What the card says.
     pub fn sentence(&self) -> &'static str {
         match self {
-            Self::FileTooLarge => "That file is over 20 MiB. Choose a smaller picture.",
-            Self::TooManyPixels => {
-                "That picture is over 8,192 pixels a side. Choose a smaller one."
-            }
-            Self::NotAPicture => "Choose a PNG, JPEG or WebP picture.",
-            Self::Damaged => "That picture is damaged or cut off. Choose another one.",
-            Self::Unreadable => "Orin couldn't read that file. Choose another one.",
-            Self::NotEncoded => "Orin couldn't prepare that picture. Try another one.",
+            Self::FileTooLarge => texts::file_too_large(),
+            Self::TooManyPixels => texts::too_many_pixels(),
+            Self::NotAPicture => texts::not_a_picture(),
+            Self::Damaged => texts::damaged(),
+            Self::Unreadable => texts::unreadable_file(),
+            Self::NotEncoded => texts::not_encoded(),
         }
     }
 

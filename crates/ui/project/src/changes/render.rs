@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.308915
-+ Revised: 	2026/12/02 16:35:29.927460
++ Revised: 	2026/12/27 04:09:30.396159
 */
 
 //! The Changes tab as drawn: a row per changed file (icon, name, folder, Git letter, line counts),
@@ -14,6 +14,7 @@ use crate::{
     file_icons::file_icon,
     selection::Selection,
     shared::SharedAccess,
+    texts::{changes as texts, files},
     theme,
     widgets::empty_hint,
 };
@@ -24,11 +25,6 @@ use gpui::{
 use orin_project::{FileStatus, LineChange};
 use std::path::{Path, PathBuf};
 
-const NO_AGENT: &str = "Select an agent to see the files it changed.";
-const NO_FILES: &str = "This agent hasn't changed any files.";
-const LOADING: &str = "Loading…";
-const ALL_OUTSIDE: &str = "The files this agent changed are outside this project.";
-const NO_CHANGES_LEFT: &str = "no changes left";
 const LIST_SHARE: f32 = 0.4;
 
 pub(super) fn slashed(path: &Path) -> String {
@@ -47,9 +43,11 @@ fn counts(change: Option<LineChange>) -> Div {
         Some(LineChange::Lines { added, removed }) => row
             .child(text(format!("+{added}"), colors.git.added))
             .child(text(format!("−{removed}"), colors.git.deleted)),
-        Some(LineChange::Binary) => row.child(text("binary".into(), colors.muted)),
-        Some(LineChange::Uncounted) => row.child(text("not counted".into(), colors.muted)),
-        None => row.child(text(NO_CHANGES_LEFT.into(), colors.muted)),
+        Some(LineChange::Binary) => row.child(text(texts::binary().into(), colors.muted)),
+        Some(LineChange::Uncounted) => {
+            row.child(text(texts::not_counted_row().into(), colors.muted))
+        }
+        None => row.child(text(texts::no_changes_left().into(), colors.muted)),
     }
 }
 
@@ -69,6 +67,7 @@ fn row_box(id: &str, selection: Selection) -> Stateful<Div> {
 
 impl Render for ChangesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.say_diff_again();
         let body = self.body(window, cx);
         match self.resolve_button(cx) {
             Some(button) => theme::column()
@@ -85,7 +84,7 @@ impl ChangesView {
     /// The list and the chosen file's diff, or why there is none.
     fn body(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         if self.listing.is_none() {
-            return empty_hint(NO_AGENT);
+            return empty_hint(texts::no_agent());
         }
         if self.files.is_empty() && self.error.is_none() {
             return empty_hint(self.empty_list_note(cx));
@@ -103,9 +102,9 @@ impl ChangesView {
     /// Why no file is listed.
     pub(super) fn empty_list_note(&self, cx: &App) -> &'static str {
         match self.counting {
-            _ if self.reported_count(cx) == 0 => NO_FILES,
-            Counting::Awaited => LOADING,
-            Counting::Done => ALL_OUTSIDE,
+            _ if self.reported_count(cx) == 0 => texts::no_files(),
+            Counting::Awaited => files::loading(),
+            Counting::Done => texts::all_outside(),
         }
     }
 

@@ -1,14 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:58.004669
-//+ Revised: 	2026/11/29 23:27:58.004669
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:58.004669
++ Revised: 	2026/12/27 03:49:33.579565
+*/
 
 //! What the card tells the user about the last request: a failure, one sentence per code, or why
 //! this computer is signed out now.
 
 use super::Call;
-use crate::error::{AccountError, Code};
+use crate::{
+    error::{AccountError, Code},
+    texts::errors as texts,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
@@ -30,9 +33,7 @@ impl Notice {
             } => wrong_credentials(*call).into(),
             Self::Failed { error, .. } => error.sentence(),
             Self::SignedOutElsewhere => Code::InvalidToken.sentence().into(),
-            Self::NotKept => {
-                "This computer's sign-in wasn't kept, so Orin is signed out. Your settings here stay as they are.".into()
-            }
+            Self::NotKept => texts::not_kept().into(),
         }
     }
 
@@ -49,8 +50,8 @@ impl Notice {
 /// What was wrong, in the words of what was asked.
 fn wrong_credentials(call: Call) -> &'static str {
     match call {
-        Call::Recover => "The username or recovery code is wrong.",
-        Call::ChangePassword | Call::DeleteAccount => "The password is wrong.",
+        Call::Recover => texts::wrong_recovery(),
+        Call::ChangePassword | Call::DeleteAccount => texts::wrong_password(),
         _ => Code::WrongCredentials.sentence(),
     }
 }

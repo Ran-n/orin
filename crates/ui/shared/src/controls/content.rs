@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:40.485803
-+ Revised: 	2026/12/02 16:35:30.402641
++ Revised: 	2026/12/27 03:52:11.142055
 */
 
 //! What a control shows: a label, an icon, or the two together.
@@ -98,6 +98,19 @@ impl<T: 'static> ControlSpec<'_, '_, T> {
             Width::Fit | Width::Fill => pair(label, glyph),
         };
         self.build(content, TEXT_PADDING, action)
+    }
+
+    /// A drop-down whose current value has a picture of its own, such as a language's flag.
+    pub fn picture_drop_down(
+        self,
+        picture: impl IntoElement,
+        label: impl Into<SharedString>,
+        action: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+    ) -> AnyElement {
+        let color = self.enabled_or_dimmed(theme::colors().muted);
+        let label = pair(picture, label.into());
+        let arrow = icon(Icon::ChevronDown, color);
+        self.build(pair(label, arrow), TEXT_PADDING, action)
     }
 
     /// An agent's logo in its brand colour, alone or before `label`.

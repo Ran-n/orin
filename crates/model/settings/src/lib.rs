@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.732235
-+ Revised: 	2026/12/27 02:22:18.150710
++ Revised: 	2026/12/27 03:49:34.408504
 */
 
 //! Versioned workspace preferences, separate from conversations and credentials.
 
 mod model;
 mod store;
+mod texts;
 
 pub use model::{
     AGENT_IDS, AccountSettings, AfterRestart, AgentChat, AgentLaunch, AgentsPlacement, Appearance,
@@ -18,13 +19,14 @@ pub use model::{
     MAX_KEYMAP_OVERRIDES, MAX_KEYS_PER_ACTION, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES,
     MAX_OPEN_PROJECTS, MAX_RECENT_PROJECTS, MAX_SCROLLED_FILES, MAX_SYNCED_DOCUMENT,
     MAX_TERMINAL_HEIGHT, MAX_TOOL_DIRECTORIES, MIN_TERMINAL_HEIGHT, MessageTimes, MissionLayout,
-    NOT_A_NAME, OpenPanels, OpenProject, PATH_REFUSED, Page, PinPrompt, Region, RegionId,
-    ReviewPane, ReviewTab, SCHEMA_VERSION, ScrolledFile, SendKey, SendScroll, SettingsSection,
-    SidebarView, SplitDirection, Squeeze, SupervisorLayout, TERMINAL_HEIGHT, TerminalDock,
-    TerminalState, Theme, Updates, ViewerMode, WidthLimits, WindowPlace, WorkbenchLayout,
-    WorkspaceSettings, name_problem,
+    OpenPanels, OpenProject, Page, PinPrompt, Region, RegionId, ReviewPane, ReviewTab,
+    SCHEMA_VERSION, ScrolledFile, SendKey, SendScroll, SettingsSection, SidebarView,
+    SplitDirection, Squeeze, SupervisorLayout, TERMINAL_HEIGHT, TerminalDock, TerminalState, Theme,
+    Updates, ViewerMode, WidthLimits, WindowPlace, WorkbenchLayout, WorkspaceSettings,
+    name_problem,
 };
 pub use store::{SettingsStore, StagedSave};
+pub use texts::values::value_text;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
@@ -34,6 +36,7 @@ pub enum SettingsError {
     Json(#[from] serde_json::Error),
     #[error("Workspace settings schema {0} is unsupported; the original file was preserved")]
     UnsupportedSchema(u32),
+    /// The value is named in English, for the log; [`value_text`] is what a notice calls it.
     #[error("Workspace settings contain an invalid value: {0}")]
     Invalid(&'static str),
     #[error("No user configuration directory is available")]

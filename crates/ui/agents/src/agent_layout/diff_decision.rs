@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.989934
-+ Revised: 	2026/12/02 16:35:27.066234
++ Revised: 	2026/12/27 04:03:55.645678
 */
 
 //! Accept and Reject under one finished change's diff, the question Reject asks, and what the
@@ -16,16 +16,10 @@ use crate::{
         undo::{ChangeKey, Mark},
     },
     controls::{Availability, ControlSpec, Emphasis},
+    texts::changes as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, StrikethroughStyle, Styled, div, prelude::*, px, rgb};
-
-const ACCEPT: &str = "Keep this change";
-const REJECT: &str = "Undo just this change";
-pub const ASK: &str = "Undo this change?";
-const UNDOING: &str = "Undoing…";
-pub const ACCEPTED: &str = "Accepted";
-pub const REJECTED: &str = "Rejected";
 
 impl AgentView {
     /// The row under the change `at`: only once its call has finished, so its edit is written.
@@ -36,11 +30,15 @@ impl AgentView {
         let key = at.key();
         let row = decision_row();
         let row = match self.change_mark(&key) {
-            Some(Mark::Accepted) => row.child(quiet(ACCEPTED)),
-            Some(Mark::Rejected) => row.child(quiet(REJECTED)),
-            Some(Mark::Busy) => row.child(quiet(UNDOING)),
+            Some(Mark::Accepted) => row.child(quiet(texts::accepted())),
+            Some(Mark::Rejected) => row.child(quiet(texts::rejected())),
+            Some(Mark::Busy) => row.child(quiet(texts::undoing())),
             Some(Mark::Asking) => row
-                .child(div().text_color(rgb(theme::colors().text)).child(ASK))
+                .child(
+                    div()
+                        .text_color(rgb(theme::colors().text))
+                        .child(texts::undo_question()),
+                )
                 .child(self.undo_button(key.clone(), cx))
                 .child(self.cancel_button(key, cx)),
             Some(Mark::Note(note)) => self.choices(row, key, cx).child(
@@ -62,8 +60,8 @@ impl AgentView {
     fn accept_button(&self, key: ChangeKey, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new(control_id("accept", &key), &self.controls, cx)
             .single_press()
-            .tooltip(ACCEPT)
-            .text("Accept", move |view, _, cx| {
+            .tooltip(texts::about_accept())
+            .text(texts::accept(), move |view, _, cx| {
                 view.accept_change(key.clone(), cx)
             })
     }
@@ -73,8 +71,8 @@ impl AgentView {
         ControlSpec::new(control_id("reject", &key), &self.controls, cx)
             .enabled(Availability::from(refusal.is_none()))
             .single_press()
-            .tooltip(refusal.unwrap_or(REJECT))
-            .text("Reject", move |view, _, cx| {
+            .tooltip(refusal.unwrap_or_else(texts::about_reject))
+            .text(texts::reject(), move |view, _, cx| {
                 view.ask_reject(key.clone(), cx)
             })
     }
@@ -83,14 +81,16 @@ impl AgentView {
         ControlSpec::new(control_id("undo", &key), &self.controls, cx)
             .emphasis(Emphasis::Danger)
             .single_press()
-            .text("Undo", move |view, _, cx| {
+            .text(texts::undo(), move |view, _, cx| {
                 view.confirm_reject(key.clone(), cx)
             })
     }
 
     fn cancel_button(&self, key: ChangeKey, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new(control_id("cancel", &key), &self.controls, cx)
-            .text("Cancel", move |view, _, cx| view.cancel_reject(&key, cx))
+            .text(orin_i18n::common::cancel(), move |view, _, cx| {
+                view.cancel_reject(&key, cx)
+            })
     }
 
     /// Whether the change `at` was undone, so its diff is drawn struck through.

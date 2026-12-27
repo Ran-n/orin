@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 16:03:00.110755
-//+ Revised: 	2026/11/26 16:19:25.288933
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 16:03:00.110755
++ Revised: 	2026/12/27 03:40:27.650711
+*/
 
 //! The shell work done off the UI thread (starting, stopping, asking whether it is busy), and
 //! what the panel says when a command can't be typed.
 
+use crate::texts;
 use orin_process::{outcome, own_thread};
 use orin_terminal::Session;
 use std::{
@@ -18,7 +19,6 @@ use std::{
 /// The size a shell starts at, before its pane is measured.
 const START_ROWS: u16 = 24;
 const START_COLUMNS: u16 = 80;
-const STOP_FAILED: &str = "The shell could not stop cleanly. Close Orin before starting more work.";
 /// The thread that stops a shell nothing shows any more.
 const STOPPER_THREAD: &str = "orin-shell-stop";
 
@@ -30,7 +30,7 @@ pub(super) fn stop_session(session: &Mutex<Session>) -> Result<(), String> {
         .flatten()
         .map_err(|error: anyhow::Error| {
             tracing::error!(%error, "Shell stop failed");
-            STOP_FAILED.into()
+            texts::stop_failed().into()
         })
 }
 
@@ -40,8 +40,9 @@ pub(super) fn stop_session(session: &Mutex<Session>) -> Result<(), String> {
 /// drop would, but a failure is reported and the shell doesn't outlive its terminal.
 pub(super) fn stop_in_background(session: Arc<Mutex<Session>>) {
     let stopping = move || {
-        if let Err(message) = stop_session(&session) {
-            tracing::error!(target: "orin::terminal", message, "a replaced shell could not be stopped");
+        // Why is in the log already.
+        if stop_session(&session).is_err() {
+            tracing::error!(target: "orin::terminal", "a replaced shell could not be stopped");
         }
     };
     own_thread::run_on_own_thread(STOPPER_THREAD, stopping);
@@ -60,14 +61,10 @@ pub(super) fn not_typed_because(idle: anyhow::Result<bool>, line: &str) -> Optio
     let line = line.trim_end();
     match idle {
         Ok(true) => None,
-        Ok(false) => Some(format!(
-            "The terminal is running a program. Run {line} there once it ends."
-        )),
+        Ok(false) => Some(texts::running_a_program(line)),
         Err(error) => {
             tracing::warn!(target: "orin::terminal", %error, "whether the shell is busy is unknown");
-            Some(format!(
-                "Orin couldn't tell whether the terminal is running a program, so it typed nothing. Run {line} there yourself."
-            ))
+            Some(texts::busy_unknown(line))
         }
     }
 }
@@ -81,6 +78,5 @@ pub(super) fn spawn_shell(root: &Path, tools: Option<&OsStr>) -> anyhow::Result<
 
 /// What to do with `line`, asked for while the shell still starts for another command.
 pub(super) fn starting_for_another(line: &str) -> String {
-    let line = line.trim_end();
-    format!("The terminal is starting for another command. Run {line} there once that one ends.")
+    texts::starting_for_another(line.trim_end())
 }

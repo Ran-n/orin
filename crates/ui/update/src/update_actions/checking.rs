@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:45.960230
-+ Revised: 	2026/12/27 02:22:18.330132
++ Revised: 	2026/12/27 04:09:38.961942
 */
 
 //! Checking for a newer release: on a timer, on request, and what the answer changes.
@@ -10,11 +10,14 @@ use super::{AutomaticChecks, CHECK_INTERVAL, RETRY_INTERVAL, UpdateBar, clock, n
 use crate::{
     events::{Event, EventSender},
     shared::SharedAccess,
+    texts::messages as texts,
 };
 use gpui::{App, AsyncApp, Context};
+use orin_i18n::{Language, within};
 use orin_process::outcome;
 use orin_update::{
     check::{UpdateStatus, check},
+    release::UpdateError,
     source::{Timeouts, sources},
     target::{current_version, release_target},
 };
@@ -24,7 +27,6 @@ use std::time::{Duration, SystemTime};
 const CHECK_THREAD: &str = "orin-update";
 /// How often a wait looks whether the computer slept through the rest of it.
 const LOOK_AGAIN: Duration = Duration::from_secs(60);
-const CHECK_NOT_STARTED: &str = "Orin couldn't start checking for updates. Try again.";
 
 /// Why a check runs: asked for by hand with Check now, or on the timer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +93,8 @@ fn run_check(sender: &EventSender, kind: CheckKind, target: &str, skipped: Optio
 /// The check's answer, or a failure saying it stopped when the check panicked.
 fn answered(work: impl FnOnce() -> UpdateStatus) -> UpdateStatus {
     outcome("update check", work).unwrap_or_else(|panicked| {
-        UpdateStatus::Failed(vec![("update check", panicked.to_string())])
+        let stopped = UpdateError::Io(panicked.to_string());
+        UpdateStatus::Failed(vec![("update check", stopped)])
     })
 }
 
@@ -179,7 +182,7 @@ impl UpdateBar {
         tracing::error!(target: "orin::update", %error, "Update check thread could not start");
         self.state.checking = false;
         if kind == CheckKind::Manual {
-            self.fail(CHECK_NOT_STARTED, cx);
+            self.fail(texts::check_not_started(), cx);
         }
         self.schedule_update_check(RETRY_INTERVAL, cx);
     }
@@ -205,15 +208,17 @@ impl UpdateBar {
 
     /// Log the check; a failure asked for by hand is also shown, a success is remembered.
     fn record_check(&mut self, checked: &CheckedUpdate, cx: &mut Context<Self>) {
-        let message = checked.status.message(&clock(checked.at, now()));
+        let message = || checked.status.message(&clock(checked.at, now()));
+        // The log is in English whatever the window speaks.
+        let logged = within(Language::English, message);
         if !checked.failed() {
             self.shared.as_mut(cx).settings.updates.last_check = Some(checked.at);
-            tracing::info!(target: "orin::update", status = %message, "Update check finished");
+            tracing::info!(target: "orin::update", status = %logged, "Update check finished");
             return;
         }
-        tracing::warn!(target: "orin::update", status = %message, "Update check failed");
+        tracing::warn!(target: "orin::update", status = %logged, "Update check failed");
         if checked.kind == CheckKind::Manual {
-            self.fail(message, cx);
+            self.fail(message(), cx);
         }
     }
 
@@ -259,7 +264,7 @@ mod tests {
     fn regression_a_panicking_check_answers_with_a_failure() {
         let status = answered(|| panic!("source parser broke"));
         assert!(
-            matches!(&status, UpdateStatus::Failed(reasons) if reasons[0].1.contains("stopped")),
+            matches!(&status, UpdateStatus::Failed(reasons) if reasons[0].1.to_string().contains("stopped")),
             "{status:?}"
         );
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 00:24:23.209057
-+ Revised: 	2026/12/10 00:24:48.173314
++ Revised: 	2026/12/27 03:49:34.773555
 */
 
 //! The Settings line for each answer a check can end with, and a source that panics.
@@ -9,9 +9,11 @@
 use super::{releases::release, sources, v};
 use crate::{
     check::{UpdateStatus, check},
+    error::NetworkFault,
     release::{Release, UpdateError},
     source::ReleaseSource,
 };
+use orin_i18n::{Language, within};
 
 #[test]
 fn unit_a_release_without_this_systems_build_says_so() {
@@ -62,10 +64,25 @@ fn regression_a_source_that_panics_fails_the_check_with_a_reason_instead_of_cras
     };
     assert_eq!(
         reasons,
-        &[("GitHub", "the check stopped unexpectedly".to_owned())]
+        &[("GitHub", UpdateError::Network(NetworkFault::Stopped))]
     );
     assert_eq!(
         status.message("14:02"),
         "Couldn't check for updates: GitHub: the check stopped unexpectedly."
     );
+}
+
+#[test]
+fn unit_a_failed_check_is_said_whole_in_the_language_in_use() {
+    let status = UpdateStatus::Failed(vec![
+        ("GitHub", UpdateError::Network(NetworkFault::HostNotFound)),
+        ("GitLab", UpdateError::Status(503)),
+    ]);
+    within(Language::Galician, || {
+        assert_eq!(
+            status.message("14:02"),
+            "Non se puideron buscar actualizacións: GitHub: non se atopou o servidor; \
+             GitLab: o servidor respondeu 503."
+        );
+    });
 }

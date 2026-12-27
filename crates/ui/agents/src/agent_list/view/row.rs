@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.570574
-+ Revised: 	2026/12/23 17:25:53.498109
++ Revised: 	2026/12/27 04:04:00.712493
 */
 
 //! One session's row: its status dot (pulsing while it works), its task and agent, one line on
@@ -16,6 +16,7 @@ use crate::{
     motion::reduce_motion,
     shared::SharedAccess,
     shell_data::{Menu, RenameSpot},
+    texts::sessions as texts,
     theme,
 };
 use gpui::{
@@ -214,9 +215,9 @@ impl AgentList {
             .get(row.index)
             .is_some_and(|tab| tab.view.read(cx).has_draft(cx));
         let tooltip = if draft {
-            "Send or clear the unsent message to close this session".to_owned()
+            texts::unsent_message().to_owned()
         } else {
-            format!("Close session ({})", status_label(status))
+            texts::close_session(status_label(status))
         };
         let control = ControlSpec::new(format!("close-agent-{}", row.index), &self.controls, cx)
             .enabled(!self.closing(cx) && !draft)

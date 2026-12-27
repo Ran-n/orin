@@ -1,15 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 20:44:12.940715
-//+ Revised: 	2026/11/26 22:18:26.047428
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 20:44:12.940715
++ Revised: 	2026/12/27 03:40:23.518907
+*/
 
 //! A change on disk under unsaved edits: said once, again when another message took its banner,
 //! and kept until the disk's text is taken (a reload, a save) or the editor goes.
 
 use super::ConflictOver;
 use crate::{
-    code_view::CodeView, editor::TextEditor, project_model::EXTERNAL_CHANGE, shared::SharedAccess,
+    code_view::CodeView, editor::TextEditor, project_model::EXTERNAL_CHANGE, sentence::Said,
+    shared::SharedAccess,
 };
 use gpui::{App, Context, Entity};
 use orin_project::FileContent;
@@ -45,9 +46,12 @@ impl CodeView {
             return true;
         };
         let unreadable = self.showing.unreadable.as_ref();
-        self.showing.failed_save == Some(shown)
-            || unreadable.is_some_and(|(_, message)| *message == shown)
-            || self.shows_failure(shown)
+        let ours = [
+            self.showing.failed_save,
+            unreadable.map(|(_, message)| *message),
+            self.failure(),
+        ];
+        ours.into_iter().flatten().any(|said| said.is(shown))
     }
 
     /// The editor holds unsaved edits under a change on disk.
@@ -135,7 +139,7 @@ impl CodeView {
     /// The banner stops saying the file changed under unsaved edits, if it does, and the other
     /// group hears that it may say its own again.
     pub(crate) fn conflict_banner_over(&mut self, cx: &mut Context<Self>) {
-        if self.error(cx) == Some(EXTERNAL_CHANGE) {
+        if self.error_is(EXTERNAL_CHANGE, cx) {
             self.clear_error(cx);
             cx.emit(ConflictOver);
         }

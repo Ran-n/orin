@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 17:28:12.158749
-+ Revised: 	2026/12/02 16:35:28.863935
++ Revised: 	2026/12/27 04:04:01.080664
 */
 
 //! Mission control's tiles: one live tile per agent showing what it is doing, so many agents can
@@ -21,6 +21,7 @@ pub use grid::{elapsed_label, grid_columns};
 use crate::{agent_list::model_name, agent_view::AgentView, controls::Controls};
 use gpui::{Context, Entity, EventEmitter, Subscription};
 use orin_agents::{ActivityLine, AgentStatus, PendingPermission};
+use orin_i18n::Language;
 use std::time::{Duration, Instant, SystemTime};
 
 /// The soonest a tile shows its agent's news after the last time it did.
@@ -28,11 +29,12 @@ const REFRESH: Duration = Duration::from_millis(100);
 /// How often a working agent's tile redraws to keep its turn time current.
 const CLOCK: Duration = Duration::from_secs(1);
 const ACTIVITY_LINES: usize = 4;
-const NO_TASK: &str = "No task yet";
 
 /// What a tile shows, copied from its agent.
 #[derive(Clone, Debug, PartialEq)]
 struct Shown {
+    /// The language its words were looked up in.
+    language: Language,
     /// "Opus 4.5": the model the session runs, once the engine has said.
     model: Option<String>,
     status: AgentStatus,
@@ -75,11 +77,14 @@ impl Shown {
             .flatten()
             .map(|error| error.lines().next().unwrap_or_default().to_owned());
         Self {
+            language: orin_i18n::current(),
             model: model_name(snapshot),
             status: snapshot.status,
             busy: snapshot.is_busy(),
             turn_started: snapshot.turn_started().filter(|_| snapshot.is_busy()),
-            title: snapshot.task_title().unwrap_or_else(|| NO_TASK.to_owned()),
+            title: snapshot
+                .task_title()
+                .unwrap_or_else(|| crate::texts::tiles::no_task().to_owned()),
             lines: snapshot.recent_activity(ACTIVITY_LINES),
             files: snapshot.changed_files.len(),
             permission: Asked::first_of(view),
@@ -138,6 +143,13 @@ impl AgentTile {
             self.refresh(cx);
         } else {
             self.refresh_after(wait, cx);
+        }
+    }
+
+    /// Say what is shown in the language in use, when another was chosen since it was copied.
+    fn follow_language(&mut self, cx: &Context<Self>) {
+        if self.shown.language != orin_i18n::current() {
+            self.shown = Shown::of(self.agent.read(cx));
         }
     }
 

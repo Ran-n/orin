@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:09:57.189502
-+ Revised: 	2026/12/02 16:35:24.318804
++ Revised: 	2026/12/27 03:43:36.716756
 */
 
 //! A quiet look at an engine's models: its adapter is started in a throwaway folder, asked to open
@@ -14,7 +14,10 @@ mod sessions;
 
 pub use sessions::ProbeSessions;
 
-use crate::{AgentSession, AgentSnapshot, AgentStatus, ConfigOption, Provider};
+use crate::{
+    AgentSession, AgentSnapshot, AgentStatus, ConfigOption, Provider, Words,
+    engine_switch::with_reason, texts::engines as texts,
+};
 use anyhow::{Context, Result, bail};
 use std::{
     path::Path,
@@ -58,7 +61,7 @@ impl ModelProbe {
         let folder = tempfile::Builder::new()
             .prefix("orin-model-probe-")
             .tempdir()
-            .context("The folder for a look at the models could not be made.")?;
+            .context(Words::new(texts::look_without_folder))?;
         let session = match command {
             ProbeCommand::Adapter(launch) => {
                 AgentSession::reopen_in_path(provider, folder.path(), &launch, crate::Start::New)
@@ -106,11 +109,8 @@ impl ModelProbe {
                 return Ok(models);
             }
             if Instant::now() >= deadline {
-                bail!(
-                    "{} didn't list its models within {} s.",
-                    self.provider.label(),
-                    limit.as_secs()
-                );
+                let (engine, seconds) = (self.provider.label(), limit.as_secs());
+                bail!(Words::new(move || texts::look_late(engine, seconds)));
             }
             thread::sleep(POLL);
         }
@@ -147,16 +147,16 @@ fn listed(snapshot: &AgentSnapshot) -> Result<Option<ConfigOption>> {
         return Ok(Some(models.clone()));
     }
     let label = snapshot.provider.label();
-    match snapshot.status {
-        AgentStatus::Starting => Ok(None),
-        AgentStatus::AuthRequired => bail!("{label} isn't signed in."),
-        AgentStatus::Failed => bail!(
-            "{label} ended before it listed its models: {}",
-            snapshot.error.as_deref().unwrap_or("no reason given")
-        ),
-        AgentStatus::Stopped => bail!("The look at {label}'s models was stopped."),
-        _ => bail!("{label} offers no choice of model."),
-    }
+    let words = match snapshot.status {
+        AgentStatus::Starting => return Ok(None),
+        AgentStatus::AuthRequired => Words::new(move || texts::look_signed_out(label)),
+        AgentStatus::Failed => with_reason(snapshot, |engine, reason| {
+            texts::look_failed(engine, reason)
+        }),
+        AgentStatus::Stopped => Words::new(move || texts::look_stopped(label)),
+        _ => Words::new(move || texts::no_models(label)),
+    };
+    Err(words.into())
 }
 
 /// Look at each engine's models at once, every look bounded by `limit`; each failure is logged.
@@ -208,10 +208,7 @@ fn joined(
 ) -> Result<ConfigOption> {
     joined.unwrap_or_else(|_| {
         tracing::error!(target: TARGET, provider = provider.label(), "model probe panicked");
-        bail!(
-            "The look at {}'s models stopped unexpectedly.",
-            provider.label()
-        )
+        bail!(Words::new(move || texts::look_panicked(provider.label())))
     })
 }
 

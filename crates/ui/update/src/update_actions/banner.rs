@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.784750
-//+ Revised: 	2026/11/26 15:30:45.852210
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.784750
++ Revised: 	2026/12/27 04:09:37.513909
+*/
 
 //! The update banner under the title bar: an offered release, its download, or the installed
 //! version waiting for a restart. Styled like the error banner, in the accent colours.
@@ -12,10 +12,12 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, Controls, Emphasis, icon},
     shared::SharedAccess,
+    texts::banner as texts,
     theme,
     widgets::{banner, banner_text},
 };
 use gpui::{AnyElement, Context, Window, div, prelude::*};
+use orin_i18n::common;
 use orin_update::check::UpdateStatus;
 use std::fmt::Display;
 
@@ -48,17 +50,18 @@ impl UpdateBar {
     }
 
     fn installed_parts(&self, version: &impl Display, cx: &Context<Self>) -> Vec<AnyElement> {
-        let starts = if self.state.relaunch_after_quit.is_some() {
-            "when you close Orin"
+        let message = if self.state.relaunch_after_quit.is_some() {
+            texts::installed_starts_on_close(version)
         } else {
-            "the next time you open Orin"
+            texts::installed_starts_next_time(version)
         };
         let restart = ControlSpec::new("update-restart", &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Primary)
-            .text("Restart now", |bar, _, cx| bar.restart_into_update(cx));
-        let message = format!("Orin {version} is installed. It starts {starts}.");
+            .text(texts::restart_now(), |bar, _, cx| {
+                bar.restart_into_update(cx)
+            });
         vec![banner_text(message), restart]
     }
 
@@ -67,12 +70,12 @@ impl UpdateBar {
         let skip = ControlSpec::new("update-skip", &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
-            .text("Skip this version", |bar, _, cx| bar.skip_update(cx));
+            .text(texts::skip(), |bar, _, cx| bar.skip_update(cx));
         let dismiss = ControlSpec::new("update-dismiss", &self.controls, cx)
             .single_press()
-            .tooltip("Hide until Orin starts again")
+            .tooltip(texts::hide())
             .icon(Icon::Close, |bar, _, cx| bar.dismiss_update(cx));
-        let message = banner_text(format!("Orin {version} is available."));
+        let message = banner_text(texts::available(version));
         vec![message, self.install_button(cx), skip, dismiss]
     }
 
@@ -136,8 +139,8 @@ where
     ControlSpec::new("update-cancel", button.controls, cx)
         .single_press()
         .enabled(button.state.cancel.possible() && !button.closing)
-        .tooltip("Stop the download; nothing is installed")
-        .text("Cancel", move |view, _, cx| cancel(view, cx))
+        .tooltip(texts::stop_download())
+        .text(common::cancel(), move |view, _, cx| cancel(view, cx))
 }
 
 /// **Update and restart**, enabled until an update is installed.
@@ -150,6 +153,6 @@ where
         .single_press()
         .enabled(button.state.installed.is_none() && !button.closing)
         .emphasis(Emphasis::Primary)
-        .tooltip("Download, verify, and restart into the new version")
-        .text("Update and restart", move |view, _, cx| install(view, cx))
+        .tooltip(texts::update_help())
+        .text(texts::update(), move |view, _, cx| install(view, cx))
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.558702
-+ Revised: 	2026/12/23 17:25:53.867225
++ Revised: 	2026/12/27 03:40:27.610383
 */
 
 //! Starting, stopping and polling the terminal's shell, and handing it over at project close.
@@ -11,14 +11,12 @@ use super::shell_work::{
     stop_session,
 };
 use super::{ShellFolder, ShellTab, StartedShell, TerminalEvent, TerminalPanel};
-use crate::{events::Event, shared::SharedAccess, terminal_view::TerminalView};
+use crate::{events::Event, shared::SharedAccess, terminal_view::TerminalView, texts};
 use gpui::{App, Context, Window, prelude::*};
 use orin_terminal::Session;
 use std::sync::{Arc, Mutex};
 
 const INPUT_ID: &str = "terminal-input";
-const START_FAILED: &str =
-    "The terminal could not start. Check that your system shell is available.";
 
 impl TerminalPanel {
     pub fn launch(&mut self, cx: &mut Context<Self>) {
@@ -135,7 +133,7 @@ impl TerminalPanel {
             Err(error) => {
                 tracing::warn!(%error, "Shell start failed");
                 self.input = None;
-                self.fail(START_FAILED, cx);
+                self.fail(texts::start_failed(), cx);
             }
         }
         cx.notify();

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 11:10:00.000000
-//+ Revised: 	2026/11/25 19:51:10.505350
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 11:10:00.000000
++ Revised: 	2026/12/27 04:09:32.447879
+*/
 
 //! The terminal region: its title, and the start, stop and hide controls in its header.
 
@@ -14,6 +14,7 @@ use crate::{
     regions::{RegionParts, TERMINAL_CONTEXT},
     shared::SharedAccess,
     terminal_panel::TerminalPanel,
+    texts::regions as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context, div, prelude::*};
@@ -21,7 +22,7 @@ use gpui::{AnyElement, Context, div, prelude::*};
 impl Workspace {
     pub(super) fn terminal_parts(&self, cx: &Context<Self>) -> RegionParts {
         let header = vec![
-            header_title("Terminal"),
+            header_title(texts::terminal()),
             div().flex_1().into_any_element(),
             self.terminal_start(cx),
             self.terminal_stop(cx),
@@ -41,7 +42,7 @@ impl Workspace {
     fn terminal_start(&self, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new("terminal-start", &self.controls, cx)
             .enabled(self.terminal.read(cx).can_start(cx))
-            .tooltip("Start shell")
+            .tooltip(texts::start_shell())
             .icon(Icon::Start, |view, _, cx| {
                 view.terminal.update(cx, TerminalPanel::launch)
             })
@@ -52,7 +53,7 @@ impl Workspace {
         ControlSpec::new("terminal-stop", &self.controls, cx)
             .single_press()
             .enabled(running && !self.closing(cx))
-            .tooltip("Stop shell")
+            .tooltip(texts::stop_shell())
             .icon(Icon::Stop, |view, _, cx| {
                 view.terminal.update(cx, TerminalPanel::stop)
             })
@@ -62,7 +63,7 @@ impl Workspace {
         ControlSpec::new("terminal-close", &self.controls, cx)
             .enabled(!self.closing(cx))
             .tooltip(keymap::with_keys(
-                "Hide the terminal",
+                texts::hide_terminal(),
                 "toggle_terminal",
                 cx,
             ))

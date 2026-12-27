@@ -1,13 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 04:32:49.817952
-//+ Revised: 	2026/11/24 04:40:07.606852
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 04:32:49.817952
++ Revised: 	2026/12/27 04:09:39.596756
+*/
 
 //! How a settings save that the workers refused is retried: after one save delay, and named in
 //! the banner only once the refusal has lasted, then cleared when a write reaches the file.
 
 use super::SAVE_DELAY;
+use crate::sentence::Sentence;
 use std::time::{Duration, Instant};
 
 /// How long a refusal may last before the banner says the workers are busy.
@@ -18,7 +19,7 @@ pub const BUSY_NOTICE_AFTER: Duration = Duration::from_secs(2);
 pub struct SaveRetry {
     first_refused: Option<Instant>,
     last_refused: Option<Instant>,
-    notice: Option<&'static str>,
+    notice: Option<Sentence>,
 }
 
 impl SaveRetry {
@@ -46,17 +47,17 @@ impl SaveRetry {
             .is_some_and(|at| now.saturating_duration_since(at) >= BUSY_NOTICE_AFTER)
     }
 
-    /// Records `message` as shown; `false` when a notice was already up for this save.
-    pub fn show_notice(&mut self, message: &'static str) -> bool {
+    /// Records `notice` as shown; `false` when a notice was already up for this save.
+    pub fn show_notice(&mut self, notice: Sentence) -> bool {
         if self.notice.is_some() {
             return false;
         }
-        self.notice = Some(message);
+        self.notice = Some(notice);
         true
     }
 
     /// A write reached the file: the refusals end, and the notice shown for them is returned.
-    pub fn written(&mut self) -> Option<&'static str> {
+    pub fn written(&mut self) -> Option<Sentence> {
         self.accepted();
         self.notice.take()
     }
@@ -64,9 +65,11 @@ impl SaveRetry {
 
 #[cfg(test)]
 mod tests {
-    use super::{BUSY_NOTICE_AFTER, SaveRetry};
+    use super::{BUSY_NOTICE_AFTER, SaveRetry, Sentence};
     use crate::workspace::saving::SAVE_DELAY;
     use std::time::Instant;
+
+    const BUSY: Sentence = Sentence(crate::texts::saving::not_now);
 
     #[test]
     fn unit_a_refused_save_waits_one_save_delay_before_it_is_tried_again() {
@@ -90,8 +93,8 @@ mod tests {
         );
         let later = start + BUSY_NOTICE_AFTER;
         assert!(retry.notice_due(later));
-        assert!(retry.show_notice("busy"));
-        assert!(!retry.show_notice("busy"), "shown once for this save");
+        assert!(retry.show_notice(BUSY));
+        assert!(!retry.show_notice(BUSY), "shown once for this save");
     }
 
     #[test]
@@ -99,8 +102,8 @@ mod tests {
         let mut retry = SaveRetry::default();
         let start = Instant::now();
         retry.refused(start);
-        assert!(retry.show_notice("busy"));
-        assert_eq!(retry.written(), Some("busy"));
+        assert!(retry.show_notice(BUSY));
+        assert_eq!(retry.written(), Some(BUSY));
         assert!(!retry.waiting(start) && !retry.notice_due(start + BUSY_NOTICE_AFTER));
         assert_eq!(retry.written(), None, "nothing left to clear");
     }

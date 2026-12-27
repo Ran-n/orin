@@ -12,6 +12,7 @@ repository.workspace = true
 test-support = ["gpui/test-support"]
 
 [dependencies]
+orin-i18n.workspace = true
 orin-account.workspace = true
 orin-agents.workspace = true
 orin-editor.workspace = true

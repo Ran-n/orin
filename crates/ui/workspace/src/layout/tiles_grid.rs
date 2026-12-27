@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 00:13:05.061861
-+ Revised: 	2026/12/02 16:35:32.151000
++ Revised: 	2026/12/27 04:09:32.923023
 */
 
 //! Mission control's All agents grid as the shell assembles it: one tile per running session,
@@ -15,6 +15,7 @@ use crate::{
     agent_view::AgentView,
     controls::reveals_focus,
     regions::RegionParts,
+    texts::regions as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, AppContext, Context, Div, Entity, ScrollHandle, div, prelude::*};
@@ -85,7 +86,7 @@ impl Workspace {
     pub fn tiles_parts(&self, width: f32, cx: &Context<Self>) -> RegionParts {
         if self.mission.tiles.is_empty() {
             return RegionParts {
-                header: vec![header_title("All agents")],
+                header: vec![header_title(texts::all_agents())],
                 body: self.conversation.clone().into_any_element(),
                 panel_ground: false,
             };
@@ -95,7 +96,7 @@ impl Workspace {
             .into_iter()
             .filter_map(|index| self.mission.tiles.get(index).cloned());
         RegionParts {
-            header: vec![header_title("All agents")],
+            header: vec![header_title(texts::all_agents())],
             body: tiles_body(tile_grid(width, tiles), &self.mission.tiles_scroll),
             panel_ground: false,
         }

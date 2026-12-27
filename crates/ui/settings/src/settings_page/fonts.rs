@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:55.094944
-//+ Revised: 	2026/11/27 00:13:36.990724
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:55.094944
++ Revised: 	2026/12/27 04:09:34.416436
+*/
 
 //! Which fonts the interface and the code use, and which ones can be chosen.
 
 use crate::shared::SharedAccess;
-use crate::{settings_page::SettingsPage, theme};
+use crate::{settings_page::SettingsPage, texts::appearance as texts, theme};
 use gpui::{Context, Point, TextSystem};
 use orin_settings::Appearance;
 
@@ -35,7 +35,15 @@ impl FontSlot {
 
     /// How the choice of no font in particular is listed.
     pub(super) fn system_default_label(self) -> String {
-        format!("System default ({})", self.system_font())
+        texts::system_default(self.system_font())
+    }
+
+    /// What the button that opens its list says it does.
+    pub(super) fn choose_label(self) -> &'static str {
+        match self {
+            Self::Interface => texts::choose_interface_font(),
+            Self::Code => texts::choose_code_font(),
+        }
     }
 
     /// The font chosen for this slot; `None` is the system font.

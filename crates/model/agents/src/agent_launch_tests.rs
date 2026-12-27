@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.205130
-+ Revised: 	2026/12/10 00:19:55.967645
++ Revised: 	2026/12/27 03:43:35.927665
 */
 
 //! How an agent's launch settings shape its command: the variables it starts with, and the
 //! program it starts through.
 
-use super::{Launch, NO_SUCH_PROGRAM};
+use super::Launch;
 use std::{ffi::OsString, path::PathBuf};
 
 fn envs(command: &std::process::Command) -> Vec<(String, Option<String>)> {
@@ -67,7 +67,7 @@ fn unit_a_missing_wrapper_fails_with_its_message() {
         .command(&this_program(), &[])
         .expect_err("the wrapper isn't anywhere");
     let text = refusal.to_string();
-    assert!(text.starts_with(NO_SUCH_PROGRAM), "{text}");
+    assert!(text.starts_with("No such program"), "{text}");
     assert!(text.contains("no-such-wrapper-orin"), "{text}");
 }
 

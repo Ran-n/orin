@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:35.305871
-+ Revised: 	2026/12/02 16:35:31.450434
++ Revised: 	2026/12/27 04:09:31.680014
 */
 
 //! A chat window's title: "Orin — Chat" until something is said, then "Orin — " and the first
@@ -14,12 +14,11 @@ use crate::{
     agent_view::AgentView,
     assets,
     layout::{caption_inset, drag_space, window_controls},
+    texts::closing as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Entity, Window, div, img, prelude::*, rgb};
 
-/// What a chat is called until something is said in it.
-pub const CHAT: &str = "Chat";
 /// The most characters of the first message the title shows.
 const TITLE_LENGTH: usize = 40;
 const LOGO_SIZE: f32 = 20.0;
@@ -30,7 +29,7 @@ const TITLE_PADDING: f32 = 8.0;
 /// goes on.
 pub fn chat_name(first: Option<&str>) -> String {
     let Some(first) = first.map(str::trim).filter(|first| !first.is_empty()) else {
-        return CHAT.to_owned();
+        return texts::chat().to_owned();
     };
     let mut name: String = first.chars().take(TITLE_LENGTH).collect();
     if first.chars().nth(TITLE_LENGTH).is_some() {

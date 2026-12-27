@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 03:59:36.259511
-+ Revised: 	2026/12/02 16:35:26.563903
++ Revised: 	2026/12/27 04:09:27.807034
 */
 
 //! The profile row at the top of the signed-in card: the avatar (56 px, a picture dropped on it is
@@ -18,6 +18,7 @@ use crate::{
     avatar::Avatar,
     controls::{Availability, measured},
     orin_account::OrinAccount,
+    texts::profile as texts,
     theme,
 };
 use gpui::{Context, Div, ExternalPaths, Window, div, prelude::*, px, rgb};
@@ -87,7 +88,7 @@ impl OrinAccountSection {
             .gap_1()
             .child(
                 Labelled {
-                    label: "Display name",
+                    label: texts::display_name(),
                     field: self.fields.display_name.clone(),
                     eye: None,
                     hint: display_name_problem(&typed),
@@ -104,15 +105,15 @@ impl OrinAccountSection {
         let choose = self
             .button("orin-account-choose-picture", cx)
             .enabled(free)
-            .tooltip("Choose a PNG, JPEG or WebP picture, or drop one on the avatar")
-            .text("Choose picture…", |view, _, cx| {
+            .tooltip(texts::choose_picture_help())
+            .text(texts::choose_picture(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::choose_picture)
             });
         let remove = self
             .button("orin-account-remove-picture", cx)
             .enabled(free && shown)
             .single_press()
-            .text("Remove picture", |view, _, cx| {
+            .text(texts::remove_picture(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::remove_picture)
             });
         theme::row().flex_wrap().gap_2().child(choose).child(remove)
@@ -130,7 +131,7 @@ impl OrinAccountSection {
         let retry = profile.can_retry().then(|| {
             self.button("orin-account-profile-retry", cx)
                 .single_press()
-                .text("Retry", |view, _, cx| {
+                .text(texts::retry(), |view, _, cx| {
                     view.account.update(cx, OrinAccount::retry_profile)
                 })
         });
@@ -167,6 +168,7 @@ impl OrinAccountSection {
 
     /// The field shows the account's name while it isn't being edited, and saves when it is left.
     fn keep_name_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.fields.name_placeholder(cx);
         let focus = self.fields.display_name.read(cx).focus.clone();
         if self.name_blur.is_none() {
             let blur = cx.on_blur(&focus, window, |section, _, cx| section.save_name(cx));

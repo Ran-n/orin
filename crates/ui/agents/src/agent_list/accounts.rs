@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.130044
-+ Revised: 	2026/12/02 16:35:27.220110
++ Revised: 	2026/12/27 04:11:53.060115
 */
 
 //! Which agents are installed, and whether each is signed in, checked off the UI thread.
@@ -14,13 +14,25 @@ use crate::{
 };
 use gpui::Context;
 use orin_agents::{
-    Provider, ProviderStatus,
+    Provider, ProviderStatus, Words,
     accounts::{self, Account, Environment, SignIn},
 };
 use orin_process::outcome;
 use std::ffi::OsString;
 
+/// Why a sign-in is unknown when the check itself broke, for the log and to tell it from what an
+/// agent's CLI reports; [`unknown_reason`] says it on screen.
 const CHECK_FAILED: &str = "The check failed unexpectedly. Check again.";
+
+/// Why a sign-in is unknown, in the language in use.
+pub(super) fn unknown_reason(reason: &Words) -> String {
+    // `Words` compare in English, whatever the language in use.
+    if *reason == Words::from(CHECK_FAILED) {
+        crate::texts::accounts::check_failed().to_owned()
+    } else {
+        reason.sentence()
+    }
+}
 
 /// What `check` finds; every sign-in unknown when it panics, as the page waits for an answer.
 fn checked(check: impl FnOnce() -> Vec<Account>) -> Vec<Account> {
@@ -162,8 +174,10 @@ impl AgentList {
 
 #[cfg(test)]
 mod tests {
-    use super::checked;
+    use super::{CHECK_FAILED, checked, unknown_reason};
+    use crate::texts::accounts::check_failed;
     use orin_agents::{Provider, accounts::SignIn};
+    use orin_i18n::{Language, within};
 
     #[test]
     fn regression_an_account_check_that_panics_still_answers() {
@@ -172,7 +186,14 @@ mod tests {
         let providers: Vec<_> = accounts.iter().map(|account| account.provider).collect();
         assert_eq!(providers, Provider::ALL);
         for account in accounts {
-            assert!(matches!(account.sign_in, SignIn::Unknown(_)));
+            let SignIn::Unknown(reason) = account.sign_in else {
+                panic!("the sign-in is unknown");
+            };
+            assert_eq!(unknown_reason(&reason), reason.to_string());
+            within(Language::Galician, || {
+                assert_eq!(unknown_reason(&reason), check_failed());
+                assert_eq!(reason.to_string(), CHECK_FAILED);
+            });
         }
     }
 }

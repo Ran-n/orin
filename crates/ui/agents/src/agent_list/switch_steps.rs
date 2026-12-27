@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:52.197448
-+ Revised: 	2026/12/02 16:35:28.589188
++ Revised: 	2026/12/27 04:04:00.448826
 */
 
 //! The steps of a conversation moving to another engine, taken on each poll: once the new engine
@@ -41,7 +41,7 @@ impl AgentList {
     /// remembered for the engine, and the old session stops.
     fn switch_ready(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(target) = self.agents[index].view.read(cx).switching_to().cloned() else {
-            // Nothing waits for it any more: it ends like a switch that failed.
+            // Nothing waits for it any more: it ends like a switch that failed, for the log alone.
             let reason = "The conversation no longer waited for the other engine.".to_owned();
             return self.switch_ended(index, reason, cx);
         };

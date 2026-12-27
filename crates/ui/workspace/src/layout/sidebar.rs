@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:24.872768
-//+ Revised: 	2026/11/24 07:50:41.040552
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:24.872768
++ Revised: 	2026/12/27 04:09:32.697981
+*/
 
 //! Workbench's sidebar view: the Explorer, Source Control (every changed file in the project,
 //! as Staged and Changes), or the agents grouped by what they need.
@@ -10,7 +10,9 @@
 mod source_control;
 
 use super::{header_title, regions::NEW_AGENT_VIEW_ID};
-use crate::{regions::RegionParts, shared::SharedAccess, workspace::Workspace};
+use crate::{
+    regions::RegionParts, shared::SharedAccess, texts::regions as texts, workspace::Workspace,
+};
 use gpui::{Context, div, prelude::*};
 use orin_settings::SidebarView;
 
@@ -30,7 +32,7 @@ impl Workspace {
         match self.settings(cx).layout.workbench.view {
             SidebarView::Explorer => RegionParts {
                 header: vec![
-                    header_title("Explorer"),
+                    header_title(texts::explorer()),
                     div().flex_1().into_any_element(),
                     self.refresh_button(cx),
                 ],
@@ -38,7 +40,7 @@ impl Workspace {
                 panel_ground: true,
             },
             SidebarView::SourceControl => RegionParts {
-                header: vec![header_title("Source control")],
+                header: vec![header_title(texts::source_control())],
                 body: self.source_control(cx),
                 panel_ground: true,
             },

@@ -1,15 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:21.490311
-+ Revised: 	2026/12/02 16:35:24.502185
++ Revised: 	2026/12/27 03:43:36.882615
 */
 
 //! The messages of ACP v1 as JSON-RPC 2.0: what Orin sends, and whether what it reads is one.
 //!
 //! Doesn't own: the pipes they travel on (`transport.rs`) or what they do (`engine.rs`).
 
-use crate::{EmbeddedText, Prompt, ResourceLink, attachments};
-use anyhow::{Result, bail, ensure};
+use crate::{
+    EmbeddedText, Prompt, ResourceLink, Words, attachments,
+    texts::{adapter, requests},
+};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 /// The longest message read. An adapter sends a file or a screenshot whole, sometimes twice in one
@@ -141,16 +144,10 @@ fn ensure_response_shape(frame: &Value) -> Result<()> {
 pub(super) fn response_result(frame: &Value) -> Result<&Value> {
     if let Some(error) = frame.get("error") {
         if error["code"].as_i64() == Some(AUTH_REQUIRED) {
-            bail!(
-                "Authentication required. Sign in using the agent's own CLI, then restart this session."
-            );
+            bail!(Words::new(requests::sign_in_required));
         }
         // Error payloads are untrusted and may include credentials or implementation details.
-        bail!(
-            "This request is not available. Check the agent's sign-in and selected options, then try again."
-        );
+        bail!(Words::new(requests::refused));
     }
-    frame
-        .get("result")
-        .ok_or_else(|| anyhow::anyhow!("Agent response did not contain a result."))
+    frame.get("result").context(Words::new(adapter::no_result))
 }

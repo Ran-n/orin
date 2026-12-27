@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:49:42.573782
-//+ Revised: 	2026/11/25 19:50:56.930489
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:49:42.573782
++ Revised: 	2026/12/27 03:49:34.932163
+*/
 
 //! Putting the verified download in the running executable's place without ever leaving no
 //! executable there.
@@ -12,7 +12,7 @@
 //! a full disk or a blocked helper process half-way would leave nothing to start. The backup made
 //! here first is what is put back then. Deleting what a killed run left is `leftovers`'.
 
-use crate::release::UpdateError;
+use crate::error::{ReplaceFault, UpdateError};
 use std::{
     fs::{self, File},
     io,
@@ -33,7 +33,7 @@ pub(super) fn swap(
 ) -> Result<(), UpdateError> {
     let backup = back_up(executable).map_err(|error| {
         tracing::error!(target: "orin::update", %error, "The running binary could not be backed up");
-        refused(executable, error.to_string())
+        refused(executable, (&error).into())
     })?;
     match replace(new).and_then(|()| present(executable)) {
         Ok(()) => {
@@ -53,11 +53,11 @@ pub(super) fn check_folder(executable: &Path) -> Result<(), UpdateError> {
         .and_then(NamedTempFile::close)
         .map_err(|error| {
             tracing::error!(target: "orin::update", %error, "The folder of the running binary can't be written to");
-            refused(executable, error.to_string())
+            refused(executable, (&error).into())
         })
 }
 
-fn refused(executable: &Path, reason: String) -> UpdateError {
+fn refused(executable: &Path, reason: ReplaceFault) -> UpdateError {
     UpdateError::Replace {
         path: executable.display().to_string(),
         reason,
@@ -80,7 +80,7 @@ fn back_up(executable: &Path) -> io::Result<NamedTempFile> {
 fn beside(executable: &Path) -> io::Result<NamedTempFile> {
     let folder = executable
         .parent()
-        .ok_or_else(|| io::Error::other("it is in no folder"))?;
+        .ok_or_else(|| io::Error::other(ReplaceFault::NoFolder))?;
     let stem = executable.file_stem().unwrap_or_default().to_string_lossy();
     let extension = executable
         .extension()
@@ -97,7 +97,7 @@ fn present(executable: &Path) -> io::Result<()> {
     let is_file = fs::metadata(executable)?.is_file();
     is_file
         .then_some(())
-        .ok_or_else(|| io::Error::other("the new version isn't there"))
+        .ok_or_else(|| io::Error::other(ReplaceFault::NewVersionGone))
 }
 
 fn discard(backup: NamedTempFile) {
@@ -107,28 +107,31 @@ fn discard(backup: NamedTempFile) {
 }
 
 /// Puts the previous version back when `executable` is gone, and says why the update failed.
-fn put_back(backup: NamedTempFile, executable: &Path, error: &io::Error) -> String {
+fn put_back(backup: NamedTempFile, executable: &Path, error: &io::Error) -> ReplaceFault {
     if executable.exists() {
         discard(backup);
-        return error.to_string();
+        return error.into();
     }
     match backup.persist(executable) {
         Ok(_) => {
             tracing::info!(target: "orin::update", "The previous version was put back");
-            error.to_string()
+            error.into()
         }
         Err(failed) => keep(failed, error),
     }
 }
 
 /// The previous version couldn't be put back either: keep the copy, and say where it is.
-fn keep(failed: tempfile::PersistError, error: &io::Error) -> String {
+fn keep(failed: tempfile::PersistError, error: &io::Error) -> ReplaceFault {
     tracing::error!(target: "orin::update", error = %failed.error, "The previous version could not be put back");
     match failed.file.keep() {
-        Ok((_, path)) => format!("{error}; a copy of it is at {}", path.display()),
+        Ok((_, path)) => ReplaceFault::CopyKept {
+            reason: Box::new(error.into()),
+            copy: path.display().to_string(),
+        },
         Err(lost) => {
             tracing::error!(target: "orin::update", error = %lost.error, "The copy of the previous version could not be kept");
-            error.to_string()
+            error.into()
         }
     }
 }

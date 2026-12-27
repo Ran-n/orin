@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.766547
-//+ Revised: 	2026/11/26 10:09:43.946091
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.766547
++ Revised: 	2026/12/27 03:49:33.992224
+*/
 
 //! A file's changes against the last commit, staged and unstaged together, and how many lines
 //! each file gained and lost: what an agent's Changes list shows.
@@ -76,7 +76,7 @@ impl Project {
         let output = git_output(&mut command)?;
         if !output.status.success() {
             tracing::warn!(target: "orin::project", code = output.status.code(), what, "git command failed");
-            return Err(ProjectError::Git(failure(&output)));
+            return Err(ProjectError::Git(failure(&output).into()));
         }
         Ok(lossy(output.stdout))
     }
@@ -91,7 +91,7 @@ impl Project {
             Some(NO_COMMIT) => Ok(self.empty_tree()?.into()),
             code => {
                 tracing::warn!(target: "orin::project", code, "the last commit could not be read");
-                Err(ProjectError::Git(failure(&output)))
+                Err(ProjectError::Git(failure(&output).into()))
             }
         }
     }

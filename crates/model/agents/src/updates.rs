@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:21.803720
-+ Revised: 	2026/12/02 16:35:25.209506
++ Revised: 	2026/12/27 03:43:38.510159
 */
 
 //! `session/update` notifications: what the agent says, does, plans and offers.
@@ -22,6 +22,7 @@ use serde_json::Value;
 
 use super::{
     AgentSnapshot, MessageRole, PlanEntry, limits::label, options, state::MAX_PLAN_ENTRIES,
+    texts::conversation as texts,
 };
 
 /// The option category that holds the session's mode.
@@ -151,21 +152,23 @@ pub(super) fn content_text(content: &Value) -> String {
         Some("text") => content["text"].as_str().unwrap_or_default().into(),
         Some("resource_link") => format!(
             "[{}] {}",
-            content["name"].as_str().unwrap_or("Resource"),
+            content["name"].as_str().unwrap_or(texts::resource()),
             content["uri"].as_str().unwrap_or_default()
         ),
-        Some("resource") => content["resource"]["text"]
-            .as_str()
-            .map(String::from)
-            .unwrap_or_else(|| {
-                format!(
-                    "[Resource: {}]",
-                    content["resource"]["uri"].as_str().unwrap_or("unknown")
-                )
-            }),
-        Some(kind) => format!("[Unsupported {kind} content]"),
-        None => "[Malformed agent content]".into(),
+        Some("resource") => resource_text(&content["resource"]),
+        Some(kind) => texts::unsupported(kind),
+        None => texts::malformed().into(),
     }
+}
+
+/// The text a resource brings, or else where it is.
+fn resource_text(resource: &Value) -> String {
+    if let Some(text) = resource["text"].as_str() {
+        return text.into();
+    }
+    resource["uri"]
+        .as_str()
+        .map_or_else(|| texts::resource_unknown().to_owned(), texts::resource_at)
 }
 
 fn plan(state: &mut AgentSnapshot, update: &Value) -> Result<()> {

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 02:28:17.212582
-//+ Revised: 	2026/11/24 07:46:53.432447
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 02:28:17.212582
++ Revised: 	2026/12/27 03:43:36.408547
+*/
 
 //! The engine's loop: sleep until an event or the adapter's overdue answer, then act on it.
 
@@ -38,7 +38,7 @@ impl Engine {
         ensure!(
             self.deadline
                 .is_none_or(|deadline| Instant::now() < deadline),
-            "The ACP adapter did not respond in time. Restart the session after checking the CLI."
+            Words::new(adapter::late)
         );
         Ok(())
     }
@@ -67,7 +67,7 @@ impl Engine {
             Event::Control(Control::SetConfig(change)) => self.soft_option(change),
             Event::Control(control) => self.control(control)?,
             Event::TransportError(error) => bail!(error),
-            Event::Eof => bail!(ADAPTER_CLOSED),
+            Event::Eof => bail!(Words::new(adapter::output_closed)),
             Event::Exited(code) if !stopping => bail!(adapter_exited(code)),
             Event::Exited(_) | Event::Stop => return Ok(Flow::Stop),
         }
@@ -88,19 +88,17 @@ impl Engine {
         let sent = self.control(control);
         if let Err(error) = &sent {
             tracing::warn!(target: "orin::agents", "agent control refused");
-            lock(&self.state).error = Some(error.to_string());
+            lock(&self.state).error = Some(sentence(error));
         }
         sent.is_ok()
     }
 }
 
-const ADAPTER_CLOSED: &str = "The ACP adapter closed its output. Check its CLI installation and sign-in, then start a new session.";
-
 /// The failure shown when the adapter exits while the session is still running.
-fn adapter_exited(code: Option<i32>) -> String {
-    format!(
-        "The ACP adapter exited ({}). Check its CLI installation and sign-in, then start a new session.",
-        code.map_or("signal".into(), |code| code.to_string())
+fn adapter_exited(code: Option<i32>) -> Words {
+    code.map_or_else(
+        || Words::new(adapter::exited_by_signal),
+        |code| Words::new(move || adapter::exited(code)),
     )
 }
 
@@ -110,14 +108,14 @@ mod tests {
 
     #[test]
     fn unit_an_adapter_that_exits_is_named_with_its_exit_code() {
-        let message = adapter_exited(Some(17));
+        let message = adapter_exited(Some(17)).to_string();
         assert!(message.contains("exited (17)"), "{message}");
         assert!(message.contains("start a new session"), "{message}");
     }
 
     #[test]
     fn unit_an_adapter_stopped_by_a_signal_is_reported_as_one() {
-        let message = adapter_exited(None);
+        let message = adapter_exited(None).to_string();
         assert!(message.contains("exited (signal)"), "{message}");
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 10:06:17.828002
-+ Revised: 	2026/12/23 17:25:52.183755
++ Revised: 	2026/12/27 04:04:00.081191
 */
 
 //! Bringing back the sessions that were open when Orin last closed the project: their ids, order,
@@ -22,11 +22,10 @@ use orin_agents::{
 use orin_settings::AfterRestart;
 use std::collections::VecDeque;
 
-/// Sent to a session whose step Orin's restart cut off, with Settings › Agents' choice on.
+/// Sent, in English as all Orin says to an agent, to a session whose step Orin's restart cut off,
+/// with Settings › Agents' choice on.
 pub const CONTINUE: &str =
     "Continue where you left off; Orin was restarted in the middle of your last step.";
-/// Shown in such a session with the choice off.
-pub const INTERRUPTED: &str = "Orin restarted during this step. Send a message to go on";
 const TARGET: &str = "orin::agents";
 
 /// The sessions still to bring back, and what to do once they are.
@@ -197,7 +196,7 @@ impl AgentList {
                 tab.session
                     .lock()
                     .unwrap_or_else(|poison| poison.into_inner())
-                    .note(INTERRUPTED);
+                    .note(crate::texts::conversation::interrupted());
             }
         }
     }

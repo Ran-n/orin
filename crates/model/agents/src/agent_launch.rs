@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.177126
-+ Revised: 	2026/12/02 16:35:20.177126
++ Revised: 	2026/12/27 03:43:35.841987
 */
 
 //! How one agent is started beyond its own command: the tool search path, the user's variables
@@ -11,16 +11,14 @@
 //! Doesn't own: which variables are usable (`orin-settings` `agent_launch.rs`) or finding the
 //! adapter (`provider.rs`).
 
-use anyhow::{Result, bail};
+use crate::{Words, texts::accounts as texts};
+use anyhow::Result;
 use orin_process::launch;
 use std::{
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
     process::Command,
 };
-
-/// What a start through a wrapper that can't be found says.
-pub const NO_SUCH_PROGRAM: &str = "No such program";
 
 /// The environment and wrapper an agent starts with.
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -79,10 +77,10 @@ impl Launch {
     /// The wrapper as it will run: a path as given, or a bare name looked up on the tool path.
     fn find_wrapper(&self, wrapper: &Path) -> Result<PathBuf> {
         let path = self.tool_path.clone().or_else(|| std::env::var_os("PATH"));
-        match launch::resolve(wrapper, path.as_deref()) {
-            Some(found) => Ok(found),
-            None => bail!("{NO_SUCH_PROGRAM}: {}", wrapper.display()),
-        }
+        launch::resolve(wrapper, path.as_deref()).ok_or_else(|| {
+            let missing = wrapper.display().to_string();
+            Words::new(move || texts::no_such_program(&missing)).into()
+        })
     }
 }
 

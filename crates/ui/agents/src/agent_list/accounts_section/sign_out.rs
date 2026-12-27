@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.472293
-+ Revised: 	2026/12/02 16:35:20.472293
++ Revised: 	2026/12/27 04:03:57.830308
 */
 
 //! Settings › Accounts: signing an agent out. A signed-in Claude Code or Codex card offers
@@ -17,6 +17,7 @@ use crate::{
     agent_list::{AgentList, provider_id},
     controls::{ControlSpec, Emphasis},
     shared::SharedAccess,
+    texts::accounts as texts,
     theme,
 };
 use gpui::{AnyElement, App, Context, div, prelude::*, rgb};
@@ -24,9 +25,6 @@ use orin_agents::{
     Provider,
     accounts::{SignIn, sign_out_command_line},
 };
-
-/// What a signed-in Gemini CLI card says, since it has no sign-out command.
-pub const GEMINI_SIGN_OUT: &str = "To sign out of Gemini CLI, delete ~/.gemini/oauth_creds.json";
 
 impl AccountsSection {
     /// Whether `provider` is signed in, as its last check said.
@@ -58,8 +56,8 @@ impl AccountsSection {
             cx,
         )
         .enabled(self.project_open && !self.closing(cx))
-        .tooltip("Sign this agent out, to sign in with another account")
-        .text("Sign out", move |view, _, cx| {
+        .tooltip(texts::about_sign_out())
+        .text(texts::sign_out(), move |view, _, cx| {
             view.ask_sign_out(provider, cx)
         });
         Some(button)
@@ -72,16 +70,20 @@ impl AccountsSection {
             ControlSpec::new(format!("account-sign-out-confirm-{id}"), &self.controls, cx)
                 .enabled(self.project_open && !self.closing(cx))
                 .emphasis(Emphasis::Primary)
-                .text("Sign out", move |view, _, cx| view.sign_out(provider, cx));
+                .text(texts::sign_out(), move |view, _, cx| {
+                    view.sign_out(provider, cx)
+                });
         let cancel = ControlSpec::new(format!("account-sign-out-cancel-{id}"), &self.controls, cx)
-            .text("Cancel", |view, _, cx| view.cancel_sign_out(cx));
+            .text(orin_i18n::common::cancel(), |view, _, cx| {
+                view.cancel_sign_out(cx)
+            });
         theme::row()
             .gap_2()
             .child(
                 div()
                     .text_size(theme::scaled(theme::SMALL_TEXT))
                     .text_color(rgb(theme::colors().text))
-                    .child(format!("Sign out of {}?", provider.label())),
+                    .child(texts::sign_out_question(provider.label())),
             )
             .child(confirm)
             .child(cancel)
@@ -113,14 +115,7 @@ impl AccountsSection {
         };
         let Some(command) = sign_out_command_line(provider, &cli) else {
             tracing::warn!(target: "orin::accounts", provider = provider.label(), "sign-out path can't be typed safely");
-            self.fail(
-                format!(
-                    "The {} command's path contains %, which the terminal would change. \
-                     Run its sign-out yourself in the terminal.",
-                    provider.cli()
-                ),
-                cx,
-            );
+            self.fail(texts::sign_out_refused(provider.cli()), cx);
             cx.notify();
             return;
         };
@@ -135,6 +130,6 @@ fn gemini_hint() -> AnyElement {
     div()
         .text_size(theme::scaled(theme::SMALL_TEXT))
         .text_color(rgb(theme::colors().muted))
-        .child(GEMINI_SIGN_OUT)
+        .child(texts::gemini_sign_out())
         .into_any_element()
 }

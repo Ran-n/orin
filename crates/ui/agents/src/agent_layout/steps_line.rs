@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.442904
-+ Revised: 	2026/12/02 16:35:20.442904
++ Revised: 	2026/12/27 04:03:56.181479
 */
 
 //! The focus view's fold line, standing for a turn's hidden steps (tool calls, reasoning and
@@ -16,6 +16,7 @@ use super::{
 use crate::{
     agent_view::AgentView,
     controls::{Availability, measured},
+    texts::conversation as texts,
     theme,
 };
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, rgb};
@@ -31,10 +32,7 @@ pub fn steps_key(turn: usize) -> String {
 
 /// "1 step", "12 steps".
 pub fn count_words(count: usize) -> String {
-    match count {
-        1 => "1 step".to_owned(),
-        count => format!("{count} steps"),
-    }
+    texts::steps(count)
 }
 
 /// What the turn under way is doing: the newest call still running, else thinking. `None` once
@@ -48,15 +46,15 @@ pub fn live_words(snapshot: &AgentSnapshot) -> Option<String> {
         .iter()
         .rev()
         .find(|call| RUNNING.contains(&call.status.as_str()));
-    Some(running.map_or_else(|| "Thinking…".to_owned(), |call| running_words(call)))
+    Some(running.map_or_else(|| texts::thinking().to_owned(), |call| running_words(call)))
 }
 
 fn running_words(call: &ToolCall) -> String {
     let target = title_after_kind(call);
     if target.is_empty() {
-        format!("Running {}", call_kind(call))
+        texts::running(call_kind(call))
     } else {
-        format!("Running {}: {target}", call_kind(call))
+        texts::running_on(call_kind(call), target)
     }
 }
 

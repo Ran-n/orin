@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 00:11:24.374046
-//+ Revised: 	2026/11/29 03:45:41.146202
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 00:11:24.374046
++ Revised: 	2026/12/27 04:03:55.910319
+*/
 
 //! The messages waiting to be sent, just above the message box: each on one line with Edit and
 //! Remove, and why they wait when the agent can no longer take them.
@@ -14,6 +14,7 @@ use crate::{
     },
     assets::Icon,
     controls::ControlSpec,
+    texts::message_box as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
@@ -23,16 +24,12 @@ use orin_agents::AgentStatus;
 /// pushes the conversation off a short window.
 pub const QUEUE_MAX_HEIGHT: f32 = 140.0;
 
-/// Why queued messages stay, once the session can no longer send them.
-pub const NOT_SENT: &str = "Not sent: the session ended. Edit a message to copy it out.";
-/// Why they stay after a refusal: the reason is shown above the box.
-pub const PAUSED: &str = "Sending stopped after a refusal. Press Send to go on.";
-
 /// The note over the queue, when it doesn't go out by itself.
 pub fn queue_note(status: AgentStatus, queue: &PromptQueue) -> Option<&'static str> {
     match status {
-        AgentStatus::Stopped | AgentStatus::Failed => Some(NOT_SENT),
-        _ if queue.is_paused() => Some(PAUSED),
+        AgentStatus::Stopped | AgentStatus::Failed => Some(texts::not_sent()),
+        // The reason for the refusal is shown above the box.
+        _ if queue.is_paused() => Some(texts::queue_paused()),
         _ => None,
     }
 }
@@ -70,12 +67,12 @@ impl AgentView {
     /// One waiting message: its first line, "Queued", then Edit and Remove.
     fn queued_row(&self, index: usize, draft: &Draft, cx: &Context<Self>) -> AnyElement {
         let edit = ControlSpec::new(format!("queued-edit-{index}"), &self.controls, cx)
-            .tooltip("Edit: back into the message box")
+            .tooltip(texts::edit_queued())
             .icon(Icon::EditSource, move |view, _, cx| {
                 view.edit_queued(index, cx)
             });
         let remove = ControlSpec::new(format!("queued-remove-{index}"), &self.controls, cx)
-            .tooltip("Remove without sending")
+            .tooltip(texts::remove_queued())
             .icon(Icon::Close, move |view, _, cx| {
                 view.remove_queued(index, cx)
             });
@@ -109,17 +106,13 @@ fn first_line(text: &str) -> Div {
 
 /// "+2 images" beside a queued message that carries any.
 fn image_count(images: usize) -> Option<Div> {
-    let words = match images {
-        0 => return None,
-        1 => "+1 image".to_owned(),
-        count => format!("+{count} images"),
-    };
-    let label = div()
-        .flex_shrink_0()
-        .text_size(theme::scaled(theme::TINY_TEXT))
-        .text_color(rgb(theme::colors().muted))
-        .child(words);
-    Some(label)
+    (images > 0).then(|| {
+        div()
+            .flex_shrink_0()
+            .text_size(theme::scaled(theme::TINY_TEXT))
+            .text_color(rgb(theme::colors().muted))
+            .child(texts::queued_images(images))
+    })
 }
 
 fn queued_label() -> Div {
@@ -127,7 +120,7 @@ fn queued_label() -> Div {
         .flex_shrink_0()
         .text_size(theme::scaled(theme::TINY_TEXT))
         .text_color(rgb(theme::colors().faint))
-        .child("Queued")
+        .child(texts::queued())
 }
 
 fn note_line(note: &'static str) -> Div {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.466136
-+ Revised: 	2026/12/02 16:35:32.812682
++ Revised: 	2026/12/27 04:09:34.956394
 */
 
 //! The model menu: a heading per engine in order, under the names people know, greyed with its
@@ -11,7 +11,7 @@
 
 use super::super::entry::Entry;
 use crate::{
-    agent_list::{AgentStarted, WAIT_FOR_AGENT},
+    agent_list::{AgentStarted, wait_for_agent},
     controls::Availability,
     menus::entry::Check,
     workspace::{Workspace, render_tests::open},
@@ -226,7 +226,7 @@ fn unit_while_a_turn_runs_or_asks_another_engines_models_wait(cx: &mut TestAppCo
         let (view, cx, _store) = open(WorkspaceSettings::default(), cx);
         picker(&view, cx);
         spoken(&view, status, cx);
-        let gpt = model("agent-model-codex-gpt", WAIT_FOR_AGENT, OFF, Check::Other);
+        let gpt = model("agent-model-codex-gpt", wait_for_agent(), OFF, Check::Other);
         assert_eq!(menu(&view, cx)[4], gpt, "{status:?}");
     }
 }

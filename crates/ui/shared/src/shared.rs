@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.483815
-+ Revised: 	2026/12/02 16:35:31.078469
++ Revised: 	2026/12/27 03:40:27.412780
 */
 
 //! State every part of the window reads and changes: the remembered settings, the error banner,
@@ -11,6 +11,7 @@
 //! into the window shell for it. Editing the settings here only marks them changed; the shell
 //! observes the mark and saves once the edits have been quiet for a moment.
 
+use crate::sentence::Said;
 use gpui::{App, Context, Entity};
 use orin_project::ProjectError;
 use orin_settings::{Appearance, RegionId, ReviewTab, WorkspaceSettings};
@@ -39,6 +40,11 @@ pub trait SharedAccess: Sized + 'static {
         self.shared().read(cx).error.as_deref()
     }
 
+    /// Whether the error banner shows `message`, in whatever language a sentence was said.
+    fn error_is(&self, message: impl Said, cx: &App) -> bool {
+        self.error(cx).is_some_and(|shown| message.is(shown))
+    }
+
     /// Show `message` in the error banner.
     fn fail(&self, message: impl Into<String>, cx: &mut App) {
         let message = message.into();
@@ -47,7 +53,7 @@ pub trait SharedAccess: Sized + 'static {
     }
 
     /// Whether `message` lost the banner to a newer one since it was last shown; asked once.
-    fn take_displaced(&self, message: &str, cx: &mut App) -> bool {
+    fn take_displaced(&self, message: impl Said, cx: &mut App) -> bool {
         self.shared()
             .update(cx, |shared, _| shared.take_displaced(message))
     }
@@ -66,8 +72,8 @@ pub trait SharedAccess: Sized + 'static {
     }
 
     /// Take `message` off the error banner, if that is what it shows.
-    fn clear_error_saying(&self, message: &str, cx: &mut App) {
-        if self.error(cx) == Some(message) {
+    fn clear_error_saying(&self, message: impl Said, cx: &mut App) {
+        if self.error_is(message, cx) {
             self.clear_error(cx);
         }
     }
@@ -99,8 +105,8 @@ pub trait SharedAccess: Sized + 'static {
     #[track_caller]
     fn try_submit(&self, job: impl FnOnce() + Send + 'static, cx: &App) -> bool {
         let refused = self.shared().read(cx).try_submit(job);
-        if let Err(message) = refused {
-            tracing::debug!(target: "orin::desktop", message, "background job refused; run another way");
+        if let Err(refusal) = refused {
+            tracing::debug!(target: "orin::desktop", %refusal, "background job refused; run another way");
         }
         refused.is_ok()
     }
@@ -108,13 +114,13 @@ pub trait SharedAccess: Sized + 'static {
     /// Say in the error banner what `error` means for the person using Orin.
     fn show_project_error(&self, error: &ProjectError, cx: &mut App) {
         tracing::warn!(%error, "Project operation could not complete");
-        self.fail(crate::project_errors::project_error_message(error), cx);
+        self.fail(crate::project_errors::project_error(error), cx);
     }
 
     /// Say in the error banner why a file could not be saved.
     fn show_save_error(&self, error: &ProjectError, cx: &mut App) {
         tracing::warn!(%error, "File could not be saved");
-        self.fail(crate::project_errors::save_error_message(error), cx);
+        self.fail(crate::project_errors::save_error(error), cx);
     }
 
     /// Bring the region `id` back if it was hidden (the terminal opens); the caller saves.
@@ -204,8 +210,10 @@ pub trait SharedAccess: Sized + 'static {
     }
 }
 
+mod refusal;
 mod store;
 
+pub use refusal::Refusal;
 pub use store::{Shared, WATCH_DROP_THREAD};
 #[cfg(test)]
 mod tests;

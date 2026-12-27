@@ -1,16 +1,19 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 04:12:08.162133
++ Revised: 	2026/12/27 04:12:08.162133
+*/
+
 //! Mentioning a file in the selected agent's message: Alt+K (Option+K on macOS) in a document puts
 //! `@src/app.rs#5-10 ` (or `@src/app.rs ` without a selection) at the caret of the message box, and
 //! **Mention in agent message** on a file's right-click menu does the same without lines. Both
 //! reveal the conversation, as Ctrl+1 does, and move the keyboard there.
 
 use super::super::MentionInAgent;
-use crate::{shared::SharedAccess, workspace::Workspace};
+use crate::{shared::SharedAccess, texts::menus as texts, workspace::Workspace};
 use gpui::{App, Context, Div, Window, prelude::*};
 use orin_agents::mentions::Lines;
 use std::path::Path;
-
-/// Said when there is no agent to mention a file to.
-pub const START_AN_AGENT_FIRST: &str = "Start an agent first";
 
 /// What a mention of `path` (relative to the project) names: its path with forward slashes, and
 /// `#5-10` for the lines given.
@@ -55,7 +58,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         if !self.can_mention(cx) {
-            self.fail(START_AN_AGENT_FIRST, cx);
+            self.fail(texts::start_an_agent_first(), cx);
             return;
         }
         self.leave_page(window, cx);

@@ -1,13 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 19:20:56.730453
-//+ Revised: 	2026/11/25 19:51:08.054108
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 19:20:56.730453
++ Revised: 	2026/12/27 03:40:27.211441
+*/
 
 //! How far each folder of the tree has been read, for a folder with nothing to show to say why.
 
 use super::ProjectModel;
-use crate::project_errors::{folder_error_message, project_error_message};
+use crate::{
+    project_errors::{folder_error, project_error},
+    sentence::Sentence,
+};
 use orin_project::ProjectError;
 use std::path::Path;
 
@@ -15,16 +18,16 @@ use std::path::Path;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Unreadable {
     /// In the folder's own place in the tree.
-    pub(super) reason: &'static str,
+    pub(super) reason: Sentence,
     /// In the error banner.
-    pub(super) banner: &'static str,
+    pub(super) banner: Sentence,
 }
 
 impl Unreadable {
     pub(super) fn of(error: &ProjectError) -> Self {
         Self {
-            reason: folder_error_message(error),
-            banner: project_error_message(error),
+            reason: folder_error(error),
+            banner: project_error(error),
         }
     }
 }
@@ -51,7 +54,9 @@ impl ProjectModel {
             FolderState::Reading
         } else {
             let why = self.unreadable.get(path);
-            why.map_or(FolderState::Unread, |why| FolderState::Failed(why.reason))
+            why.map_or(FolderState::Unread, |why| {
+                FolderState::Failed(why.reason.text())
+            })
         }
     }
 }

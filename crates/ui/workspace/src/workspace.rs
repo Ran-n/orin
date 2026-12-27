@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:27:01.254950
-+ Revised: 	2026/12/27 02:22:18.511288
++ Revised: 	2026/12/27 04:09:37.020351
 */
 
 //! Presentation state and event delivery for one native workspace window.
 
 mod assembly;
+mod blocked;
 mod chats;
 mod components;
 mod holding;
@@ -37,8 +38,8 @@ use orin_agents::{Provider, ProviderStatus};
 use orin_settings::{RegionId, SettingsStore, WorkspaceSettings};
 use std::{path::PathBuf, sync::mpsc};
 
+pub use blocked::Blocked;
 pub use holding::{Held, WorkingAgents};
-pub(crate) use project_detach::CLEANUP_FAILED;
 pub use saving::{SettingsFile, SettingsSaves, SettingsWriter, unread_at_start};
 
 /// Everything resolved before the window opens, handed to the workspace in one piece.

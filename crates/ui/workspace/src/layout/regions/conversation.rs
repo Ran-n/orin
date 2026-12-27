@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 11:10:00.000000
-+ Revised: 	2026/12/02 16:35:32.094515
++ Revised: 	2026/12/27 04:09:32.408658
 */
 
 //! The conversation region: the selected session's name, its status ("Switching…" while it
@@ -14,6 +14,7 @@ use crate::{
     layout::header_title,
     regions::RegionParts,
     shared::SharedAccess,
+    texts::regions as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context, prelude::*};
@@ -23,7 +24,7 @@ impl Workspace {
     /// The selected session's status as a pill, with Stop while it works.
     pub(super) fn conversation_parts(&self, cx: &Context<Self>) -> RegionParts {
         let header = match self.agent_list.read(cx).selected_session(cx) {
-            None => vec![header_title("Conversation")],
+            None => vec![header_title(texts::conversation())],
             Some(index) => self.conversation_header(index, cx),
         };
         RegionParts {
@@ -41,7 +42,7 @@ impl Workspace {
         let name = crate::agent_list::session_name(index);
         let pill = match view.switching_to() {
             // Moving to another engine reads as work under way; the message box names the model.
-            Some(_) => self.status_pill("Switching…", status_color(AgentStatus::Working)),
+            Some(_) => self.status_pill(texts::switching(), status_color(AgentStatus::Working)),
             None => self.status_pill(status_label(status), status_color(status)),
         };
         let mut header = vec![header_title(&name), pill];
@@ -56,8 +57,8 @@ impl Workspace {
         ControlSpec::new("conversation-stop", &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
-            .tooltip("Stop the agent's turn")
-            .icon_text(Icon::Stop, "Stop", move |_, _, cx| {
+            .tooltip(texts::stop_turn())
+            .icon_text(Icon::Stop, texts::stop(), move |_, _, cx| {
                 view.update(cx, |view, cx| view.cancel(cx))
             })
     }

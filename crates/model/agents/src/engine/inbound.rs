@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:52:05.186137
-+ Revised: 	2026/12/02 16:35:23.666787
++ Revised: 	2026/12/27 03:43:36.324212
 */
 
 //! What the adapter sends: answers to Orin's requests, updates, and requests of its own.
 
 use super::*;
 use crate::{
-    AuthMethod, Reopen,
+    AuthMethod, FailureCause, Reopen,
     limits::{id_fits, label},
     permissions,
-    reopen::REOPEN_FAILED,
+    texts::history,
     updates,
 };
 
@@ -19,9 +19,6 @@ use crate::{
 const MAX_AUTH_METHODS: usize = 16;
 /// JSON-RPC: the method isn't one this client implements.
 const METHOD_NOT_FOUND: i64 = -32601;
-const NO_LONGER_OFFERED: &str = "the agent no longer offers to open earlier sessions.";
-const INVALID_PERMISSION: &str =
-    "The adapter supplied an invalid permission request; Orin cancelled it.";
 
 impl Engine {
     pub(super) fn frame(&mut self, frame: Value) -> Result<()> {
@@ -30,11 +27,11 @@ impl Engine {
         }
         let id = frame["id"]
             .as_u64()
-            .context("Agent replied with an unknown request id.")?;
+            .context(Words::new(adapter::unknown_reply))?;
         let request = self
             .pending
             .remove(&id)
-            .context("Agent replied to an unknown or completed request.")?;
+            .context(Words::new(adapter::completed_reply))?;
         self.response(request, &frame)
     }
 
@@ -57,7 +54,7 @@ impl Engine {
     fn refuse_during_handoff(&mut self, frame: &Value) -> Result<()> {
         let id = frame
             .get("id")
-            .context("Permission request has no request id.")?;
+            .context(Words::new(adapter::permission_without_id))?;
         tracing::info!(target: "orin::agents", "a tool asked for during the handoff was cancelled");
         self.send(protocol::permission_response(id.clone(), None))
     }
@@ -87,7 +84,7 @@ impl Engine {
     pub(super) fn initialized(&mut self, result: &Value) -> Result<()> {
         ensure!(
             result["protocolVersion"] == 1,
-            "This adapter does not support ACP v1. Install a compatible adapter."
+            Words::new(adapter::unsupported_version)
         );
         let methods = result["authMethods"]
             .as_array()
@@ -128,7 +125,10 @@ impl Engine {
     /// load is answered.
     fn open_again(&mut self, session: String, way: Reopen) -> Result<()> {
         let mut state = lock(&self.state);
-        ensure!(state.reopen == way, "{REOPEN_FAILED}{NO_LONGER_OFFERED}");
+        if state.reopen != way {
+            state.failure_cause = Some(FailureCause::NotReopened);
+            bail!(Words::new(history::reopen_not_offered));
+        }
         state.session_id = Some(session.clone());
         state.replaying = way == Reopen::Load;
         drop(state);
@@ -145,7 +145,7 @@ impl Engine {
     fn permission(&mut self, frame: &Value) -> Result<()> {
         let id = frame
             .get("id")
-            .context("Permission request has no request id.")?;
+            .context(Words::new(adapter::permission_without_id))?;
         // Checked and recorded under one lock, so a cancel can't slip in between.
         let received = {
             let mut state = lock(&self.state);
@@ -155,7 +155,7 @@ impl Engine {
         match received {
             Some(Ok(())) => return Ok(()),
             Some(Err(error)) => {
-                lock(&self.state).error = Some(INVALID_PERMISSION.into());
+                lock(&self.state).error = Some(adapter::invalid_permission().into());
                 tracing::warn!(target: "orin::agents", %error, "cancelled an ACP permission request that can't be shown");
             }
             None => {}
@@ -167,11 +167,11 @@ impl Engine {
 fn auth_method(method: &Value) -> Result<AuthMethod> {
     let id = method["id"]
         .as_str()
-        .context("Authentication method has no id.")?;
-    ensure!(id_fits(id), "Authentication method has an overlong id.");
+        .context(Words::new(adapter::method_without_id))?;
+    ensure!(id_fits(id), Words::new(adapter::method_id_too_long));
     let name = method["name"]
         .as_str()
-        .context("Authentication method has no name.")?;
+        .context(Words::new(adapter::method_without_name))?;
     Ok(AuthMethod {
         id: id.into(),
         name: label(name),

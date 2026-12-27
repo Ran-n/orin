@@ -1,19 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:59:37.642337
-//+ Revised: 	2026/11/28 18:11:08.195425
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:59:37.642337
++ Revised: 	2026/12/27 04:09:37.813407
+*/
 
 //! Opening files and diffs: every way of opening one goes through here, so the conversation
 //! tabs, the groups and unsaved edits are treated the same whatever asked for it.
 
 use super::Workspace;
-use crate::{regions::strategy, shared::SharedAccess};
+use crate::{regions::strategy, shared::SharedAccess, texts::tabs as texts};
 use gpui::Context;
 use orin_settings::{RegionId, ReviewTab, ViewerMode};
 use std::path::{Path, PathBuf};
-
-const OUTSIDE_FOLDER: &str = "That file isn't in the open folder.";
 
 /// A path an agent reported, relative to the open folder `root`: agents name files either way.
 /// One named through another spelling of the folder (a link, `..`, a Windows short name) is
@@ -90,7 +88,7 @@ impl Workspace {
             Some(path) => self.select_file(path, cx),
             None => {
                 tracing::info!(target: "orin::desktop", file = %reported.display(), "the reported file is outside the folder");
-                self.fail(OUTSIDE_FOLDER, cx);
+                self.fail(texts::outside_folder(), cx);
             }
         }
     }

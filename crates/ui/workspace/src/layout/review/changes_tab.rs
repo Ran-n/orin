@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.528995
-//+ Revised: 	2026/11/24 07:50:38.609773
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.528995
++ Revised: 	2026/12/27 04:09:32.551608
+*/
 
 //! The Changes tab: its name, and a badge with how many files the selected agent changed.
 
@@ -13,6 +13,7 @@ use crate::{
     controls::{hint, icon, measured},
     keymap,
     shared::SharedAccess,
+    texts::regions as texts,
     theme,
     workspace::Workspace,
 };
@@ -43,13 +44,13 @@ impl Workspace {
             .flex_shrink_0()
             .pr_3()
             .tooltip(hint(keymap::with_keys(
-                "What the selected agent changed",
+                texts::changes_hint(),
                 "show_changes",
                 cx,
             )))
             .child(icon(Icon::GitBranch, theme::colors().muted))
             .when(room == HeaderRoom::Full, |tab| {
-                tab.child(tab_name("Changes".into(), open))
+                tab.child(tab_name(texts::changes().into(), open))
             })
             .children((count > 0).then(|| badge(count)))
             .child(measured(CHANGES_TAB_ID, !self.closing(cx), &self.controls));

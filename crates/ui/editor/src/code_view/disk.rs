@@ -1,17 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.486638
-//+ Revised: 	2026/11/26 21:39:42.531799
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.486638
++ Revised: 	2026/12/27 03:40:23.480201
+*/
 
 //! The open file changed on disk: take the new text in place, or keep unsaved edits and say so
 //! once. A file that can't be read is said once too, and read again when it can be.
 
 use super::CodeView;
 use crate::{
-    code_view::Answer,
     events::Event,
-    project_errors::{answered, project_error_message},
+    project_errors::{answered, project_error},
     shared::SharedAccess,
 };
 use gpui::{Context, EventEmitter};
@@ -117,7 +116,7 @@ impl CodeView {
     /// The open file could not be read. Every change in the folder checks it again, so the banner
     /// says so only when that is new.
     fn unreadable_now(&mut self, error: &ProjectError, cx: &mut Context<Self>) {
-        let message = project_error_message(error);
+        let message = project_error(error);
         let found = self.open_file(cx).cloned().map(|path| (path, message));
         // Said again when another message took its place, once the banner is free for it.
         let displaced = self.banner_ours(cx) && self.take_displaced(message, cx);
@@ -125,7 +124,7 @@ impl CodeView {
         self.showing.unreadable = found;
         // A refused read said to choose the file again; why it can't be read takes its place.
         if self.shows_failure(super::file_io::READ_REFUSED) {
-            self.set_content(message, Answer::Failed);
+            self.show_failure(message);
         }
         if known {
             tracing::debug!(target: "orin::desktop", %error, "the open file still can't be read");
@@ -142,7 +141,7 @@ impl CodeView {
         }
         self.conflict_displaced(cx);
         let waits = self.editor.is_none() && self.viewer_mode(cx) == ViewerMode::File;
-        if waits && self.answer == Answer::Failed {
+        if waits && self.failure().is_some() {
             self.failure_over(cx);
             self.load_selected_file(cx);
         }

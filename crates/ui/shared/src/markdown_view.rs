@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:05.431694
-//+ Revised: 	2026/11/26 15:30:45.683303
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:05.431694
++ Revised: 	2026/12/27 03:40:27.110837
+*/
 
 //! Draws Markdown blocks: a file's preview and an agent's replies.
 //!
@@ -31,10 +31,12 @@ mod table;
 mod tests;
 mod tokens;
 
+pub use crate::texts::widgets::{link_outside_project, link_unopenable};
 pub use links::Links;
 
 use crate::{
     controls::{Scroll, reveals_in_list},
+    texts::widgets as texts,
     theme,
 };
 use blocks::{BlockRun, Nesting, render_block_at, render_blocks};
@@ -52,19 +54,11 @@ use std::{
 };
 
 const SIDE_PADDING: f32 = 26.0;
-const EMPTY_FILE: &str = "This file is empty.";
 /// How far beyond the visible rows the preview lays blocks out, so scrolling doesn't show gaps.
 const OVERDRAW: f32 = 600.0;
 
 /// Opens a link's destination when it is clicked, or by a key.
 pub type LinkOpener = Rc<dyn Fn(&str, &mut Window, &mut App)>;
-
-/// Said when a link leads outside the project, which Orin doesn't open.
-pub const LINK_OUTSIDE_PROJECT: &str =
-    "That link leads outside the project, so Orin can't open it.";
-
-/// Said when a link is an address Orin doesn't open, such as another scheme or a broken escape.
-pub const LINK_UNOPENABLE: &str = "Orin can't open this kind of link.";
 
 /// What blocks need while drawing: their sizes, what an opened link does, and how deep in
 /// lists they sit.
@@ -196,7 +190,7 @@ fn empty_note(color: u32) -> AnyElement {
     div()
         .mt(theme::scaled(PREVIEW.paragraph))
         .text_color(rgb(color))
-        .child(EMPTY_FILE)
+        .child(texts::empty_file())
         .into_any_element()
 }
 

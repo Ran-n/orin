@@ -1,13 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:49:02.285464
-+ Revised: 	2026/12/27 02:22:18.254070
++ Revised: 	2026/12/27 04:09:37.071424
 */
 
 //! Settings › Updates: the checkbox that turns automatic checks on and off, and the words that
 //! say what it does. Shown by the Updates section, which owns its place on the page.
 
-use crate::controls::{ControlSpec, Controls, Tick, checkbox_with_help};
+use crate::{
+    controls::{ControlSpec, Controls, Tick, checkbox_with_help},
+    texts::section as texts,
+};
 use gpui::{AnyElement, Context, prelude::*};
 use orin_update::target::release_target;
 
@@ -46,8 +49,7 @@ pub(super) fn automatic_checks_setting<T: 'static>(
     let checkbox = automatic_checkbox(state, controls, cx, toggle);
     checkbox_with_help(
         checkbox,
-        "At every start, and each hour while it is open, Orin asks GitHub and GitLab for its \
-         newest release. Nothing about you or your projects is sent. Off means Orin only checks when you press Check now.",
+        texts::automatic_help(texts::check_now()),
         Vec::new(),
     )
     .into_any_element()
@@ -62,11 +64,9 @@ fn automatic_checkbox<T: 'static>(
 ) -> AnyElement {
     ControlSpec::new("update-auto", controls, cx)
         .enabled(state.enabled())
-        .checkbox(
-            state.tick(),
-            "Check for updates automatically",
-            move |view, _, cx| toggle(view, cx),
-        )
+        .checkbox(state.tick(), texts::automatic(), move |view, _, cx| {
+            toggle(view, cx)
+        })
 }
 
 #[cfg(test)]

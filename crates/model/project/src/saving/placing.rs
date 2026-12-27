@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/25 14:07:32.449604
-+ Revised: 	2026/12/25 11:47:00.174185
++ Revised: 	2026/12/27 03:49:34.255809
 */
 
 //! Putting a staged file in the place of the document, in one step the system makes whole.
@@ -10,6 +10,8 @@
 //! replaced by another file (`in_place.rs`).
 
 use super::staging::Staged;
+#[cfg(windows)]
+use crate::failure::FileFault;
 use crate::{FileContent, ProjectError, io_error};
 use std::{fs, io, path::Path};
 use tempfile::NamedTempFile;
@@ -105,8 +107,9 @@ fn move_into_place(
     let result = orin_process::sharing::retry(|| fs::rename(&staged, path));
     if let Err(error) = result {
         let kept = staged.keep().map_err(|kept| io_error(path, kept.error))?;
-        let message = format!("{error}; the new text is kept in {}", kept.display());
-        return Err(io_error(path, io::Error::new(error.kind(), message)));
+        let kind = error.kind();
+        let kept = FileFault::KeptAside { error, kept };
+        return Err(io_error(path, io::Error::new(kind, kept)));
     }
     Ok(())
 }

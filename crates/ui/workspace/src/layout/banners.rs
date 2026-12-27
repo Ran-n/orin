@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:42.779253
-//+ Revised: 	2026/11/25 19:51:10.279517
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:42.779253
++ Revised: 	2026/12/27 04:09:32.009898
+*/
 
 //! The banners under the title bar: an error to act on, and the row every banner shares.
 
@@ -11,6 +11,7 @@ use crate::widgets::{banner, banner_text};
 use crate::{
     assets::Icon,
     controls::{ControlSpec, icon},
+    texts::closing as texts,
     theme,
     workspace::{Held, Workspace},
 };
@@ -34,7 +35,7 @@ impl Workspace {
             Held::Quit | Held::QuitAfterSave => {
                 ControlSpec::new("discard-close", &self.controls, cx)
                     .single_press()
-                    .text("Discard & close", |view, window, cx| {
+                    .text(texts::discard(), |view, window, cx| {
                         view.discard_and_close(window, cx)
                     })
             }
@@ -42,7 +43,7 @@ impl Workspace {
                 let change = change.clone();
                 ControlSpec::new("stop-agents-continue", &self.controls, cx)
                     .single_press()
-                    .text("Stop agents & continue", move |view, _, cx| {
+                    .text(texts::stop_agents(), move |view, _, cx| {
                         view.stop_agents_and_change(change.clone(), cx)
                     })
             }
@@ -52,7 +53,7 @@ impl Workspace {
 
     fn dismiss_error_button(&self, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new("dismiss-error", &self.controls, cx)
-            .tooltip("Dismiss")
+            .tooltip(texts::dismiss())
             .icon(Icon::Close, |view, _, cx| {
                 view.held = None;
                 view.clear_error(cx);

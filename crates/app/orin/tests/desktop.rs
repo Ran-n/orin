@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.358859
-+ Revised: 	2026/12/24 13:44:41.365012
++ Revised: 	2026/12/27 03:58:21.458320
 */
 
 //! The rendered UI suite's entry: one `#[test]` per scenario, all opt-in. The scenarios live in
@@ -16,6 +16,9 @@ mod rendered;
 #[cfg(feature = "agent-fixture")]
 #[path = "desktop/agents.rs"]
 mod agents;
+
+#[path = "desktop/languages.rs"]
+mod languages;
 
 #[cfg(windows)]
 #[path = "desktop/real_input.rs"]

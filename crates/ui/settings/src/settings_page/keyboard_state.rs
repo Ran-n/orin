@@ -1,18 +1,19 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.411196
-//+ Revised: 	2026/11/24 07:49:00.211489
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.411196
++ Revised: 	2026/12/27 04:09:35.566745
+*/
 
 //! What Settings › Keyboard is in the middle of: the search, the row recording a key, a key
 //! refused or already taken, and Reset all waiting for its answer. Recording takes every key
 //! press before the window's shortcuts see it, so the key being recorded never runs its action.
 
 use super::SettingsPage;
-use crate::{controls::Controls, editor::TextEditor, keymap, shared::SharedAccess};
+use crate::{
+    controls::Controls, editor::TextEditor, keymap, shared::SharedAccess, texts::keyboard as texts,
+};
 use gpui::{AppContext, Context, Entity, Keystroke, Subscription};
 
-const SEARCH_PLACEHOLDER: &str = "Search shortcuts";
 /// Keys that only change what the next key means.
 const MODIFIER_KEYS: [&str; 6] = [
     "shift", "control", "alt", "platform", "function", "capslock",
@@ -41,8 +42,8 @@ pub enum Refusal {
 impl Refusal {
     pub fn reason(self) -> &'static str {
         match self {
-            Self::Types => "Add Ctrl, Alt or Cmd",
-            Self::Edits => "That key edits text",
+            Self::Types => texts::key_types(),
+            Self::Edits => texts::key_edits(),
         }
     }
 }
@@ -106,6 +107,13 @@ impl KeyboardState {
         }
     }
 
+    /// Have the empty search field say what it is for in the language in use, before each drawing: it
+    /// may have changed since the last one.
+    pub(super) fn name_search(&self, cx: &mut Context<SettingsPage>) {
+        self.search
+            .update(cx, |field, _| field.placeholder = texts::search());
+    }
+
     /// Stop recording, forget a pending clash and question, and give the keys back.
     pub fn settle(&mut self) {
         self.recording = None;
@@ -124,7 +132,6 @@ fn search_field(
 ) -> Entity<TextEditor> {
     cx.new(|cx| {
         let mut field = TextEditor::prompt("keyboard-search", controls, cx);
-        field.placeholder = SEARCH_PLACEHOLDER;
         field.replace(0..0, search, cx);
         field
     })

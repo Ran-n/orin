@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:00.947691
-+ Revised: 	2026/12/02 16:35:26.429536
++ Revised: 	2026/12/27 04:09:26.141245
 */
 
 //! The card's text fields: the username, and the masked ones for passwords and the recovery code,
@@ -12,6 +12,7 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, Controls},
     editor::{EditorAction, Reveal, TextEditor},
+    texts::{profile, sign_in as texts},
     theme,
 };
 use gpui::{AnyElement, App, AppContext, Context, Div, Entity, div, prelude::*, px, rgb};
@@ -38,12 +39,7 @@ impl Fields {
             new_password: field("orin-account-new-password", Kind::Masked, controls, cx),
             current_password: field("orin-account-current-password", Kind::Masked, controls, cx),
             delete_password: field("orin-account-delete-password", Kind::Masked, controls, cx),
-            display_name: cx.new(|cx| {
-                let mut field =
-                    TextEditor::prompt("orin-account-display-name", controls.clone(), cx);
-                field.placeholder = "Your name";
-                field
-            }),
+            display_name: field("orin-account-display-name", Kind::Plain, controls, cx),
         }
     }
 
@@ -69,6 +65,13 @@ impl Fields {
             },
         )
         .detach();
+    }
+
+    /// Have the empty display name field ask for the name in the language in use, before each
+    /// drawing: it may have changed since the last one.
+    pub fn name_placeholder<T>(&self, cx: &mut Context<T>) {
+        self.display_name
+            .update(cx, |field, _| field.placeholder = profile::your_name());
     }
 
     fn all(&self) -> [&Entity<TextEditor>; 6] {
@@ -188,9 +191,9 @@ pub fn eye<T: 'static>(
 ) -> AnyElement {
     let shown = field.read(cx).revealed() == Reveal::Text;
     let (tooltip, glyph, next) = if shown {
-        ("Hide the password", Icon::Hide, Reveal::Bullets)
+        (texts::hide_password(), Icon::Hide, Reveal::Bullets)
     } else {
-        ("Show the password", Icon::Preview, Reveal::Text)
+        (texts::show_password(), Icon::Preview, Reveal::Text)
     };
     let field = field.clone();
     ControlSpec::new(id, controls, cx)

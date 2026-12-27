@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:04.685877
-//+ Revised: 	2026/11/29 03:04:34.474818
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:04.685877
++ Revised: 	2026/12/27 04:03:56.445180
+*/
 
 //! The words the folded conversation is drawn with.
 
@@ -13,6 +13,7 @@ use super::{
 };
 use crate::agent_details::shown_path;
 use orin_agents::{AgentMessage, AgentStatus, MessageRole, ToolCall};
+use orin_i18n::{Language, within};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -104,6 +105,16 @@ fn unit_a_call_is_named_by_its_kind_or_its_first_word() {
     assert_eq!(call_kind(&call("execute", "Run the tests")), "Execute");
     assert_eq!(call_kind(&call("", "bash cargo test")), "Bash");
     assert_eq!(call_kind(&call("", "")), "Tool");
+}
+
+#[test]
+fn unit_a_call_is_named_in_the_language_in_use_and_its_title_still_loses_the_agents_word() {
+    within(Language::Galician, || {
+        let read = call("read", "Read src/a.rs");
+        assert_eq!(call_kind(&read), "Ler");
+        assert_eq!(title_after_kind(&read), "src/a.rs");
+        assert_eq!(call_kind(&call("", "bash cargo test")), "Bash");
+    });
 }
 
 #[test]

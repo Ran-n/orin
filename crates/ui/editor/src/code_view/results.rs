@@ -1,17 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.702100
-//+ Revised: 	2026/11/29 03:04:36.954208
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.702100
++ Revised: 	2026/12/27 03:40:23.722069
+*/
 
 //! Apply the results of reading, comparing and saving the open file.
 
 use super::{Answer, CodeView};
 use crate::{
-    code_layout::NO_CHANGES,
     editor::{EditorAction, TextEditor},
-    project_errors::{project_error_message, save_error_message},
+    project_errors::{project_error, save_error},
     shared::SharedAccess,
+    texts,
 };
 use gpui::{App, AppContext, Context, Entity};
 use orin_editor::{byte_to_utf16, utf16_to_byte};
@@ -70,7 +70,7 @@ impl CodeView {
     /// again. A change on disk under unsaved edits still stands, and the banner it took is said
     /// again at the next check.
     fn reload_failed(&mut self, error: &ProjectError, cx: &mut Context<Self>) {
-        let message = project_error_message(error);
+        let message = project_error(error);
         self.showing.unreadable = self.open_file(cx).cloned().map(|path| (path, message));
         self.show_project_error(error, cx);
     }
@@ -78,9 +78,9 @@ impl CodeView {
     /// Say why in the view too: the banner goes, and "Loading…" would stay. A diff is read again
     /// with every change on disk, so the banner doesn't repeat what the view already shows.
     fn read_failed(&mut self, error: &ProjectError, cx: &mut Context<Self>) {
-        let message = project_error_message(error);
+        let message = project_error(error);
         let known = self.shows_failure(message);
-        self.set_content(message, Answer::Failed);
+        self.show_failure(message);
         if known {
             tracing::debug!(target: "orin::desktop", %error, "what the view shows still can't be read");
         } else {
@@ -159,7 +159,7 @@ impl CodeView {
             self.failure_over(cx);
         }
         match result {
-            Ok(diff) if diff.is_empty() => self.set_content(NO_CHANGES, Answer::NoChanges),
+            Ok(diff) if diff.is_empty() => self.set_content(texts::no_changes(), Answer::NoChanges),
             Ok(diff) => self.set_content(diff, Answer::Arrived),
             Err(error) => self.read_failed(&error, cx),
         }
@@ -201,7 +201,7 @@ impl CodeView {
             });
         }
         // Refused for a change on disk, it is the conflict, which an undo doesn't settle.
-        self.showing.failed_save = (!conflict).then(|| save_error_message(&error));
+        self.showing.failed_save = (!conflict).then(|| save_error(&error));
         self.show_save_error(&error, cx);
     }
 }

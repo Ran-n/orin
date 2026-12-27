@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/02 16:35:32.068506
++ Revised: 	2026/12/27 04:09:32.365465
 */
 
 //! What each region shows in its header and body: the agents, and the status pill the
@@ -16,6 +16,7 @@ use crate::{
     menus::{Menu, MenuPress},
     regions::RegionParts,
     shared::SharedAccess,
+    texts::tabs as texts,
     theme,
     workspace::Workspace,
 };
@@ -60,8 +61,8 @@ impl Workspace {
         let new_agent = ControlSpec::new(new_agent, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip("Start an agent")
-            .icon_text(Icon::Plus, "New agent", move |view, window, cx| {
+            .tooltip(texts::start_an_agent())
+            .icon_text(Icon::Plus, texts::new_agent(), move |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::NewAgent, anchor), window, cx)
             });
         let history = if anchor == NEW_AGENT_VIEW_ID {

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:58.217792
-//+ Revised: 	2026/11/30 03:59:37.973309
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:58.217792
++ Revised: 	2026/12/27 03:49:33.612502
+*/
 
 //! The optional Orin account: the client of the account service, the rules for what it accepts,
 //! its errors and their sentences, the worker that runs the requests and keeps the token in the
@@ -23,6 +23,7 @@ pub mod rules;
 pub mod secret;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
+mod texts;
 pub mod wire;
 pub mod worker;
 

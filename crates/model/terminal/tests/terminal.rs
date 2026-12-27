@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:13:52.784768
-//+ Revised: 	2026/11/25 19:50:56.314252
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:13:52.784768
++ Revised: 	2026/12/27 03:54:55.864594
+*/
 
 //! A real shell: its folder, its output, resizing, stopping, and refused requests.
 
@@ -53,16 +53,13 @@ fn integration_shell_executes_in_requested_directory_and_preserves_final_output(
         .write(b"echo ORIN_CWD>orin-terminal-cwd.txt\r")
         .unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
-    while !directory.path().join("orin-terminal-cwd.txt").exists() {
+    let written = || fs::read_to_string(directory.path().join("orin-terminal-cwd.txt"));
+    // The shell makes the file first and writes to it after, so it may be found empty.
+    while !written().is_ok_and(|text| text.ends_with('\n')) {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(
-        fs::read_to_string(directory.path().join("orin-terminal-cwd.txt"))
-            .unwrap()
-            .trim(),
-        "ORIN_CWD"
-    );
+    assert_eq!(written().unwrap().trim(), "ORIN_CWD");
     session.write(b"exit\r").unwrap();
     let final_snapshot = wait_for(&session, |snapshot| !snapshot.running);
     assert_eq!(final_snapshot.exit_code, Some(0));

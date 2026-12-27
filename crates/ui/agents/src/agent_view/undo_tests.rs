@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.887512
-+ Revised: 	2026/12/02 16:35:29.627220
++ Revised: 	2026/12/27 04:04:03.483776
 */
 
 //! Accept and Reject on one change in a drawn conversation: what each offers and marks, and what
@@ -10,9 +10,9 @@
 use super::{
     AgentView,
     component_tests::{show, snapshot},
-    undo::{ChangeKey, Mark, SHORTENED, WORKING},
+    undo::{ChangeKey, Mark},
 };
-use crate::{agent_layout::diff_decision::control_id, test_session::session};
+use crate::{agent_layout::diff_decision::control_id, test_session::session, texts::changes};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use orin_agents::{AgentStatus, ToolCall, ToolDiff};
 use std::{
@@ -48,6 +48,7 @@ pub(super) fn change(root: &Path, old_text: &str, new_text: &str) -> ToolDiff {
         path: root.join("a.rs").to_string_lossy().into_owned(),
         old_text: old_text.into(),
         new_text: new_text.into(),
+        shortened: false,
     }
 }
 
@@ -134,15 +135,13 @@ fn component_reject_asks_and_cancel_keeps_the_change(cx: &mut TestAppContext) {
 fn component_a_shortened_change_or_one_still_worked_on_cant_be_rejected(cx: &mut TestAppContext) {
     let root = tempfile::tempdir().unwrap();
     let (view, cx) = conversation_in(root.path(), cx);
-    // How the agents crate marks a text it shortened.
-    let cut = "long… (shortened by Orin)";
-    show_calls(
-        &view,
-        vec![edit_call("one", "completed", change(root.path(), "a", cut))],
-        cx,
-    );
+    let cut = ToolDiff {
+        shortened: true,
+        ..change(root.path(), "a", "long… (shortened by Orin)")
+    };
+    show_calls(&view, vec![edit_call("one", "completed", cut)], cx);
     view.read_with(cx, |view, _| {
-        assert_eq!(view.reject_refusal(&key("one")), Some(SHORTENED));
+        assert_eq!(view.reject_refusal(&key("one")), Some(changes::shortened()));
     });
     let mut working = snapshot(AgentStatus::Working);
     working.tool_calls = vec![Arc::new(edit_call(
@@ -152,7 +151,10 @@ fn component_a_shortened_change_or_one_still_worked_on_cant_be_rejected(cx: &mut
     ))];
     show(&view, working, cx);
     view.read_with(cx, |view, _| {
-        assert_eq!(view.reject_refusal(&key("two")), Some(WORKING));
+        assert_eq!(
+            view.reject_refusal(&key("two")),
+            Some(changes::still_working())
+        );
     });
 }
 
@@ -192,7 +194,10 @@ fn component_a_change_read_as_creating_the_file_waits_for_the_agent_to_finish(
     working.tool_calls = vec![Arc::new(created()), Arc::new(next)];
     show(&view, working, cx);
     view.read_with(cx, |view, _| {
-        assert_eq!(view.reject_refusal(&key("one")), Some(WORKING));
+        assert_eq!(
+            view.reject_refusal(&key("one")),
+            Some(changes::still_working())
+        );
     });
     show_calls(&view, vec![created()], cx);
     view.read_with(cx, |view, _| {

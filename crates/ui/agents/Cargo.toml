@@ -12,6 +12,7 @@ test-support = ["gpui/test-support", "orin-ui-shared/test-support"]
 agent-fixture = ["orin-agents/agent-fixture"]
 
 [dependencies]
+orin-i18n.workspace = true
 gpui.workspace = true
 orin-ui-shared.workspace = true
 tracing.workspace = true

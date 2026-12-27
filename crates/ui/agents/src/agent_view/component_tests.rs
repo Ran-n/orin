@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:22:35.960931
-+ Revised: 	2026/12/02 16:35:29.076059
++ Revised: 	2026/12/27 04:04:01.764511
 */
 
 //! A conversation as a component: what it says went wrong, what its links and keys do, and which
@@ -12,6 +12,8 @@ use crate::test_session::session;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use orin_agents::{AgentMessage, AgentSnapshot, AgentStatus, MessageRole, Provider};
 use orin_editor::EditorBuffer;
+use orin_i18n::{Language, within};
+use orin_settings::SendKey;
 use std::{
     cell::RefCell,
     path::PathBuf,
@@ -112,13 +114,31 @@ fn regression_the_message_box_says_what_a_message_would_do(cx: &mut TestAppConte
     ] {
         show(&view, snapshot(status), cx);
         let shown = view.read_with(cx, |view, cx| view.composer.read(cx).placeholder);
-        assert_eq!(shown, placeholder(status));
+        assert_eq!(shown, placeholder(status, SendKey::Enter));
         let queues = super::waits_in_queue(status);
         assert_eq!(shown.to_lowercase().contains("queue"), queues, "{shown}");
     }
-    let ready = placeholder(AgentStatus::Ready);
-    assert_ne!(ready, placeholder(AgentStatus::Working));
-    assert_ne!(ready, placeholder(AgentStatus::Failed));
+    let ready = placeholder(AgentStatus::Ready, SendKey::Enter);
+    assert_ne!(ready, placeholder(AgentStatus::Working, SendKey::Enter));
+    assert_ne!(ready, placeholder(AgentStatus::Failed, SendKey::Enter));
+}
+
+#[gpui::test]
+fn component_the_message_box_follows_the_language_without_news_from_the_agent(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = conversation(cx);
+    let read = |view: &Entity<AgentView>, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.poll(cx);
+            view.composer.read(cx).placeholder
+        })
+    };
+    let english = read(&view, cx);
+    within(Language::Galician, || {
+        assert_ne!(read(&view, cx), english);
+    });
+    assert_eq!(read(&view, cx), english);
 }
 
 #[gpui::test]

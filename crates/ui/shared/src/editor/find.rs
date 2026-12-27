@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:52.156156
-//+ Revised: 	2026/11/25 19:51:06.278220
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:52.156156
++ Revised: 	2026/12/27 03:40:24.419641
+*/
 
 //! Find, replace and go to line in a file. Ctrl+F opens the find bar (the selected text, if one
 //! line, fills it), Ctrl+H adds the replace field, Ctrl+G asks for a line. Matches are highlighted;
@@ -15,7 +15,7 @@ mod keys;
 mod matches;
 
 use super::{EditorAction, TextEditor};
-use crate::controls::Controls;
+use crate::{controls::Controls, texts::editor as texts};
 use gpui::{AppContext, Context, Entity, Window};
 use orin_settings::FindSettings;
 use std::ops::Range;
@@ -31,8 +31,8 @@ impl FindMode {
     /// What the bar's first field reads until typed in.
     fn placeholder(self) -> &'static str {
         match self {
-            Self::Find { .. } => "Find",
-            Self::GoToLine => "Line number",
+            Self::Find { .. } => texts::find(),
+            Self::GoToLine => texts::line_number(),
         }
     }
 }
@@ -50,6 +50,17 @@ pub struct FindState {
     queried: u64,
     /// The match the selection is on, as an index into `matches`.
     pub current: Option<usize>,
+}
+
+impl FindState {
+    /// Have each field read its placeholder in the language in use, which may have changed since the
+    /// bar opened.
+    fn name_fields(&self, cx: &mut Context<TextEditor>) {
+        self.query
+            .update(cx, |field, _| field.placeholder = self.mode.placeholder());
+        self.replacement
+            .update(cx, |field, _| field.placeholder = texts::replace());
+    }
 }
 
 impl TextEditor {
@@ -75,7 +86,7 @@ impl TextEditor {
     fn new_find_state(&self, mode: FindMode, cx: &mut Context<Self>) -> FindState {
         let controls = self.controls.clone();
         let query = find_field("find-query", mode.placeholder(), controls.clone(), cx);
-        let replacement = find_field("find-replace", "Replace", controls, cx);
+        let replacement = find_field("find-replace", texts::replace(), controls, cx);
         cx.observe(&query, |view, _, cx| view.query_changed(cx))
             .detach();
         FindState {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/15 21:40:54.385690
-+ Revised: 	2026/12/02 16:35:27.272175
++ Revised: 	2026/12/27 04:11:53.264244
 */
 
 //! Settings › Accounts: the agents' list, one row per agent showing its sign-in and offering to
@@ -9,17 +9,18 @@
 
 use super::AccountsSection;
 use crate::{
-    agent_list::provider_id,
+    agent_list::{accounts::unknown_reason, provider_id},
     assets::Icon,
     controls::{Availability, ControlSpec, Emphasis, agent_icon, hint, icon, measured},
     shared::SharedAccess,
+    texts::accounts as texts,
     theme,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb,
 };
 use orin_agents::{
-    Provider,
+    Provider, Words,
     accounts::{self, Account, SignIn},
 };
 
@@ -76,20 +77,21 @@ impl AccountsSection {
         let colors = theme::colors();
         let list = self.agent_list.read(cx);
         match list.account(provider).map(|account| &account.sign_in) {
-            None if list.accounts_checking => Status::new(colors.faint, "Checking…", None),
-            None => Status::new(colors.faint, "Not checked yet", None),
+            None if list.accounts_checking => Status::new(colors.faint, texts::checking(), None),
+            None => Status::new(colors.faint, texts::not_checked(), None),
             Some(SignIn::SignedIn(detail)) => {
-                Status::new(colors.accent, "Signed in", detail.clone())
+                let detail = detail.as_ref().map(Words::sentence);
+                Status::new(colors.accent, texts::signed_in(), detail)
             }
-            Some(SignIn::SignedOut) => Status::new(colors.warning, "Not signed in", None),
-            Some(SignIn::NoCli) => Status::new(
-                colors.faint,
-                format!("The `{}` command is not installed", provider.cli()),
-                None,
+            Some(SignIn::SignedOut) => Status::new(colors.warning, texts::not_signed_in(), None),
+            Some(SignIn::NoCli) => {
+                Status::new(colors.faint, texts::command_missing(provider.cli()), None)
+            }
+            Some(SignIn::Unknown(reason)) => Status::new(
+                colors.error,
+                texts::status_unknown(),
+                Some(unknown_reason(reason)),
             ),
-            Some(SignIn::Unknown(reason)) => {
-                Status::new(colors.error, "Status unknown", Some(reason.clone()))
-            }
         }
     }
 
@@ -99,13 +101,10 @@ impl AccountsSection {
             &self.controls,
             cx,
         )
-        .tooltip(format!(
-            "Open the {} installation guide in your browser",
-            provider.label()
-        ))
+        .tooltip(texts::about_install_guide(provider.label()))
         // A double click must not open two browser tabs.
         .single_press()
-        .icon_text(Icon::Guide, "Install guide", move |_, _, cx| {
+        .icon_text(Icon::Guide, texts::install_guide(), move |_, _, cx| {
             cx.open_url(provider.setup_url())
         })
     }
@@ -134,7 +133,7 @@ impl AccountsSection {
     /// What pressing **Sign in** would do, or what stands in its way.
     fn sign_in_tooltip(&self, provider: Provider, account: Option<&Account>) -> String {
         if !self.project_open {
-            return "Open a project first: the sign-in runs in the terminal".to_owned();
+            return texts::sign_in_needs_project().to_owned();
         }
         sign_in_hint(provider, account)
     }
@@ -149,23 +148,23 @@ pub(super) fn is_missing(account: &Account) -> bool {
 /// well be installed.
 pub(super) fn sign_in_hint(provider: Provider, account: Option<&Account>) -> String {
     let Some(account) = account else {
-        return "Its command hasn't been looked for yet: choose Check again".to_owned();
+        return texts::sign_in_unchecked().to_owned();
     };
     let Some(cli) = account.cli.as_deref() else {
         return no_command_hint(provider, account);
     };
     accounts::sign_in_command_line(provider, cli).map_or_else(
-        || "Its path contains %, so run its sign-in yourself in the terminal".to_owned(),
-        |line| format!("Run `{line}` in the terminal"),
+        || texts::sign_in_unsafe_path().to_owned(),
+        texts::sign_in_runs,
     )
 }
 
 /// Why an agent whose command wasn't found can't be signed in to.
 fn no_command_hint(provider: Provider, account: &Account) -> String {
     if is_missing(account) {
-        return format!("Install the `{}` command to sign in", provider.cli());
+        return texts::sign_in_needs_command(provider.cli());
     }
-    "Its command couldn't be looked for: choose Check again".to_owned()
+    texts::sign_in_command_unknown().to_owned()
 }
 
 /// An agent's row in the list, identified by `id`.
@@ -189,9 +188,9 @@ fn sign_in_emphasis(sign_in: Option<&SignIn>) -> Emphasis {
 
 fn sign_in_label(sign_in: Option<&SignIn>) -> &'static str {
     if matches!(sign_in, Some(SignIn::SignedIn(_))) {
-        "Sign in again"
+        texts::sign_in_again()
     } else {
-        "Sign in"
+        texts::sign_in()
     }
 }
 

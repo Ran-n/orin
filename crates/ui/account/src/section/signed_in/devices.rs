@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:01.150448
-+ Revised: 	2026/12/02 16:35:26.508923
++ Revised: 	2026/12/27 04:09:27.206487
 */
 
 //! The devices row: "Signed-in devices" with "Sign out other devices" at its right end (greyed,
 //! saying why, while this is the only one), and the devices under them, this one marked.
 
 use super::{super::OrinAccountSection, small, title_row};
-use crate::theme;
+use crate::{texts::security as texts, theme};
 use gpui::{Context, Div, div, prelude::*, rgb};
 use orin_account::{Job, wire::Session};
 
@@ -19,27 +19,24 @@ impl OrinAccountSection {
         let others =
             sessions.is_some_and(|sessions| sessions.iter().any(|session| !session.current));
         let list: Vec<Div> = match sessions {
-            None => vec![small(
-                "The devices are listed once Orin asks the service.",
-                colors.muted,
-            )],
+            None => vec![small(texts::devices_not_listed(), colors.muted)],
             Some(sessions) => sessions.iter().map(device_row).collect(),
         };
         let sign_out_others = self
             .button("orin-account-sign-out-others", cx)
             .enabled(self.idle(cx) && others)
             .tooltip(if others {
-                "Sign this account out on every other device"
+                texts::sign_out_others_help()
             } else {
-                "No other device is signed in"
+                texts::no_other_device()
             })
             .single_press()
-            .text("Sign out other devices", |view, window, cx| {
+            .text(texts::sign_out_others(), |view, window, cx| {
                 view.start(Job::SignOutOthers, window, cx)
             });
         theme::column()
             .gap_2()
-            .child(title_row("Signed-in devices", sign_out_others))
+            .child(title_row(texts::devices(), sign_out_others))
             .child(theme::column().gap_1().children(list))
     }
 }
@@ -79,7 +76,7 @@ fn device_row(session: &Session) -> Div {
                         .flex_shrink_0()
                         .whitespace_nowrap()
                         .text_color(rgb(colors.muted))
-                        .child("(this computer)")
+                        .child(texts::this_computer())
                 })),
         )
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:50.771672
-//+ Revised: 	2026/11/30 05:41:50.771672
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:50.771672
++ Revised: 	2026/12/27 04:04:02.060591
+*/
 
 //! `@` mentions from the keyboard: `@` opens the project's files, Tab picks, a path with a space
 //! is quoted, Escape closes the menu and Enter then sends, and only real files become links.
@@ -137,7 +137,7 @@ fn component_files_that_cannot_be_read_say_why(cx: &mut TestAppContext) {
     view.update(cx, |view, _| view.root = project.path().join("gone"));
     type_in(&view, "@", cx);
     let shown = view.read_with(cx, |view, cx| match view.mention_rows(cx) {
-        Some(super::mention_menu::MentionRows::Failed(error)) => error.to_owned(),
+        Some(super::mention_menu::MentionRows::Failed(error)) => error.sentence(),
         _ => String::new(),
     });
     assert!(!shown.is_empty(), "the error is shown, not an empty list");

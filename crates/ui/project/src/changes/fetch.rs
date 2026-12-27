@@ -1,29 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.149716
-+ Revised: 	2026/12/09 22:47:19.671835
++ Revised: 	2026/12/27 04:09:29.284755
 */
 
 //! Counting the listed files and reading the chosen one's diff, off the UI thread. An answer
 //! for an earlier request (another agent, an older count) is dropped.
 
-use super::{ChangedFile, ChangesView, Counting, Tracking};
+use super::{ChangedFile, ChangesView, Counting, DiffWords, Tracking};
 use crate::{
     events::Event,
-    project_errors::{answered, project_error_message},
+    project_errors::{answered, project_error},
     project_model::GitAnswer,
+    sentence::Sentence,
     shared::SharedAccess,
+    texts::changes as texts,
 };
 use gpui::Context;
 use orin_project::{Project, ProjectError};
 use std::path::PathBuf;
 
-const NOT_GIT: &str = "Not a Git repository: showing the file as it is now\n\n";
-const LOADING: &str = "Loading…";
-const NOT_READ: &str = "The changes could not be read now. Choose the file again to retry.";
-const NOT_COUNTED: &str =
-    "The changed files could not be read now. Refresh the project to try again.";
-const GIT_UNREADABLE: &str = "Git couldn't be read for this project, so the changed files and their diffs can't be shown. Refresh the project to try again.";
+const NOT_READ: Sentence = Sentence(texts::diff_not_read);
+const NOT_COUNTED: Sentence = Sentence(texts::not_counted);
+const GIT_UNREADABLE: Sentence = Sentence(texts::git_unreadable);
 
 /// Each reported file as a path in the project with its counts; files outside it are left out.
 pub(super) fn count(
@@ -71,7 +70,7 @@ fn attach_git_changes(
     Ok(files)
 }
 
-/// The diff against the last commit, or outside Git the file as it is, under a note.
+/// The diff against the last commit, or outside Git the file as it is.
 pub(super) fn diff(
     project: &Project,
     path: &std::path::Path,
@@ -79,7 +78,7 @@ pub(super) fn diff(
 ) -> Result<String, ProjectError> {
     match tracking {
         Tracking::Git => project.git_diff_head(path),
-        Tracking::Untracked => Ok(format!("{NOT_GIT}{}", project.read_file(path)?.text)),
+        Tracking::Untracked => Ok(project.read_file(path)?.text),
     }
 }
 
@@ -95,12 +94,12 @@ impl ChangesView {
             // Git's first answer is awaited; it lists the files when it arrives.
             Err(GitAnswer::Failed) => {
                 self.forget_files();
-                self.error = Some(GIT_UNREADABLE.to_owned());
+                self.error = Some(GIT_UNREADABLE);
                 cx.notify();
             }
             Err(GitAnswer::Refused) => {
                 self.forget_files();
-                self.error = Some(NOT_COUNTED.to_owned());
+                self.error = Some(NOT_COUNTED);
                 cx.notify();
             }
             Err(_) => self.forget_files(),
@@ -160,7 +159,7 @@ impl ChangesView {
         self.recount = true;
         self.project.update(cx, |model, cx| model.reread_later(cx));
         if self.counting == Counting::Awaited {
-            self.error = Some(NOT_COUNTED.to_owned());
+            self.error = Some(NOT_COUNTED);
             cx.notify();
         }
     }
@@ -180,7 +179,7 @@ impl ChangesView {
             }
             Err(error) => {
                 tracing::warn!(target: "orin::desktop", %error, "the changed files could not be counted");
-                self.error = Some(project_error_message(&error).to_owned());
+                self.error = Some(project_error(&error));
                 if !std::mem::replace(&mut self.count_asked_again, true) {
                     self.project.update(cx, |model, cx| model.reread_later(cx));
                 }
@@ -194,7 +193,7 @@ impl ChangesView {
             self.chosen_file().cloned(),
             self.project.read(cx).project.clone(),
         ) else {
-            self.show_diff(None, String::new());
+            self.show_diff(None, DiffWords::None, "");
             return;
         };
         // A diff read again stays until its answer; another file's never shows under this one's
@@ -203,15 +202,15 @@ impl ChangesView {
         if self.diff_of.as_ref() != Some(&path) || self.diff_text.is_empty() {
             self.error = None;
             self.diff_generation += 1;
-            self.show_diff(Some(path), LOADING.to_owned());
+            self.show_diff(Some(path), DiffWords::Loading, "");
         }
         // A diff shown before isn't read again either: it would pass for the current one.
         if self.submit_diff(file, project, cx) {
-            if self.error.as_deref() == Some(NOT_READ) {
+            if self.error == Some(NOT_READ) {
                 self.error = None;
             }
         } else {
-            self.error = Some(NOT_READ.to_owned());
+            self.error = Some(NOT_READ);
             self.project.update(cx, |model, cx| model.reread_later(cx));
         }
     }
@@ -251,13 +250,17 @@ impl ChangesView {
             Ok(text) => {
                 self.error = None;
                 self.diff_asked_again = None;
-                self.show_diff(self.diff_of.clone(), text);
+                let words = match self.tracking() {
+                    Tracking::Git => DiffWords::None,
+                    Tracking::Untracked => DiffWords::AsItIs,
+                };
+                self.show_diff(self.diff_of.clone(), words, &text);
             }
             // Never a blank area: the reason takes the diff's place.
             Err(error) => {
                 tracing::warn!(target: "orin::desktop", %error, "a changed file's diff could not be read");
-                self.error = Some(project_error_message(&error).to_owned());
-                self.show_diff(self.diff_of.clone(), String::new());
+                self.error = Some(project_error(&error));
+                self.show_diff(self.diff_of.clone(), DiffWords::None, "");
                 self.ask_for_the_diff_again(cx);
             }
         }
@@ -272,16 +275,5 @@ impl ChangesView {
             self.diff_asked_again = self.diff_of.clone();
             self.project.update(cx, |model, cx| model.reread_later(cx));
         }
-    }
-
-    /// Show `text`, the diff of the file `of`.
-    pub(super) fn show_diff(&mut self, of: Option<PathBuf>, text: String) {
-        match self.tracking() {
-            Tracking::Git => self.diff.show(text.as_str().into()),
-            // The file as it is: a line of it that starts with `+` isn't an added one.
-            Tracking::Untracked => self.diff.show_plain(text.as_str().into()),
-        }
-        self.diff_text = text;
-        self.diff_of = of;
     }
 }

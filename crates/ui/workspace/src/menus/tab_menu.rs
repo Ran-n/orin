@@ -1,15 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:05.135564
-//+ Revised: 	2026/11/26 15:30:46.240513
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:05.135564
++ Revised: 	2026/12/27 04:09:35.490410
+*/
 
 //! An editor tab's right-click menu: split it right or down, mention it in the agent's message, or
 //! close it. The splits are greyed while two groups are open (at most two), Close while the tab
 //! holds unsaved edits, and the mention while no agent session is open.
 
 use super::entry::{Entry, Item};
-use crate::{controls::Availability, shared::SharedAccess, workspace::Workspace};
+use crate::{
+    controls::Availability, shared::SharedAccess, texts::menus as texts, workspace::Workspace,
+};
 use gpui::Context;
 use orin_settings::SplitDirection;
 use std::path::{Path, PathBuf};
@@ -17,7 +19,7 @@ use std::path::{Path, PathBuf};
 /// One split command of the menu: its row, and the way it splits the tab's file.
 struct TabSplit {
     id: &'static str,
-    label: &'static str,
+    label: fn() -> &'static str,
     direction: SplitDirection,
 }
 
@@ -25,12 +27,12 @@ struct TabSplit {
 const SPLITS: [TabSplit; 2] = [
     TabSplit {
         id: "tab-split-right",
-        label: "Split right",
+        label: texts::split_right,
         direction: SplitDirection::Right,
     },
     TabSplit {
         id: "tab-split-down",
-        label: "Split down",
+        label: texts::split_down,
         direction: SplitDirection::Down,
     },
 ];
@@ -46,9 +48,11 @@ fn tab_split_entries(path: &Path, availability: Availability) -> Vec<Entry> {
 /// Close the tab, which is refused while its file has unsaved edits.
 fn close_entry(group: usize, path: &Path, availability: Availability) -> Entry {
     let target = path.to_path_buf();
-    let close = Item::new("tab-close", "Close", move |view, _, cx| {
-        view.close_editor_tab(group, target.clone(), cx)
-    });
+    let close = Item::new(
+        "tab-close",
+        orin_i18n::common::close(),
+        move |view, _, cx| view.close_editor_tab(group, target.clone(), cx),
+    );
     Entry::Item(close.enabled(availability))
 }
 
@@ -56,7 +60,7 @@ fn close_entry(group: usize, path: &Path, availability: Availability) -> Entry {
 fn split_entry(path: &Path, split: &TabSplit, availability: Availability) -> Entry {
     let target = path.to_path_buf();
     let direction = split.direction;
-    let item = Item::new(split.id, split.label, move |view, _, cx| {
+    let item = Item::new(split.id, (split.label)(), move |view, _, cx| {
         view.split_tab(target.clone(), direction, cx)
     });
     Entry::Item(item.enabled(availability))

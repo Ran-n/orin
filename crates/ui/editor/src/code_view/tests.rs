@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.769150
-//+ Revised: 	2026/11/26 22:30:44.459928
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.769150
++ Revised: 	2026/12/27 03:40:23.764173
+*/
 
 //! The Code view as a component: choosing and closing files, the preview, and what loads.
 
@@ -20,11 +20,11 @@ mod unreadable;
 
 use super::{Answer, CodeView};
 use crate::{
-    code_layout::NO_CHANGES,
     code_view::Follow,
     diff_view::LineKind,
-    project_model::ProjectModel,
+    project_model::{EXTERNAL_CHANGE, ProjectModel},
     shared::{Shared, SharedAccess},
+    texts,
 };
 use gpui::{AppContext, Entity, TestAppContext};
 use orin_process::background::Workers;
@@ -114,7 +114,7 @@ fn component_an_empty_diff_says_there_are_no_changes(cx: &mut TestAppContext) {
     let (code, _, _) = code_view(cx);
     code.update(cx, |code, cx| {
         code.diff_loaded(Ok(String::new()), cx);
-        assert_eq!(&*code.content, NO_CHANGES);
+        assert_eq!(&*code.content, texts::no_changes());
     });
 }
 
@@ -129,7 +129,11 @@ fn regression_only_a_diff_is_drawn_as_one(cx: &mut TestAppContext) {
             lines.map(|line| line.kind).collect::<Vec<_>>()
         })
     };
-    for answer in [Answer::Awaited, Answer::NoChanges, Answer::Failed] {
+    for answer in [
+        Answer::Awaited,
+        Answer::NoChanges,
+        Answer::Failed(EXTERNAL_CHANGE),
+    ] {
         let plain = [LineKind::Context, LineKind::Context];
         assert_eq!(kinds(answer), plain, "{answer:?}");
     }
@@ -143,7 +147,7 @@ fn component_a_file_that_cannot_be_shown_says_why(cx: &mut TestAppContext) {
         code.file_loaded(Err(ProjectError::Binary), cx);
         assert!(code.editor.is_none());
         // "Loading…" used to stay in the view for good.
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert!(code.content.contains("binary file"), "{}", code.content);
     });
     shared.read_with(cx, |shared, _| {
@@ -152,7 +156,7 @@ fn component_a_file_that_cannot_be_shown_says_why(cx: &mut TestAppContext) {
     });
     code.update(cx, |code, cx| {
         code.diff_loaded(Err(ProjectError::Git("failure under test".into())), cx);
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert!(code.content.contains("Git diff"), "{}", code.content);
     });
 }

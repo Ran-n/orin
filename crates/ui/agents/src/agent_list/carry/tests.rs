@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:52.175109
-+ Revised: 	2026/12/02 16:35:27.409910
++ Revised: 	2026/12/27 04:03:58.163301
 */
 
 //! Choosing another engine's model after the first message: the conversation starts moving in its
@@ -112,7 +112,7 @@ fn unit_while_a_turn_runs_the_conversation_stays(cx: &mut TestAppContext) {
     choose_mini(&list, cx);
     list.read_with(cx, |list, cx| {
         assert!(!list.launching);
-        assert_eq!(list.error(cx), Some(WAIT_FOR_AGENT));
+        assert_eq!(list.error(cx), Some(crate::texts::launch::wait_for_agent()));
     });
 }
 
@@ -125,7 +125,10 @@ fn unit_a_second_choice_waits_for_the_switch_under_way(cx: &mut TestAppContext) 
     });
     choose_mini(&list, cx);
     list.read_with(cx, |list, cx| {
-        assert_eq!(list.error(cx), Some(SWITCH_UNDER_WAY));
+        assert_eq!(
+            list.error(cx),
+            Some(crate::texts::launch::switch_under_way())
+        );
     });
 }
 

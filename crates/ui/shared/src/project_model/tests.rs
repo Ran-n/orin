@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.179419
-//+ Revised: 	2026/11/26 22:50:39.630300
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.179419
++ Revised: 	2026/12/27 03:40:27.290555
+*/
 
 //! The project model: generations, the tree it keeps, and what it reports.
 
@@ -10,7 +10,7 @@ mod unreadable;
 mod watch_drop;
 
 use super::{FolderState, GitAnswer, ProjectEvent, ProjectModel, Saving};
-use crate::project_errors::{folder_error_message, project_error_message};
+use crate::project_errors::{folder_error, project_error_message};
 use crate::{events::Event, shared::Shared};
 use gpui::{AppContext, Entity, TestAppContext};
 use orin_process::background::Workers;
@@ -311,7 +311,7 @@ fn component_a_folder_says_how_far_it_has_been_read(cx: &mut TestAppContext) {
     };
     model.update(cx, |model, cx| {
         model.directory_listed(src.clone(), Err(denied()), cx);
-        let reason = folder_error_message(&denied());
+        let reason = folder_error(&denied()).text();
         assert_eq!(model.folder_state(&src), FolderState::Failed(reason));
         model.directory_listed(path, result, cx);
         assert_eq!(model.folder_state(&src), FolderState::Read);

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:28:21.458219
-//+ Revised: 	2026/11/26 06:01:28.507398
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:28:21.458219
++ Revised: 	2026/12/27 03:40:23.918419
+*/
 
 //! The open file changed on disk: an editor without edits takes the text in place, and one with
 //! edits keeps them.
@@ -85,7 +85,7 @@ fn component_an_agents_edit_under_unsaved_edits_is_a_conflict(cx: &mut TestAppCo
         assert_eq!(editor.buffer().text(), "edited");
         assert!(editor.disk.conflict());
     });
-    assert_eq!(opened.banner(cx).as_deref(), Some(EXTERNAL_CHANGE));
+    assert_eq!(opened.banner(cx).as_deref(), Some(EXTERNAL_CHANGE.text()));
 }
 
 #[gpui::test]
@@ -170,7 +170,7 @@ fn regression_a_change_under_unsaved_edits_is_said_once(cx: &mut TestAppContext)
     opened.observe(Ok(again), cx);
     assert_eq!(
         opened.banner(cx).as_deref(),
-        Some(EXTERNAL_CHANGE),
+        Some(EXTERNAL_CHANGE.text()),
         "another change is said"
     );
 }

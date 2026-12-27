@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 21:05:30.284336
-//+ Revised: 	2026/11/24 05:00:31.605617
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 21:05:30.284336
++ Revised: 	2026/12/27 04:09:29.188180
+*/
 
 //! How the Changes tab's text is coloured: a diff in Git, the file as it is outside it.
 
@@ -33,7 +33,8 @@ fn kinds(view: &Entity<ChangesView>, cx: &mut TestAppContext) -> Vec<LineKind> {
 fn regression_outside_git_a_files_bullets_are_not_removed_lines(cx: &mut TestAppContext) {
     // The file as it is was drawn as a diff: its bullets red, its `+` lines green.
     let view = view(cx);
-    assert_eq!(kinds(&view, cx), [LineKind::Context, LineKind::Context]);
+    // Its two lines, under the note and the empty line after it.
+    assert_eq!(kinds(&view, cx), [LineKind::Context; 4]);
 }
 
 #[gpui::test]

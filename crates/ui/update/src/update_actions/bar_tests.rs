@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.858577
-+ Revised: 	2026/12/27 02:22:18.289377
++ Revised: 	2026/12/27 04:09:37.736657
 */
 
 //! The update bar as a component: what its events do to its own state, the shared state, and
@@ -13,6 +13,7 @@ use gpui::{AppContext, Entity, TestAppContext};
 use orin_settings::WorkspaceSettings;
 use orin_update::{
     check::UpdateStatus,
+    error::NetworkFault,
     release::{Asset, Release, UpdateError},
 };
 use semver::Version;
@@ -23,6 +24,10 @@ fn asset(name: &str) -> Asset {
         name: name.into(),
         url: format!("https://example.test/{name}"),
     }
+}
+
+fn no_route() -> UpdateError {
+    UpdateError::Network(NetworkFault::NotConnected)
 }
 
 pub(super) fn available(version: &str) -> UpdateStatus {
@@ -210,7 +215,7 @@ fn component_dismissing_hides_the_banner_until_another_version_is_offered(cx: &m
 #[gpui::test]
 fn component_a_manual_check_that_fails_shows_the_failure(cx: &mut TestAppContext) {
     let (bar, shared, _) = bar(cx);
-    let failed = UpdateStatus::Failed(vec![("GitHub", "no route to host".into())]);
+    let failed = UpdateStatus::Failed(vec![("GitHub", no_route())]);
     bar.update(cx, |bar, cx| bar.update_checked(manual(failed, 7), cx));
     shared.read_with(cx, |shared, _| {
         assert!(
@@ -359,7 +364,7 @@ fn component_a_check_that_fails_over_newer_data_is_quiet_and_soon_made_again(
     cx: &mut TestAppContext,
 ) {
     let (bar, shared, _) = bar(cx);
-    let failed = || automatic(UpdateStatus::Failed(vec![("GitHub", "no route".into())]), 7);
+    let failed = || automatic(UpdateStatus::Failed(vec![("GitHub", no_route())]), 7);
     bar.update(cx, |bar, cx| {
         bar.newer_data_met(cx);
         let waits = [(); 3].map(|()| bar.interval_after(&failed()).as_secs() / 60);

@@ -1,15 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:37.701786
-//+ Revised: 	2026/11/24 07:46:50.609200
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:37.701786
++ Revised: 	2026/12/27 03:43:36.216457
+*/
 
 //! Stopping the adapter and everything it started.
 
 use super::*;
-
-const ENGINE_PANICKED: &str =
-    "The agent's session stopped because of an error in Orin. Start a new session.";
 
 impl Engine {
     pub(super) fn cleanup(&mut self) {
@@ -22,7 +19,7 @@ impl Engine {
         let mut state = lock(&self.state);
         // Reached by unwinding, nothing else says why the session ended.
         if std::thread::panicking() {
-            state.fail(ENGINE_PANICKED.into());
+            state.fail(adapter::engine_panicked().into());
         }
         if state.status != AgentStatus::Failed {
             state.status = AgentStatus::Stopped;

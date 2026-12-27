@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:35.193245
-+ Revised: 	2026/12/24 13:44:48.313148
++ Revised: 	2026/12/27 04:09:31.529313
 */
 
 //! Closing a chat window ends its chat: its engine stops and its folder goes. While the agent is
@@ -14,13 +14,12 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, Emphasis, icon},
     shared::SharedAccess,
+    texts::closing as texts,
     theme,
     widgets::{banner, banner_text},
 };
 use gpui::{AnyElement, Context, Window, prelude::*};
 
-const WORKING: &str = "Orin is still working on this chat. Closing the window ends it.";
-const UNSENT: &str = "This chat has a message not sent yet. Closing the window ends the chat.";
 pub(super) const END_ID: &str = "chat-end";
 pub(super) const KEEP_ID: &str = "chat-keep";
 
@@ -96,17 +95,21 @@ impl ChatWindow {
         let working = self
             .view(cx)
             .is_some_and(|view| view.read(cx).snapshot.is_busy());
-        let words = if working { WORKING } else { UNSENT };
+        let words = if working {
+            texts::chat_working()
+        } else {
+            texts::chat_unsent()
+        };
         let colors = theme::colors();
         let controls = self.controls(cx);
         let end = ControlSpec::new(END_ID, &controls, cx)
             .emphasis(Emphasis::Danger)
             .single_press()
-            .text("End chat", |chat: &mut Self, _: &mut Window, cx| {
+            .text(texts::end_chat(), |chat: &mut Self, _: &mut Window, cx| {
                 chat.end_chat(cx)
             });
         let keep = ControlSpec::new(KEEP_ID, &controls, cx).text(
-            "Keep chatting",
+            texts::keep_chatting(),
             |chat: &mut Self, _, cx| {
                 chat.asking = Asking::Nothing;
                 cx.notify();

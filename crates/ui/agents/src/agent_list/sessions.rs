@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.340627
-+ Revised: 	2026/12/23 17:25:52.498442
++ Revised: 	2026/12/27 04:04:00.357633
 */
 
 //! Starting, following and stopping agent sessions, in the open project or in a chat's own folder.
 
 use super::{
     AgentList, AgentListEvent, AgentStarted, AgentTab,
-    session_work::{Start, report_start, stop_on_own_thread, stop_unlisted},
+    session_work::{Start, report_start, start_failure, stop_on_own_thread, stop_unlisted},
 };
 use crate::{shared::SharedAccess, shell_data::Workplace};
 use gpui::Context;
@@ -97,7 +97,7 @@ impl AgentList {
             Err(error) if current => self.start_failed(provider, &error, cx),
             Err(error) => {
                 tracing::warn!(%error, "Agent start failed in a folder since closed");
-                let reason = format!("{} could not start: {error:#}", provider.label());
+                let reason = start_failure(provider, &error);
                 // The project closed, so the banner has nothing to add.
                 let _unsaid = self.forget_replacement(reason, cx);
             }
@@ -134,7 +134,7 @@ impl AgentList {
 
     fn start_failed(&mut self, provider: Provider, error: &anyhow::Error, cx: &mut Context<Self>) {
         tracing::warn!(%error, "Agent start failed");
-        let reason = format!("{} could not start: {error:#}", provider.label());
+        let reason = start_failure(provider, error);
         if let Some(reason) = self.forget_replacement(reason, cx) {
             self.fail(reason, cx);
         }

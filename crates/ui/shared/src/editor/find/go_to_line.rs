@@ -1,12 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:51.940696
-//+ Revised: 	2026/11/24 07:49:08.554558
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:51.940696
++ Revised: 	2026/12/27 03:40:24.680145
+*/
 
 //! Ctrl+G: move the caret to the start of a line typed in the bar.
 
-use crate::editor::TextEditor;
+use crate::{editor::TextEditor, texts::editor as texts};
 use gpui::{Context, Window};
 use orin_editor::line_start;
 
@@ -18,10 +18,7 @@ impl TextEditor {
             return;
         };
         let Some(line) = parse_line(&typed) else {
-            self.error = Some(format!(
-                "Type a line number from 1 to {}.",
-                self.line_count()
-            ));
+            self.error = Some(texts::not_a_line(self.line_count()));
             cx.notify();
             return;
         };

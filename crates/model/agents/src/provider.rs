@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:21.100281
-+ Revised: 	2026/12/02 16:35:24.532334
++ Revised: 	2026/12/27 03:43:36.923425
 */
 
 //! The agents Orin offers and how each one's ACP adapter is found and started.
@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::Launch;
+use crate::{Launch, Words, texts::accounts as texts};
 use orin_process::launch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -44,7 +44,7 @@ pub(super) enum AdapterSource {
 pub struct ProviderStatus {
     pub available: bool,
     pub executable: Option<PathBuf>,
-    pub error: Option<String>,
+    pub error: Option<Words>,
     /// The npm package `npx` fetches and runs, when the adapter itself isn't installed.
     pub package: Option<&'static str>,
 }
@@ -87,15 +87,9 @@ impl Provider {
 
     pub fn install_hint(self) -> &'static str {
         match self {
-            Self::Claude => {
-                "Install Node.js so Orin can fetch Claude's adapter, then sign in with Claude Code."
-            }
-            Self::Codex => {
-                "Install Node.js so Orin can fetch Codex's adapter, then sign in with Codex."
-            }
-            Self::Gemini => {
-                "Install Node.js so Orin can fetch Gemini CLI, then sign in with Gemini CLI."
-            }
+            Self::Claude => texts::install_claude(),
+            Self::Codex => texts::install_codex(),
+            Self::Gemini => texts::install_gemini(),
         }
     }
 
@@ -135,11 +129,9 @@ impl Provider {
         ProviderStatus {
             available: false,
             executable: None,
-            error: Some(format!(
-                "{} is not on PATH and Node.js (npx) isn't installed to fetch it. {}",
-                self.program(),
-                self.install_hint()
-            )),
+            error: Some(Words::new(move || {
+                texts::not_on_path(self.program(), self.install_hint())
+            })),
             package: None,
         }
     }
@@ -149,7 +141,7 @@ impl Provider {
         let status = self.probe_in(start.tool_path.as_deref());
         let executable = status
             .executable
-            .context(status.error.unwrap_or_default())?;
+            .context(status.error.unwrap_or_else(|| "".into()))?;
         let args = self.arguments(status.package);
         let command = start.command(&executable, &args)?;
         let source = match status.package {

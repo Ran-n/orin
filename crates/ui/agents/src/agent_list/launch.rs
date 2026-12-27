@@ -1,22 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 04:53:37.362519
-+ Revised: 	2026/12/09 23:11:59.209194
++ Revised: 	2026/12/27 04:03:59.359072
 */
 
 //! Whether an agent can start now, and if not, why, in words for its greyed-out button: in the
 //! open project, or as a chat, which needs no project.
 
-use super::{AgentList, MAX_AGENT_SESSIONS, NO_ENGINE, ProjectLoad, not_installed};
-use crate::{shared::SharedAccess, shell_data::Workplace};
+use super::{AgentList, MAX_AGENT_SESSIONS, ProjectLoad, not_installed};
+use crate::{shared::SharedAccess, shell_data::Workplace, texts::launch as texts};
 use gpui::App;
 use orin_agents::{Launch, Provider};
-
-/// Why nothing starts for the moment after launch, while the sign-ins are checked.
-pub const CHECKING_SIGN_INS: &str = "Checking which agents are signed in";
-
-/// Why a chat can't start when Orin has no data folder to keep it in.
-pub const NO_CHATS_FOLDER: &str = "Orin could not find its data folder to keep chats in";
 
 /// Whether a session to start works in the open project or in a chat's own folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,12 +63,12 @@ impl AgentList {
     /// among the sessions, and a folder to keep it in.
     pub fn chat_block(&self, cx: &App) -> Option<String> {
         let Some(engine) = self.orin_engine(cx) else {
-            return Some(NO_ENGINE.to_owned());
+            return Some(texts::no_engine().to_owned());
         };
         let no_folder = self
             .chats_root()
             .is_none()
-            .then(|| NO_CHATS_FOLDER.to_owned());
+            .then(|| texts::no_chats_folder().to_owned());
         self.start_block(engine, Kind::Chat, cx)
             .or_else(|| self.limit_block())
             .or(no_folder)
@@ -88,9 +82,7 @@ impl AgentList {
 
     /// Why no other session can be added: the most are open.
     fn limit_block(&self) -> Option<String> {
-        (self.agents.len() >= MAX_AGENT_SESSIONS).then(|| {
-            format!("{MAX_AGENT_SESSIONS} agents are open, the most at once. Close one first")
-        })
+        (self.agents.len() >= MAX_AGENT_SESSIONS).then(|| texts::too_many(MAX_AGENT_SESSIONS))
     }
 
     /// Why `provider` can't start a session of `kind` now, whatever the number of sessions: one
@@ -99,16 +91,16 @@ impl AgentList {
         let project = kind == Kind::Project;
         let blocks = [
             (!self.installed(provider), not_installed(provider)),
-            (self.closing(cx), "Orin is closing".to_owned()),
+            (self.closing(cx), texts::closing().to_owned()),
             (
                 project && self.folder.is_none(),
-                "Open a project first".to_owned(),
+                texts::open_project_first().to_owned(),
             ),
             (
                 project && self.load == ProjectLoad::Loading,
-                "The project is still opening".to_owned(),
+                texts::project_opening().to_owned(),
             ),
-            (self.launching, "Another agent is starting".to_owned()),
+            (self.launching, texts::starting_another().to_owned()),
         ];
         blocks
             .into_iter()

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:03:03.978204
-+ Revised: 	2026/12/23 17:25:59.403129
++ Revised: 	2026/12/27 04:09:37.608099
 */
 
 //! What waits for the user to say go on: quitting with unsaved edits, or closing a project whose
@@ -9,16 +9,11 @@
 //! on; once the message is gone, so is the offer.
 
 use super::Workspace;
+use crate::sentence::Sentence;
 use crate::shared::SharedAccess;
+use crate::texts::closing as texts;
 use gpui::{App, Context, Window};
 use std::path::PathBuf;
-
-const UNSAVED_EDITS: &str =
-    "This file has unsaved edits. Save it before closing, or choose Discard & close.";
-const SAVING: &str =
-    "Orin closes once the file is saved. Choose Discard & close to close without waiting.";
-const WORKING_AGENTS: &str =
-    "An agent is working. Wait for it, or choose Stop agents & continue to close the project.";
 
 /// A project to show in place of the one shown, the one shown to close, or another to close.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,12 +43,12 @@ pub enum Held {
 
 impl Held {
     /// What the banner says while this waits.
-    fn message(&self) -> &'static str {
-        match self {
-            Self::Quit => UNSAVED_EDITS,
-            Self::QuitAfterSave => SAVING,
-            Self::FolderChange(_) => WORKING_AGENTS,
-        }
+    fn message(&self) -> Sentence {
+        Sentence(match self {
+            Self::Quit => texts::unsaved_edits,
+            Self::QuitAfterSave => texts::saving,
+            Self::FolderChange(_) => texts::working_agents,
+        })
     }
 }
 
@@ -69,7 +64,7 @@ impl Workspace {
     /// What waits, while the banner still says so: another message replaces the offer too.
     pub(crate) fn held_in_banner(&self, cx: &App) -> Option<&Held> {
         let held = self.held.as_ref()?;
-        (self.error(cx) == Some(held.message())).then_some(held)
+        self.error_is(held.message(), cx).then_some(held)
     }
 
     /// What the open editors' edits hold a quit back as, if they do: a save on its way to disk

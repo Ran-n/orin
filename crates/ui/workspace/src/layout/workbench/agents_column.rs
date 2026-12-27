@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:03:25.045972
-+ Revised: 	2026/12/23 17:25:56.322031
++ Revised: 	2026/12/27 04:09:33.313276
 */
 
 //! Workbench's agents column: one tab per agent and +, then the selected agent's conversation
@@ -23,6 +23,7 @@ use crate::{
     menus::{Menu, MenuPress},
     regions::RegionParts,
     shared::SharedAccess,
+    texts::tabs as texts,
     theme,
     workspace::Workspace,
 };
@@ -59,7 +60,7 @@ impl Workspace {
         let id = format!("agent-tab-{index}");
         let title = snapshot
             .task_title()
-            .unwrap_or_else(|| "No task yet".to_owned());
+            .unwrap_or_else(|| texts::no_task().to_owned());
         let key = id.clone();
         let element = strip_tab_box(SharedString::from(id.clone()), open)
             .tooltip(hint(title))
@@ -78,7 +79,7 @@ impl Workspace {
         ControlSpec::new(NEW_AGENT_ID, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip(keymap::with_keys("Start an agent", "new_agent", cx))
+            .tooltip(keymap::with_keys(texts::start_an_agent(), "new_agent", cx))
             .icon(Icon::Plus, |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::NewAgent, NEW_AGENT_ID), window, cx)
             })

@@ -1,22 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.814177
-+ Revised: 	2026/12/02 16:35:29.517075
++ Revised: 	2026/12/27 04:04:03.197458
 */
 
 //! What the developer made of each change, and what that leaves: which of the agent's edits to a
 //! file still stand, and whether Reject can be offered for a change.
 
 use super::super::AgentView;
+use crate::texts::changes as texts;
 use gpui::Context;
 use orin_agents::{AgentSnapshot, AgentStatus, ToolDiff};
 use orin_project::Edit;
 use std::{collections::HashMap, path::Path};
-
-pub const SHORTENED: &str =
-    "This change was too long for Orin to keep whole, so it can't be undone";
-pub const ONLY_REMOVED: &str = "This change only removed text, so where it was can't be found";
-pub const WORKING: &str = "The agent is still working on this file";
 
 /// Change `number` of the call `call`, as the conversation draws it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -131,11 +127,11 @@ impl AgentView {
     pub fn reject_refusal(&self, key: &ChangeKey) -> Option<&'static str> {
         let diff = self.change(key)?;
         if diff.is_shortened() {
-            Some(SHORTENED)
+            Some(texts::shortened())
         } else if diff.new_text.is_empty() {
-            Some(ONLY_REMOVED)
+            Some(texts::only_removed())
         } else if self.busy_with(Path::new(&diff.path)) {
-            Some(WORKING)
+            Some(texts::still_working())
         } else {
             None
         }

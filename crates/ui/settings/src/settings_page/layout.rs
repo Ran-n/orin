@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:55.249234
-//+ Revised: 	2026/11/27 00:13:37.494047
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:55.249234
++ Revised: 	2026/12/27 04:09:35.861787
+*/
 
 //! Settings › Layout: a card per layout, the chosen layout's options, and putting its regions
 //! back as they were.
@@ -14,17 +14,18 @@ use crate::{
     controls::{ControlSpec, Emphasis},
     keymap,
     settings_page::SettingsPage,
+    texts::layout as texts,
     theme,
 };
 use gpui::{AnyElement, Context, div, prelude::*};
 use orin_settings::{AgentsPlacement, LayoutKind, TerminalDock};
 
-/// One button of a choice: the value it chooses, its element id and its label.
+/// One button of a choice: the value it chooses, its element id and the text of its label.
 #[derive(Clone, Copy)]
 struct Choice<T> {
     value: T,
     id: &'static str,
-    label: &'static str,
+    label: fn() -> &'static str,
 }
 
 /// The dock choices, as the buttons name them.
@@ -32,24 +33,24 @@ const DOCKS: [Choice<TerminalDock>; 2] = [
     Choice {
         value: TerminalDock::Bottom,
         id: "terminal-dock-bottom",
-        label: "At the bottom",
+        label: texts::dock_bottom,
     },
     Choice {
         value: TerminalDock::Column,
         id: "terminal-dock-column",
-        label: "As a column",
+        label: texts::dock_column,
     },
 ];
 const PLACEMENTS: [Choice<AgentsPlacement>; 2] = [
     Choice {
         value: AgentsPlacement::Column,
         id: "agents-as-column",
-        label: "A column",
+        label: texts::agents_column,
     },
     Choice {
         value: AgentsPlacement::EditorTabs,
         id: "agents-as-editor-tabs",
-        label: "Tabs in the editor",
+        label: texts::agents_tabs,
     },
 ];
 
@@ -62,8 +63,8 @@ impl SettingsPage {
             .gap_2()
             .children(LayoutKind::ALL.map(|kind| self.layout_card(kind, cx)));
         let mut rows = vec![setting(
-            "Layout",
-            "How the window is arranged. Each layout keeps its own sizes, order and options.",
+            texts::layout(),
+            texts::layout_help(),
             cards.into_any_element(),
         )];
         if self.settings(cx).layout.kind == LayoutKind::Workbench {
@@ -76,9 +77,8 @@ impl SettingsPage {
 
     fn placement_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Agents appear as",
-            "A column shows one tab per agent with its conversation; tabs in the editor open each \
-             conversation as an editor tab instead. Closing a conversation tab doesn't stop the agent.",
+            texts::agents_as(),
+            texts::agents_as_help(),
             theme::row()
                 .gap_1()
                 .children(PLACEMENTS.map(|choice| self.placement_button(choice, cx)))
@@ -88,13 +88,8 @@ impl SettingsPage {
 
     fn dock_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Terminal docks",
-            keymap::with_keys(
-                "At the bottom it is a drawer under the other regions; as a column it sits beside \
-                 them and moves like the other regions. Its key opens and closes it",
-                "toggle_terminal",
-                cx,
-            ),
+            texts::terminal_docks(),
+            keymap::with_keys(texts::terminal_docks_help(), "toggle_terminal", cx),
             theme::row()
                 .gap_1()
                 .children(DOCKS.map(|choice| self.dock_button(choice, cx)))
@@ -104,11 +99,8 @@ impl SettingsPage {
 
     fn reset_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Reset the layout",
-            "Drag a region's header to move it, drag a divider to resize, and use the title bar's \
-             buttons to hide regions. Reset puts this layout's regions back in order at their default \
-             widths and options, with the terminal closed at its first height, which every \
-             layout shares; other layouts keep their regions.",
+            texts::reset(),
+            texts::reset_help(),
             div().flex().child(self.reset_button(cx)).into_any_element(),
         )
     }
@@ -127,7 +119,7 @@ impl SettingsPage {
             } else {
                 Emphasis::Normal
             })
-            .text(label, move |view, _, cx| {
+            .text(label(), move |view, _, cx| {
                 view.choose_agents_placement(placement, cx)
             })
     }
@@ -146,7 +138,7 @@ impl SettingsPage {
             } else {
                 Emphasis::Normal
             })
-            .text(label, move |view, _, cx| {
+            .text(label(), move |view, _, cx| {
                 view.choose_terminal_dock(dock, cx)
             })
     }
@@ -157,8 +149,8 @@ impl SettingsPage {
         reset.terminal_open = false;
         ControlSpec::new("reset-layout", &self.controls, cx)
             .enabled(!self.closing(cx) && self.settings(cx).layout != reset)
-            .tooltip("Reset the layout")
-            .icon_text(Icon::ResetLayout, "Reset the layout", |view, _, cx| {
+            .tooltip(texts::reset())
+            .icon_text(Icon::ResetLayout, texts::reset(), |view, _, cx| {
                 view.reset_layout(cx)
             })
     }

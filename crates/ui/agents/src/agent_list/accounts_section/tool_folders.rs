@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:55.956283
-//+ Revised: 	2026/11/27 02:22:08.883319
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:55.956283
++ Revised: 	2026/12/27 04:03:57.945947
+*/
 
 //! Settings › Accounts: the extra folders Orin searches for the agents' command-line tools; the
 //! terminal is told the new search path through the window.
@@ -13,6 +13,7 @@ use crate::{
     controls::{ControlSpec, icon},
     folders::{Picked, pick_folder},
     shared::SharedAccess,
+    texts::accounts as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, prelude::*, rgb};
@@ -20,23 +21,32 @@ use orin_process::launch;
 use orin_settings::MAX_TOOL_DIRECTORIES;
 use std::path::{Path, PathBuf};
 
-const UNUSABLE_NAME: &str =
-    "This folder's name can't be used in a search path. Choose another folder.";
+/// Why a folder can't join the tool folders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Refusal {
+    /// Its name can't be part of a search path.
+    UnusableName,
+    /// `MAX_TOOL_DIRECTORIES` are there already.
+    Full,
+}
 
-/// What the window says when a tool folder can't be added because the list is full.
-fn tool_folders_full() -> String {
-    format!(
-        "Orin keeps up to {MAX_TOOL_DIRECTORIES} tool folders. Remove one before adding another."
-    )
+impl Refusal {
+    /// What the window says of it.
+    fn sentence(self) -> String {
+        match self {
+            Self::UnusableName => texts::unusable_folder_name().to_owned(),
+            Self::Full => texts::tool_folders_full(MAX_TOOL_DIRECTORIES),
+        }
+    }
 }
 
 /// Why `path` can't join `directories`, if it can't: one folder whose name holds the separator
 /// would make the whole search path impossible.
-fn refusal(directories: &[PathBuf], path: &Path) -> Option<String> {
+fn refusal(directories: &[PathBuf], path: &Path) -> Option<Refusal> {
     if std::env::join_paths([path]).is_err() {
-        return Some(UNUSABLE_NAME.to_owned());
+        return Some(Refusal::UnusableName);
     }
-    (directories.len() >= MAX_TOOL_DIRECTORIES).then(tool_folders_full)
+    (directories.len() >= MAX_TOOL_DIRECTORIES).then_some(Refusal::Full)
 }
 
 impl AccountsSection {
@@ -48,10 +58,7 @@ impl AccountsSection {
     }
 
     pub fn choose_tool_directory(&mut self, cx: &mut Context<Self>) {
-        let chosen = pick_folder(
-            "Choose the folder containing your agent CLI or Node.js (npx)",
-            cx,
-        );
+        let chosen = pick_folder(texts::choose_tool_folder(), cx);
         cx.spawn(async move |view, cx| {
             let chosen = chosen.await;
             if let Err(error) = view.update(cx, |view, cx| view.tool_directory_chosen(chosen, cx)) {
@@ -68,7 +75,7 @@ impl AccountsSection {
             Ok(None) => {}
             Err(result) => {
                 tracing::warn!(result, "Tool folder picker failed");
-                self.fail("The folder picker could not open. Try again.", cx);
+                self.fail(texts::folder_picker_failed(), cx);
                 cx.notify();
             }
         }
@@ -87,8 +94,8 @@ impl AccountsSection {
             return;
         }
         if let Some(reason) = refusal(directories, &path) {
-            tracing::info!(target: "orin::accounts", reason, "tool folder refused");
-            self.fail(reason, cx);
+            tracing::info!(target: "orin::accounts", ?reason, "tool folder refused");
+            self.fail(reason.sentence(), cx);
             cx.notify();
             return;
         }
@@ -152,7 +159,7 @@ impl AccountsSection {
         )
         .enabled(!self.closing(cx))
         .single_press()
-        .tooltip("Remove this tool folder")
+        .tooltip(texts::remove_tool_folder())
         .icon(Icon::Close, move |view, _, cx| {
             view.remove_tool_directory(&remove, cx)
         })
@@ -165,11 +172,11 @@ impl AccountsSection {
             .single_press()
             .enabled(!self.closing(cx) && !full)
             .tooltip(if full {
-                "Remove a folder before adding another"
+                texts::remove_one_first()
             } else {
-                "Add a folder to search for agent tools"
+                texts::about_add_tool_folder()
             })
-            .icon_text(Icon::Plus, "Add tool folder…", |view, _, cx| {
+            .icon_text(Icon::Plus, texts::add_tool_folder(), |view, _, cx| {
                 view.choose_tool_directory(cx)
             })
     }

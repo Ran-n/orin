@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:44.231219
-+ Revised: 	2026/12/02 16:35:32.405014
++ Revised: 	2026/12/27 04:09:34.042175
 */
 
 //! The account menu: the optional Orin account, a new chat with Orin, and each agent's sign-in.
@@ -12,6 +12,7 @@ use crate::{
     agent_list::provider_id,
     avatar::Avatar,
     controls::{Availability, measured},
+    texts::account_menu as texts,
     theme,
     workspace::Workspace,
 };
@@ -24,8 +25,6 @@ const AVATAR_SIZE: f32 = 32.0;
 /// The account menu's New chat, beside + New agent's.
 pub(crate) const NEW_CHAT_ID: &str = "account-menu-new-chat";
 const PROFILE_LINE_GAP: f32 = 2.0;
-/// What signing in gives.
-const SIGNED_OUT_NOTE: &str = "Sign in to keep your preferences on every computer";
 
 fn open_accounts(view: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
     view.open_settings(SettingsSection::Accounts, window, cx)
@@ -79,10 +78,14 @@ fn profile_lines(names: Names<'_>) -> Div {
     let name = div()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(colors.text))
-        .child(names.shown.unwrap_or("Not signed in").to_owned());
+        .child(
+            names
+                .shown
+                .map_or_else(|| texts::not_signed_in().to_owned(), str::to_owned),
+        );
     let below = match names.username {
         Some(username) => format!("@{username}"),
-        None => SIGNED_OUT_NOTE.to_owned(),
+        None => texts::why_sign_in().to_owned(),
     };
     theme::column()
         .min_w_0()
@@ -119,7 +122,10 @@ impl Workspace {
         entries.extend(self.orin_items(signed_in, cx));
         let chat = self.new_chat_item(NEW_CHAT_ID, cx);
         entries.extend([Entry::Separator, Entry::Item(chat)]);
-        entries.extend([Entry::Separator, Entry::Label("Agents".into())]);
+        entries.extend([
+            Entry::Separator,
+            Entry::Label(crate::texts::menus::agents().into()),
+        ]);
         entries.extend(
             Provider::ALL
                 .into_iter()
@@ -142,23 +148,19 @@ impl Workspace {
     fn orin_items(&self, signed_in: SignedIn, cx: &App) -> Vec<Entry> {
         let enabled = !self.closing(cx);
         if signed_in == SignedIn::No {
-            let sign_in = Item::new("account-menu-sign-in", "Sign in to Orin…", open_accounts);
+            let sign_in = Item::new("account-menu-sign-in", texts::sign_in(), open_accounts);
             return vec![Entry::Item(sign_in.enabled(enabled))];
         }
-        let manage = Item::new("account-menu-orin", "Manage account…", open_accounts);
-        let sign_out = Item::new("account-menu-sign-out", "Sign out", sign_out)
+        let manage = Item::new("account-menu-orin", texts::manage(), open_accounts);
+        let sign_out = Item::new("account-menu-sign-out", texts::sign_out(), sign_out)
             .enabled(enabled && self.orin_account.read(cx).flow().offers(Call::SignOut));
         vec![Entry::Item(manage.enabled(enabled)), Entry::Item(sign_out)]
     }
 
     /// Opens the Accounts settings to manage the agents' sign-ins.
     fn manage_item(&self, cx: &App) -> Item {
-        Item::new(
-            "account-menu-manage",
-            "Manage agent accounts…",
-            open_accounts,
-        )
-        .enabled(!self.closing(cx))
+        Item::new("account-menu-manage", texts::manage_agents(), open_accounts)
+            .enabled(!self.closing(cx))
     }
 
     /// One agent's sign-in at a glance; choosing it opens the Accounts settings.
@@ -177,15 +179,17 @@ impl Workspace {
         let colors = theme::colors();
         let list = self.agent_list.read(cx);
         match list.account(provider).map(|account| &account.sign_in) {
-            None if list.accounts_checking => (colors.faint, "Checking…".into()),
-            None => (colors.faint, "Not checked".into()),
+            None if list.accounts_checking => (colors.faint, texts::checking().into()),
+            None => (colors.faint, texts::not_checked().into()),
             Some(SignIn::SignedIn(detail)) => (
                 colors.accent,
-                detail.clone().unwrap_or_else(|| "Signed in".into()),
+                detail
+                    .as_ref()
+                    .map_or_else(|| texts::signed_in().into(), |detail| detail.sentence()),
             ),
-            Some(SignIn::SignedOut) => (colors.warning, "Not signed in".into()),
-            Some(SignIn::NoCli) => (colors.faint, "Not installed".into()),
-            Some(SignIn::Unknown(_)) => (colors.error, "Status unknown".into()),
+            Some(SignIn::SignedOut) => (colors.warning, texts::not_signed_in().into()),
+            Some(SignIn::NoCli) => (colors.faint, texts::not_installed().into()),
+            Some(SignIn::Unknown(_)) => (colors.error, texts::unknown().into()),
         }
     }
 }

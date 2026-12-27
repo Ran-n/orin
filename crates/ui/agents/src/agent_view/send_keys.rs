@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.898852
-+ Revised: 	2026/12/02 16:35:20.898852
++ Revised: 	2026/12/27 04:04:02.533493
 */
 
 //! The message box's keys as Settings › Agents choose them: Enter or Ctrl+Enter sends (the hint,
@@ -9,6 +9,7 @@
 //! request it waits on. Menus take Escape first (`command_menu.rs`).
 
 use super::AgentView;
+use crate::texts::message_box as texts;
 use gpui::{App, Context};
 use orin_agents::AgentStatus;
 use orin_settings::{AgentChat, EscapeKey, SendKey};
@@ -25,11 +26,9 @@ pub fn default_chat() -> ChatSetting {
 /// The hint under the box while the agent is ready.
 pub fn send_hint(key: SendKey) -> &'static str {
     match key {
-        SendKey::Enter => "Enter to send · Shift+Enter for a new line",
-        SendKey::CtrlEnter if cfg!(target_os = "macos") => {
-            "Cmd+Enter to send · Enter for a new line"
-        }
-        SendKey::CtrlEnter => "Ctrl+Enter to send · Enter for a new line",
+        SendKey::Enter => texts::hint_enter(),
+        SendKey::CtrlEnter if cfg!(target_os = "macos") => texts::hint_cmd_enter(),
+        SendKey::CtrlEnter => texts::hint_ctrl_enter(),
     }
 }
 

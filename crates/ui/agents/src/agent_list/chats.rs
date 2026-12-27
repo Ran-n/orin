@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:34.334613
-+ Revised: 	2026/12/02 16:35:27.465013
++ Revised: 	2026/12/27 04:03:58.352297
 */
 
 //! Plain chats: Orin sessions that belong to no project, each in a scratch folder of its own
@@ -11,8 +11,10 @@
 //!
 //! Doesn't own: the chat's window (the workspace's `chat_window`) or ending a chat (`closing.rs`).
 
-use super::{AgentList, AgentTab, NO_ENGINE, launch::NO_CHATS_FOLDER};
-use crate::{agent_view::AgentView, shared::SharedAccess, shell_data::Workplace};
+use super::{AgentList, AgentTab};
+use crate::{
+    agent_view::AgentView, shared::SharedAccess, shell_data::Workplace, texts::launch as texts,
+};
 use gpui::{App, Context, Entity, EntityId};
 use orin_agents::chat_store;
 use std::path::{Path, PathBuf};
@@ -36,16 +38,14 @@ impl AgentList {
     /// Start a chat with Orin, on the engine a new session starts on, in a new folder of its own;
     /// when it can't start, the banner says why. Its window opens once it has started.
     pub fn launch_chat(&mut self, cx: &mut Context<Self>) {
+        let Some(engine) = self.orin_engine(cx) else {
+            return self.fail(texts::set_one_up(), cx);
+        };
         if let Some(reason) = self.chat_block(cx) {
-            let setup = if reason == NO_ENGINE {
-                ". Open Settings › Accounts to set one up."
-            } else {
-                "."
-            };
-            return self.fail(format!("{reason}{setup}"), cx);
+            return self.fail(format!("{reason}."), cx);
         }
-        let (Some(engine), Some(root)) = (self.orin_engine(cx), self.chats.clone()) else {
-            return self.fail(NO_CHATS_FOLDER, cx);
+        let Some(root) = self.chats.clone() else {
+            return self.fail(texts::no_chats_folder(), cx);
         };
         let folder = chat_store::new_chat_folder(&root);
         tracing::info!(target: "orin::agents", engine = engine.label(), "a chat starts");

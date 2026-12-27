@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:49.349437
-+ Revised: 	2026/12/10 00:25:48.938894
++ Revised: 	2026/12/27 03:49:34.366305
 */
 
 //! Git status of a real repository: the branch, changes, and ignored folders.
@@ -169,7 +169,7 @@ fn integration_a_status_git_refuses_is_an_error_with_its_reason_not_an_empty_sta
     let project = Project::open(repository.path()).unwrap();
     let error = project.git_status().unwrap_err();
     assert!(
-        matches!(&error, ProjectError::Git(message) if message.contains("index")),
+        matches!(&error, ProjectError::Git(message) if message.to_string().contains("index")),
         "{error}"
     );
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/24 04:29:17.721412
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/27 03:40:23.233681
+*/
 
 //! The Code view's drawing: the viewer modes above the selected file, editable in place, or
 //! its unstaged or staged Git diff.
@@ -10,14 +10,12 @@
 mod content;
 mod markdown_preview;
 
-pub use content::NO_CHANGES;
-
 use super::{
     assets::Icon,
     code_view::{CODE_CONTEXT, CodeView},
     controls::{ControlSpec, Emphasis},
     shared::SharedAccess,
-    theme,
+    texts, theme,
     widgets::empty_state,
 };
 use gpui::{AnyElement, Context, Window, div, prelude::*, px, rgb};
@@ -26,12 +24,11 @@ use orin_settings::ViewerMode;
 const MODE_BAR_HEIGHT: f32 = 28.0;
 /// The space around and between the choices of the segmented control.
 const SEGMENT_GAP: f32 = 2.0;
-const NO_FILE: &str = "Select a file in Files to view or edit it here.";
 
 impl Render for CodeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.open_file(cx).is_none() {
-            return empty_state(Icon::Code, NO_FILE);
+            return empty_state(Icon::Code, texts::no_file());
         }
         self.hand_keyboard_to_editor(window, cx);
         let modes = theme::row()

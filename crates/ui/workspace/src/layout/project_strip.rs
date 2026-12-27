@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:25:40.033663
-+ Revised: 	2026/12/23 17:25:40.033663
++ Revised: 	2026/12/27 04:09:32.312120
 */
 
 //! The open projects as a strip of tabs, for the layouts that don't draw the agents list: on top of
@@ -20,6 +20,7 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, hint, measured},
     shared::SharedAccess,
+    texts::tabs as texts,
     theme,
     workspace::Workspace,
 };
@@ -99,7 +100,7 @@ impl Workspace {
         ControlSpec::new(format!("close-project-tab-{index}"), &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
-            .tooltip("Close project (stops its agents and terminal)")
+            .tooltip(texts::close_project())
             .icon(Icon::Close, move |view, _, cx| {
                 cx.stop_propagation();
                 view.close_project_at(&path, cx);

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 08:39:25.884327
-+ Revised: 	2026/12/02 16:35:26.804784
++ Revised: 	2026/12/27 04:03:54.274908
 */
 
 //! One agent's conversation: what was said and done in the order it happened, the decisions
@@ -39,7 +39,7 @@ use super::{
     agent_view::{AgentAction, AgentView},
     assets::Icon,
     controls::icon,
-    markdown_view::{LINK_OUTSIDE_PROJECT, LINK_UNOPENABLE, LinkOpener, Links},
+    markdown_view::{LinkOpener, Links, link_outside_project, link_unopenable},
     theme,
 };
 use gpui::{Context, Div, Window, div, prelude::*, rgb};
@@ -112,8 +112,8 @@ impl AgentView {
         match reply_link(&self.root, destination) {
             ReplyLink::External(url) => cx.open_url(&url),
             ReplyLink::File(path) => cx.emit(AgentAction::OpenProjectFile(path)),
-            ReplyLink::Outside => self.say(LINK_OUTSIDE_PROJECT, cx),
-            ReplyLink::Unopenable => self.say(LINK_UNOPENABLE, cx),
+            ReplyLink::Outside => self.say(link_outside_project(), cx),
+            ReplyLink::Unopenable => self.say(link_unopenable(), cx),
             ReplyLink::Here => {}
         }
     }

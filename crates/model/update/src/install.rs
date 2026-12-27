@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 22:43:38.076712
-//+ Revised: 	2026/11/25 19:50:56.598041
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 22:43:38.076712
++ Revised: 	2026/12/27 03:49:34.869341
+*/
 
 //! Swapping a verified download in for the running binary, starting it afterwards, and tidying up
 //! what an interrupted update left.
@@ -72,21 +72,14 @@ fn resolved(executable: PathBuf) -> Result<PathBuf, UpdateError> {
 }
 
 fn not_found(error: io::Error) -> UpdateError {
-    UpdateError::Io(format!(
-        "Orin couldn't find its own file ({})",
-        error.kind()
-    ))
+    UpdateError::OwnFileNotFound(error.kind())
 }
 
 #[cfg(unix)]
 fn make_startable(file: &Path) -> Result<(), UpdateError> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).map_err(|error| {
-        UpdateError::Io(format!(
-            "the download couldn't be made startable ({})",
-            error.kind()
-        ))
-    })
+    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))
+        .map_err(|error| UpdateError::NotStartable(error.kind()))
 }
 
 #[cfg(not(unix))]

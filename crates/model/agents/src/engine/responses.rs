@@ -1,39 +1,34 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:37.774619
-+ Revised: 	2026/12/02 16:35:23.700005
++ Revised: 	2026/12/27 03:43:36.364422
 */
 
 //! What the agent's answer to each of Orin's requests does to the session.
 
 use super::*;
 use crate::{
-    AgentSnapshot, OptionOutcome, limits::id_fits, options, protocol::AUTH_REQUIRED,
-    reopen::REOPEN_FAILED, updates,
+    AgentSnapshot, FailureCause, OptionOutcome,
+    limits::id_fits,
+    options,
+    protocol::AUTH_REQUIRED,
+    texts::{conversation, history},
+    updates,
 };
 
-const NO_SESSION_ID: &str = "The agent's adapter didn't open a session Orin can use. Update the adapter, then start a new session.";
-/// Shown at the top of a session gone on with by `session/resume`, whose messages the agent keeps.
-pub(super) const RESUMED_NOTICE: &str =
-    "Continued from an earlier session; its messages aren't shown here";
 /// JSON-RPC: the session asked for isn't there.
 const NOT_FOUND: i64 = -32002;
 
 /// Why an earlier session couldn't be opened again. The agent's own words are untrusted, so only
 /// its error code chooses what is said.
-fn reopen_refused(frame: &Value) -> anyhow::Error {
-    let reason = if frame["error"]["code"].as_i64() == Some(NOT_FOUND) {
-        "the agent no longer has it."
-    } else {
-        "the agent refused to open it."
-    };
+fn reopen_refused(frame: &Value) -> Words {
     tracing::warn!(target: "orin::agents", "agent refused to reopen an earlier session");
-    anyhow::anyhow!("{REOPEN_FAILED}{reason}")
+    if frame["error"]["code"].as_i64() == Some(NOT_FOUND) {
+        Words::new(history::reopen_gone)
+    } else {
+        Words::new(history::reopen_refused)
+    }
 }
-
-/// Shown in a conversation that goes on in a new session, which starts with no memory of it.
-const NEW_SESSION_NOTICE: &str =
-    "Signed in again. The agent started a new session and doesn't remember the conversation above.";
 
 impl Engine {
     pub(super) fn response(&mut self, request: Request, frame: &Value) -> Result<()> {
@@ -72,7 +67,8 @@ impl Engine {
             Request::Authenticate => self.sign_in_required(&error),
             _ if needs_sign_in => self.sign_in_required(&error),
             Request::LoadSession | Request::ResumeSession => {
-                return Err(reopen_refused(frame));
+                lock(&self.state).failure_cause = Some(FailureCause::NotReopened);
+                return Err(reopen_refused(frame).into());
             }
             _ => return Err(error),
         }
@@ -82,14 +78,14 @@ impl Engine {
     fn sign_in_required(&mut self, error: &anyhow::Error) {
         let mut state = lock(&self.state);
         state.status = AgentStatus::AuthRequired;
-        state.error = Some(error.to_string());
+        state.error = Some(sentence(error));
         self.deadline = None;
     }
 
     /// A refused option change leaves the session usable.
     fn option_refused(&mut self, change: &OptionChange, error: &anyhow::Error) {
         tracing::warn!(target: "orin::agents", "agent refused a session option change");
-        let message = error.to_string();
+        let message = sentence(error);
         let mut state = lock(&self.state);
         state.error = Some(message.clone());
         state.record_option(change.ticket, OptionOutcome::Refused);
@@ -101,7 +97,7 @@ impl Engine {
         tracing::warn!(target: "orin::agents", "agent refused a message");
         self.cancel_permissions()?;
         let mut state = lock(&self.state);
-        state.error = Some(error.to_string());
+        state.error = Some(sentence(error));
         state.end_turn();
         state.status = AgentStatus::Ready;
         self.deadline = None;
@@ -112,10 +108,10 @@ impl Engine {
         let id = result["sessionId"]
             .as_str()
             .filter(|id| !id.is_empty() && id_fits(id))
-            .context(NO_SESSION_ID)?;
+            .context(Words::new(adapter::no_session_id))?;
         let mut state = lock(&self.state);
         if state.session_id.is_some() && !state.messages.is_empty() {
-            state.notice(NEW_SESSION_NOTICE);
+            state.notice(conversation::new_session());
             state.plan.clear();
         }
         state.session_id = Some(id.into());
@@ -137,7 +133,7 @@ impl Engine {
             state.config_options = offered;
         }
         if matches!(request, Request::ResumeSession) {
-            state.notice(RESUMED_NOTICE);
+            state.notice(conversation::resumed());
         }
         state.status = AgentStatus::Ready;
         state.error = None;
@@ -148,7 +144,7 @@ impl Engine {
     fn turn_ended(&mut self, result: &Value) -> Result<()> {
         let stop = result["stopReason"]
             .as_str()
-            .context("Agent did not provide a prompt stop reason.")?;
+            .context(Words::new(adapter::no_stop_reason))?;
         self.cancel_permissions()?;
         let mut state = lock(&self.state);
         state.stop_reason = Some(stop.into());

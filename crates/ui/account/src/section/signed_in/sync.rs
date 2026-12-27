@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 03:59:36.334422
-+ Revised: 	2026/12/02 16:35:26.589773
++ Revised: 	2026/12/27 04:09:27.915989
 */
 
 //! The card's sync row: the "Sync preferences" checkbox with what it carries under its label, and
@@ -9,29 +9,30 @@
 //! with Retry) and the notice after the first sync with "Keep this computer's instead".
 
 use super::super::{OrinAccountSection, frame::small};
-use crate::{controls::checkbox_with_help, orin_account::OrinAccount, shared::SharedAccess, theme};
+use crate::{
+    controls::checkbox_with_help,
+    orin_account::OrinAccount,
+    shared::SharedAccess,
+    texts::{profile, sync as texts},
+    theme,
+};
 use gpui::{AnyElement, Context, Div, div, prelude::*};
 use orin_account::{SyncNotice, SyncStatus};
 use std::time::{Duration, Instant};
 
 pub const SYNC_SWITCH: &str = "orin-account-sync";
-const EXPLAINED: &str = "Your theme, text size, layout, agent options and settings, update checks and changed \
-    shortcuts follow your account to every computer. Projects, paths, fonts and window places \
-    stay here.";
-const APPLIED: &str = "Your account's preferences were applied.";
-const PAUSED: &str = "Update Orin to sync: your account's preferences come from a newer version.";
 
 impl OrinAccountSection {
     pub(in crate::section) fn sync_row(&self, cx: &Context<Self>) -> Div {
         let on = self.settings(cx).account.sync;
-        let checkbox =
-            self.button(SYNC_SWITCH, cx)
-                .checkbox(on, "Sync preferences", |view, _, cx| {
-                    view.account.update(cx, OrinAccount::toggle_sync)
-                });
+        let checkbox = self
+            .button(SYNC_SWITCH, cx)
+            .checkbox(on, texts::sync(), |view, _, cx| {
+                view.account.update(cx, OrinAccount::toggle_sync)
+            });
         let mut below = vec![self.sync_status(cx).into_any_element()];
         below.extend(self.sync_notice(cx));
-        checkbox_with_help(checkbox, EXPLAINED, below)
+        checkbox_with_help(checkbox, texts::sync_help(), below)
     }
 
     /// Where the sync is, with Retry when it failed.
@@ -39,9 +40,9 @@ impl OrinAccountSection {
         let account = self.account(cx);
         let colors = theme::colors();
         let (text, color) = match account.syncer().status() {
-            SyncStatus::Off => ("Sync is off on this computer.".to_owned(), colors.soft_text),
-            SyncStatus::NotYet => ("Not synced yet.".to_owned(), colors.soft_text),
-            SyncStatus::Busy => ("Syncing…".to_owned(), colors.soft_text),
+            SyncStatus::Off => (texts::off().to_owned(), colors.soft_text),
+            SyncStatus::NotYet => (texts::not_yet().to_owned(), colors.soft_text),
+            SyncStatus::Busy => (texts::syncing().to_owned(), colors.soft_text),
             SyncStatus::Synced => {
                 let at = account.syncer().synced_at();
                 (
@@ -49,9 +50,9 @@ impl OrinAccountSection {
                     colors.soft_text,
                 )
             }
-            SyncStatus::Offline => ("Waiting for a connection.".to_owned(), colors.warning),
+            SyncStatus::Offline => (texts::offline().to_owned(), colors.warning),
             SyncStatus::Failed(error) => (error.sentence(), colors.error),
-            SyncStatus::Paused => (PAUSED.to_owned(), colors.warning),
+            SyncStatus::Paused => (texts::paused().to_owned(), colors.warning),
         };
         let failed = matches!(
             account.syncer().status(),
@@ -60,7 +61,7 @@ impl OrinAccountSection {
         let retry = failed.then(|| {
             self.button("orin-account-sync-retry", cx)
                 .single_press()
-                .text("Retry", |view, _, cx| {
+                .text(profile::retry(), |view, _, cx| {
                     view.account.update(cx, OrinAccount::retry_sync)
                 })
         });
@@ -83,12 +84,12 @@ impl OrinAccountSection {
         let keep = self
             .button("orin-account-sync-keep", cx)
             .single_press()
-            .text("Keep this computer's instead", |view, _, cx| {
+            .text(texts::keep_this_computers(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::keep_this_computers)
             });
         let dismiss = self
             .button("orin-account-sync-dismiss", cx)
-            .text("Dismiss", |view, _, cx| {
+            .text(texts::dismiss(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::dismiss_sync)
             });
         Some(
@@ -99,7 +100,7 @@ impl OrinAccountSection {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(small(APPLIED, theme::colors().text)),
+                        .child(small(texts::applied(), theme::colors().text)),
                 )
                 .child(keep)
                 .child(dismiss)
@@ -111,7 +112,7 @@ impl OrinAccountSection {
 /// "Synced just now", "Synced 5 min ago", "Synced 2 h ago".
 pub fn synced_ago(at: Option<Instant>, now: Instant) -> String {
     let Some(at) = at else {
-        return "Not synced yet.".into();
+        return texts::not_yet().into();
     };
     words_for(now.saturating_duration_since(at))
 }
@@ -119,9 +120,9 @@ pub fn synced_ago(at: Option<Instant>, now: Instant) -> String {
 fn words_for(elapsed: Duration) -> String {
     let minutes = elapsed.as_secs() / 60;
     match minutes {
-        0 => "Synced just now.".into(),
-        1..=59 => format!("Synced {minutes} min ago."),
-        _ => format!("Synced {} h ago.", minutes / 60),
+        0 => texts::just_now().into(),
+        1..=59 => texts::minutes_ago(minutes),
+        _ => texts::hours_ago(minutes / 60),
     }
 }
 

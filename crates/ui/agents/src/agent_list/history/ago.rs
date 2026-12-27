@@ -1,13 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:39:49.133082
-+ Revised: 	2026/12/02 16:35:27.737647
++ Revised: 	2026/12/27 04:03:59.171712
 */
 
 //! When a past session was last active, as its row in the history menu says it: "Just now",
 //! "5 min ago", "2 h ago" the same day, "Yesterday", then the date, "24 Nov" (with the year when
 //! it isn't this year's).
 
+use crate::{
+    formats::{day_and_month, day_month_year},
+    texts::dates as texts,
+};
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 
 const MINUTE: u64 = 60;
@@ -25,20 +29,19 @@ fn last_active_in(zone: &TimeZone, at: u64, now: u64) -> String {
     let since = now.saturating_sub(at);
     if then.date() == today.date() || since < HOUR {
         return match since {
-            _ if since < MINUTE => "Just now".to_owned(),
-            _ if since < HOUR => format!("{} min ago", since / MINUTE),
-            _ => format!("{} h ago", since / HOUR),
+            _ if since < MINUTE => texts::just_now().to_owned(),
+            _ if since < HOUR => texts::minutes_ago(since / MINUTE),
+            _ => texts::hours_ago(since / HOUR),
         };
     }
     if today.date().yesterday().is_ok_and(|day| day == then.date()) {
-        return "Yesterday".to_owned();
+        return texts::yesterday().to_owned();
     }
-    let format = if then.year() == today.year() {
-        "%-d %b"
+    if then.year() == today.year() {
+        day_and_month(then.date())
     } else {
-        "%-d %b %Y"
-    };
-    then.strftime(format).to_string()
+        day_month_year(then.date())
+    }
 }
 
 fn zoned(zone: &TimeZone, at: u64) -> Option<ZonedDateTime> {
@@ -49,6 +52,7 @@ fn zoned(zone: &TimeZone, at: u64) -> Option<ZonedDateTime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use orin_i18n::{Language, within};
 
     #[test]
     fn unit_recent_times_count_back_and_older_ones_give_the_day() {
@@ -71,6 +75,11 @@ mod tests {
         ] {
             assert_eq!(last_active_in(&zone, at(then), now), said, "{then}");
         }
+        within(Language::Galician, || {
+            let said = |then| last_active_in(&zone, at(then), now);
+            assert_eq!(said("2026-11-26T13:55"), "Hai 5 min");
+            assert_eq!(said("2026-11-24T20:00"), "24 nov");
+        });
         assert_eq!(last_active_in(&zone, u64::MAX, now), "");
     }
 }

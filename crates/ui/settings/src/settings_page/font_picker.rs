@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:54.933420
-//+ Revised: 	2026/11/27 00:13:37.291407
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:54.933420
++ Revised: 	2026/12/27 04:09:33.819527
+*/
 
 //! Settings › Appearance: the picker that chooses the interface or the code font.
 
@@ -14,6 +14,7 @@ use crate::{
         Availability, ControlSpec, Emphasis, Press, RING, icon, measured, pressable, reveals_focus,
     },
     settings_page::SettingsPage,
+    texts::appearance as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
@@ -21,7 +22,6 @@ use std::rc::Rc;
 
 /// A row's side padding (`px_2`) at the default text size.
 const ROW_PADDING: f32 = 8.0;
-const FONT_SAMPLE: &str = "The quick brown fox jumps over the lazy dog · 0O 1lI {}[]";
 
 /// One row of a font list: the slot it chooses for, the font `name` (the system default when
 /// `None`), and whether it is the chosen one.
@@ -62,7 +62,7 @@ impl SettingsPage {
             } else {
                 Emphasis::Normal
             })
-            .tooltip(format!("Choose the {} font", slot.key()))
+            .tooltip(slot.choose_label())
             .text_icon(shown, Icon::ChevronDown, move |view, _, cx| {
                 view.toggle_font_picker(slot, cx)
             })
@@ -134,7 +134,7 @@ fn option_id(slot: FontSlot, name: Option<&str>) -> String {
 pub(super) fn missing_font_label(chosen: Option<&str>, names: &[String]) -> Option<String> {
     chosen
         .filter(|chosen| !names.iter().any(|name| name == chosen))
-        .map(|name| format!("{name} (not available)"))
+        .map(texts::font_not_available)
 }
 
 /// The box a font list sits in: bordered, scrolling, and raised above the page.
@@ -193,7 +193,7 @@ fn font_sample(font: &str) -> Div {
         .bg(rgb(colors.panel))
         .font_family(font.to_owned())
         .text_color(rgb(colors.soft_text))
-        .child(FONT_SAMPLE)
+        .child(texts::font_sample())
 }
 
 fn missing_row(label: String) -> Div {
@@ -208,5 +208,5 @@ fn loading_row() -> Div {
     div()
         .px_2()
         .text_color(rgb(theme::colors().muted))
-        .child("Loading fonts…")
+        .child(texts::loading_fonts())
 }

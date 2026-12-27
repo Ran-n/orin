@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:25:40.224866
-+ Revised: 	2026/12/23 17:25:40.224866
++ Revised: 	2026/12/27 04:09:39.180959
 */
 
 //! Several projects open at once, one of them shown. Showing another sets the one shown aside: its
@@ -11,7 +11,7 @@
 //! Doesn't own: opening a folder (`project_actions.rs`), or the sessions and shells set aside
 //! (`agent_list::projects`, the terminal panel).
 
-use super::{Workspace, holding::FolderChange, project_detach::Cleanup};
+use super::{Blocked, Workspace, holding::FolderChange, project_detach::Cleanup};
 use crate::{
     agent_list::AgentList,
     code_view::CodeView,
@@ -20,11 +20,7 @@ use crate::{
 };
 use gpui::{App, Context};
 use orin_process::launch::native_path;
-use orin_settings::MAX_OPEN_PROJECTS;
 use std::path::{Path, PathBuf};
-
-const AGENT_STARTING: &str = "Wait for the agent that is starting, then close the project.";
-const STILL_OPENING: &str = "Wait for the current folder to finish opening.";
 
 impl Workspace {
     /// Set the shown project aside, its agents and terminal running, for another to be shown.
@@ -64,35 +60,32 @@ impl Workspace {
     }
 
     /// Why `change` can't be made now, if it can't.
-    pub(super) fn change_blocked(&self, change: &FolderChange, cx: &App) -> Option<String> {
+    pub(super) fn change_blocked(&self, change: &FolderChange, cx: &App) -> Option<Blocked> {
         match change {
             FolderChange::Open(path) => self
                 .project_switch_blocked(cx)
-                .map(str::to_owned)
                 .or_else(|| self.no_room_for(path, cx)),
-            FolderChange::Close => self.project_close_blocked(cx).map(str::to_owned),
-            FolderChange::CloseAside(_) if self.closing(cx) => Some("Orin is closing.".to_owned()),
+            FolderChange::Close => self.project_close_blocked(cx),
+            FolderChange::CloseAside(_) if self.closing(cx) => Some(Blocked::Closing),
             FolderChange::CloseAside(_) => {
                 let loading = self.project_model.read(cx).loading;
-                loading.then(|| STILL_OPENING.to_owned())
+                loading.then_some(Blocked::Opening)
             }
         }
     }
 
     /// Why the project shown can't be closed now, if it can't.
-    pub fn project_close_blocked(&self, cx: &App) -> Option<&'static str> {
+    pub fn project_close_blocked(&self, cx: &App) -> Option<Blocked> {
         let starting = self.agent_list.read(cx).launching;
         self.project_switch_blocked(cx)
-            .or_else(|| starting.then_some(AGENT_STARTING))
+            .or_else(|| starting.then_some(Blocked::AgentStarting))
     }
 
     /// Why no other project than those open can be opened; `path` may be one of them.
-    fn no_room_for(&self, path: &Path, cx: &App) -> Option<String> {
+    fn no_room_for(&self, path: &Path, cx: &App) -> Option<Blocked> {
         let settings = self.settings(cx);
         let fits = settings.has_room_for_project() || settings.is_project_open(&native_path(path));
-        (!fits).then(|| {
-            format!("{MAX_OPEN_PROJECTS} projects are open, the most at once. Close one first.")
-        })
+        (!fits).then_some(Blocked::Full)
     }
 
     /// Whether `change` would cut off an agent in the middle of a turn. Showing another project

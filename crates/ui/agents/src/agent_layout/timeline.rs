@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:04.763520
-//+ Revised: 	2026/11/29 03:04:34.636467
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:04.763520
++ Revised: 	2026/12/27 04:03:56.576380
+*/
 
 //! The conversation as a timeline, as Claude Code draws it in VS Code: each step of the agent is a
 //! row on a thin rail with a status dot, and the user's message is a full-width box with the time
@@ -137,11 +137,11 @@ fn message_box(text: &str) -> Div {
         .child(text.to_owned())
 }
 
-/// "8:44 AM" in the computer's time zone.
+/// "8:44 AM" in the computer's time zone; "8:44" in Galician.
 pub fn local_time(at: SystemTime) -> Option<String> {
     let timestamp = jiff::Timestamp::try_from(at).ok()?;
     let zoned = timestamp.to_zoned_datetime(jiff::tz::TimeZone::system());
-    Some(zoned.strftime("%-I:%M %p").to_string())
+    Some(zoned.strftime(crate::texts::dates::clock()).to_string())
 }
 
 #[cfg(test)]

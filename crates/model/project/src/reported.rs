@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 14:53:55.845632
-//+ Revised: 	2026/11/26 06:49:01.277224
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 14:53:55.845632
++ Revised: 	2026/12/27 03:49:34.214283
+*/
 
 //! A changed file an agent reported, as a path in the project, even once the file is gone:
 //! an agent may delete what it reports, and the Changes list still shows it.
 
-use crate::{Project, ProjectError, io_error};
+use crate::{Project, ProjectError, failure::FileFault, io_error};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -85,9 +85,6 @@ fn ensure_is_file(path: &Path, canonical: &Path) -> Result<(), ProjectError> {
     }
     Err(io_error(
         path,
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "The reported path is a folder, not a file",
-        ),
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, FileFault::Folder),
     ))
 }

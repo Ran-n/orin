@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:51.948443
-+ Revised: 	2026/12/02 16:35:23.512593
++ Revised: 	2026/12/27 03:43:36.116456
 */
 
 //! A conversation carried over to another engine: the new session's state goes on from the old
@@ -10,7 +10,7 @@
 //! Doesn't own: what the new engine is told of it (`handoff.rs`) or when it happens
 //! (`engine_switch.rs`).
 
-use crate::{AgentMessage, AgentSnapshot, MessageRole};
+use crate::{AgentMessage, AgentSnapshot, MessageRole, texts::conversation as texts};
 use std::{sync::Arc, time::SystemTime};
 
 impl AgentSnapshot {
@@ -45,8 +45,8 @@ impl AgentSnapshot {
     pub fn switch_line(&self) -> String {
         let engine = self.provider.models_name();
         match self.model_option() {
-            Some(model) => format!("Switched to {} · {engine}", model.current_name()),
-            None => format!("Switched to {engine}"),
+            Some(model) => texts::switched_to_model(model.current_name(), engine),
+            None => texts::switched(engine),
         }
     }
 }

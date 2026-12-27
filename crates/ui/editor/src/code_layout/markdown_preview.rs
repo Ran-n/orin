@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 08:39:25.884327
-//+ Revised: 	2026/11/26 15:30:44.802435
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 08:39:25.884327
++ Revised: 	2026/12/27 03:40:23.376672
+*/
 
 //! The Markdown preview in the Code column, live from the editor's text; a link to a project
 //! file opens it here, a web link in the browser. The blocks are drawn by `orin-ui-shared`, as a
@@ -11,7 +11,7 @@
 use crate::{
     code_view::CodeView,
     controls::{Availability, measured},
-    markdown_view::{LINK_OUTSIDE_PROJECT, LINK_UNOPENABLE, LinkOpener, Links},
+    markdown_view::{LinkOpener, Links, link_outside_project, link_unopenable},
     shared::SharedAccess,
     theme,
 };
@@ -63,8 +63,8 @@ impl CodeView {
         match target {
             LinkTarget::External(url) => cx.open_url(&url),
             LinkTarget::File(path) => self.open_linked(path, window, cx),
-            LinkTarget::Outside => self.fail(LINK_OUTSIDE_PROJECT, cx),
-            LinkTarget::Unopenable => self.fail(LINK_UNOPENABLE, cx),
+            LinkTarget::Outside => self.fail(link_outside_project(), cx),
+            LinkTarget::Unopenable => self.fail(link_unopenable(), cx),
             LinkTarget::None => {
                 tracing::debug!(target: "orin::markdown", "an anchor link has nothing to open");
             }

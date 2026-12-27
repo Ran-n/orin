@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 17:28:12.081938
-+ Revised: 	2026/12/02 16:35:28.922721
++ Revised: 	2026/12/27 04:04:01.415216
 */
 
 //! How a tile looks: a header with the status dot, task and state; the newest lines of activity;
@@ -29,6 +29,7 @@ const BORDER: f32 = 1.0;
 
 impl Render for AgentTile {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_language(cx);
         let id = format!("agent-tile-{}", self.index);
         let tile = tile_box(&id, self.shown.status)
             .child(header(&self.shown))

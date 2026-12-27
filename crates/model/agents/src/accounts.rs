@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 09:16:12.335154
-+ Revised: 	2026/12/09 21:30:38.140537
++ Revised: 	2026/12/27 03:43:34.891401
 */
 
 //! Agent sign-in status, as each agent's own CLI reports it.
@@ -18,6 +18,7 @@ pub use sign_in::{sign_in_command_line, sign_out_command_line};
 pub use status::{CliOutput, claude_status, codex_status, gemini_status};
 
 use super::Provider;
+use crate::{Words, texts::accounts as texts};
 use orin_process::{cancel::Cancel, launch};
 use run::run;
 use serde::Serialize;
@@ -37,12 +38,12 @@ const CODEX_STATUS: &[&str] = &["login", "status"];
 #[serde(tag = "state", content = "detail", rename_all = "snake_case")]
 pub enum SignIn {
     /// Signed in; the detail is what the agent reports, such as the account email or method.
-    SignedIn(Option<String>),
+    SignedIn(Option<Words>),
     SignedOut,
     /// The agent's CLI is not on `PATH`, so Orin can neither check nor start a sign-in.
     NoCli,
     /// The status could not be determined; the detail says why.
-    Unknown(String),
+    Unknown(Words),
 }
 
 impl SignIn {
@@ -148,7 +149,7 @@ fn unchecked(provider: Provider) -> Account {
     Account {
         provider,
         cli: None,
-        sign_in: SignIn::Unknown("The check failed unexpectedly.".into()),
+        sign_in: SignIn::Unknown(Words::new(texts::check_failed)),
     }
 }
 

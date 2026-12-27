@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.374556
-+ Revised: 	2026/12/09 23:11:59.265276
++ Revised: 	2026/12/27 04:03:58.923884
 */
 
 //! Which engine an Orin session starts on, why Orin can't start, and what its sessions are called.
 
 use super::*;
-use crate::agent_list::launch::CHECKING_SIGN_INS;
 use crate::agent_list::test_lists::{list_with, models, ready, sign_in};
+use crate::texts::{accounts, launch};
 use gpui::{Entity, TestAppContext};
 
 fn remember(list: &Entity<AgentList>, engine: &str, cx: &mut TestAppContext) {
@@ -53,7 +53,7 @@ fn unit_without_that_engine_orin_starts_on_the_first_ready_one(cx: &mut TestAppC
 fn unit_orin_says_why_it_cannot_start(cx: &mut TestAppContext) {
     let none = list_with(&[], cx);
     none.read_with(cx, |list, cx| {
-        assert_eq!(list.orin_block(cx).as_deref(), Some(NO_ENGINE));
+        assert_eq!(list.orin_block(cx).as_deref(), Some(launch::no_engine()));
     });
     let list = list_with(&[Provider::Claude], cx);
     list.update(cx, |list, cx| {
@@ -71,10 +71,16 @@ fn regression_nothing_starts_while_the_sign_ins_are_checked(cx: &mut TestAppCont
     list.update(cx, |list, cx| {
         list.accounts = None;
         list.accounts_checking = true;
-        assert_eq!(list.orin_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
+        assert_eq!(
+            list.orin_block(cx).as_deref(),
+            Some(launch::checking_sign_ins())
+        );
         // A session restored or reopened names its engine, so it starts while the check runs.
         assert_eq!(list.launch_block(Provider::Codex, cx), None);
-        assert_ne!(list.chat_block(cx).as_deref(), Some(CHECKING_SIGN_INS));
+        assert_ne!(
+            list.chat_block(cx).as_deref(),
+            Some(launch::checking_sign_ins())
+        );
         list.accounts_checking = false;
         sign_in(list, &[Provider::Claude]);
         assert_eq!(list.orin_block(cx), None);
@@ -102,12 +108,12 @@ fn unit_an_engine_signed_out_or_missing_says_how_to_use_it(cx: &mut TestAppConte
         let EngineState::Unavailable(codex) = list.engine_state(Provider::Codex) else {
             panic!("Codex is signed out");
         };
-        assert_eq!(codex.status, NOT_SIGNED_IN);
+        assert_eq!(codex.status, accounts::not_signed_in());
         assert_eq!(codex.reason, "Sign in to Codex in Settings › Accounts");
         let EngineState::Unavailable(gemini) = list.engine_state(Provider::Gemini) else {
             panic!("Gemini CLI isn't installed");
         };
-        assert_eq!(gemini.status, NOT_INSTALLED);
+        assert_eq!(gemini.status, launch::not_installed());
         let reason = &gemini.reason;
         assert!(reason.starts_with("Gemini CLI isn't installed"), "{reason}");
     });
@@ -124,7 +130,7 @@ fn unit_an_engine_whose_command_is_missing_reads_not_installed(cx: &mut TestAppC
         let EngineState::Unavailable(codex) = list.engine_state(Provider::Codex) else {
             panic!("Codex has no command to sign in with");
         };
-        assert_eq!(codex.status, NOT_INSTALLED);
+        assert_eq!(codex.status, launch::not_installed());
         assert_eq!(codex.reason, "Sign in to Codex in Settings › Accounts");
     });
 }

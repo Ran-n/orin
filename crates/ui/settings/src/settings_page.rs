@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 09:16:12.029537
-+ Revised: 	2026/12/02 16:35:30.018093
++ Revised: 	2026/12/27 04:09:31.885810
 */
 
 //! The Settings page: appearance (theme, fonts, text size), agent accounts, layout, keyboard
@@ -30,6 +30,9 @@ mod keyboard_row;
 mod keyboard_state;
 #[cfg(all(test, feature = "test-support"))]
 mod keyboard_tests;
+mod language;
+#[cfg(all(test, feature = "test-support"))]
+mod language_tests;
 #[cfg(all(test, feature = "test-support"))]
 mod launch_tests;
 mod layout;
@@ -93,6 +96,8 @@ pub struct SettingsPage {
     pub font_names: Option<Vec<String>>,
     /// The installed fonts are being read on the background executor.
     pub fonts_listing: bool,
+    /// The list of languages is open.
+    pub(crate) languages_open: bool,
     /// Settings › Keyboard's search, recording and questions.
     pub keyboard: KeyboardState,
     /// Settings › Agents › Launch's fields.
@@ -139,6 +144,7 @@ impl SettingsPage {
             font_picker: None,
             font_names: None,
             fonts_listing: false,
+            languages_open: false,
             shown,
             scroll: ScrollHandle::new(),
             font_scroll: ScrollHandle::new(),
@@ -153,10 +159,15 @@ impl SettingsPage {
         if shown != self.shown {
             self.shown = shown;
             self.scroll.set_offset(Point::default());
-            self.font_picker = None;
+            self.close_lists();
             self.keyboard.settle();
         }
         cx.notify();
+    }
+
+    fn close_lists(&mut self) {
+        self.font_picker = None;
+        self.languages_open = false;
     }
 
     /// The control that had the keyboard is gone (a list that closed, a question answered): the
@@ -174,7 +185,7 @@ impl SettingsPage {
     /// Show `section`, with the keyboard on the page, and tell the window.
     pub fn open(&mut self, section: SettingsSection, window: &mut Window, cx: &mut Context<Self>) {
         self.edit_settings(cx, |settings| settings.page = Some(Page::Settings(section)));
-        self.font_picker = None;
+        self.close_lists();
         self.keyboard.settle();
         window.focus(&self.focus);
         cx.emit(SettingsPageEvent::Opened(section));
@@ -185,7 +196,7 @@ impl SettingsPage {
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_open(cx) {
             self.close_page(cx);
-            self.font_picker = None;
+            self.close_lists();
             self.keyboard.settle();
             window.focus(&self.window_focus);
             self.changed(cx);

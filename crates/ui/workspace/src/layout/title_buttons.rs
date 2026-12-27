@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 13:47:18.791172
-+ Revised: 	2026/12/02 16:35:32.177424
++ Revised: 	2026/12/27 04:09:33.016968
 */
 
 //! The title bar's buttons: the project button (folder · branch ▾) on the left, and on the right
@@ -17,6 +17,7 @@ use crate::{
     menus::{Menu, MenuPress},
     regions::{Toggle, strategy},
     shared::SharedAccess,
+    texts::title_bar as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, App, Context, Div, Window, prelude::*};
@@ -36,14 +37,13 @@ enum Visibility {
 
 /// What a region's toggle says: what pressing it does, and its shortcut when it has one.
 fn toggle_tooltip(toggle: Toggle, visibility: Visibility, cx: &App) -> String {
-    let verb = match visibility {
-        Visibility::Shown => "Hide",
-        Visibility::Hidden => "Show",
+    let does = match visibility {
+        Visibility::Shown => toggle.hide.text(),
+        Visibility::Hidden => toggle.show.text(),
     };
-    let what = toggle.region.title().to_lowercase();
     match toggle.action {
-        Some(action) => keymap::with_keys(&format!("{verb} {what}"), action, cx),
-        None => format!("{verb} {what}"),
+        Some(action) => keymap::with_keys(does, action, cx),
+        None => does.to_owned(),
     }
 }
 
@@ -58,7 +58,7 @@ impl Workspace {
             } else {
                 Emphasis::Ghost
             })
-            .tooltip("Recent folders, Open Folder… and Close Folder")
+            .tooltip(texts::project_menu())
             .text_icon(
                 self.project_label(cx),
                 Icon::ChevronDown,
@@ -158,8 +158,8 @@ impl Workspace {
         let open = self.menu_is_open(&Menu::Account);
         let account = self.orin_account.read(cx);
         let tooltip = match account.shown_name() {
-            Some(name) => format!("Accounts ({name})"),
-            None => "Accounts".to_owned(),
+            Some(name) => texts::accounts_of(name),
+            None => texts::accounts().to_owned(),
         };
         let face = account.face();
         let signed_out = matches!(face, Face::SignedOut);
@@ -197,7 +197,11 @@ impl Workspace {
             } else {
                 Emphasis::Ghost
             })
-            .tooltip(keymap::with_keys("Settings", "open_settings", cx))
+            .tooltip(keymap::with_keys(
+                orin_i18n::common::settings(),
+                "open_settings",
+                cx,
+            ))
             .icon(Icon::Settings, |view, window, cx| {
                 view.open_settings(SettingsSection::Appearance, window, cx)
             })

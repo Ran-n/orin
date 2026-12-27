@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:44.635478
-+ Revised: 	2026/12/23 17:26:00.282834
++ Revised: 	2026/12/27 04:09:39.051575
 */
 
 //! Taking the project out of the window, and stopping what belonged to it.
@@ -11,6 +11,7 @@ use crate::{
     events::{Event, EventSender},
     project_model::ProjectModel,
     shared::SharedAccess,
+    texts::projects as texts,
     workspace::Workspace,
 };
 use gpui::{App, Context, Point};
@@ -25,6 +26,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+// What a cleanup returns is only logged, so these stay in English.
 const AGENT_STOP_FAILED: &str = "An agent could not stop cleanly.";
 const SHELL_STOP_FAILED: &str = "The terminal could not stop cleanly.";
 const HISTORY_SAVE_FAILED: &str =
@@ -43,16 +45,13 @@ pub(crate) fn run_cleanup(cleanup: Cleanup) -> io::Result<()> {
         .flatten()
 }
 
-pub(crate) const CLEANUP_FAILED: &str =
-    "The previous sessions could not stop cleanly. Close Orin before starting more work.";
-
 /// Stops what belonged to a project just closed; a session that would not stop is shown.
 pub(super) fn report_cleanup(cleanup: Cleanup, sender: &EventSender) {
     let Err(error) = run_cleanup(cleanup) else {
         return;
     };
     tracing::error!(%error, "Project cleanup failed");
-    let failed = Event::Stopped(Err(CLEANUP_FAILED.into()));
+    let failed = Event::Stopped(Err(texts::cleanup_failed().into()));
     if sender.send(failed).is_err() {
         tracing::debug!(target: "orin::project", "Workspace closed during project cleanup");
     }

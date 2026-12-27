@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.609616
-+ Revised: 	2026/12/02 16:35:25.603029
++ Revised: 	2026/12/27 03:49:33.852112
 */
 
 //! Git diff and status access without shells, external diff tools, text converters, or the filters
@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-use super::{Project, ProjectError};
+use super::{GitFailure, Project, ProjectError};
 
 /// Where the Git program is, found once. `None` when Git isn't installed.
 static GIT: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -93,7 +93,7 @@ fn git_output(command: &mut Command) -> Result<std::process::Output, ProjectErro
     command.env("LC_ALL", "C").env("LANGUAGE", "C");
     orin_process::capture::output(command, GIT_TIMEOUT, MAX_GIT_OUTPUT).map_err(|error| {
         tracing::warn!(target: "orin::project", %error, "Git command could not start, or complete within its resource limits");
-        ProjectError::Git("Git could not finish. Check the repository and try again.".into())
+        ProjectError::Git(GitFailure::Unfinished)
     })
 }
 
@@ -141,7 +141,7 @@ impl Project {
         let output = git_output(&mut command)?;
         if !output.status.success() {
             tracing::warn!(target: "orin::project", code = output.status.code(), "git diff failed");
-            return Err(ProjectError::Git(failure(&output)));
+            return Err(ProjectError::Git(failure(&output).into()));
         }
         tracing::debug!(target: "orin::project", staged, "git diff read");
         Ok(lossy(output.stdout))
@@ -202,7 +202,7 @@ fn prefix_in_work_tree(place: &str) -> Option<&str> {
 fn git_program() -> Result<&'static Path, ProjectError> {
     GIT.get_or_init(|| locate_git(std::env::var_os("PATH").as_deref()))
         .as_deref()
-        .ok_or_else(|| ProjectError::Git("Git isn't installed.".into()))
+        .ok_or(ProjectError::Git(GitFailure::NotInstalled))
 }
 
 /// Git on `search_path`, taking only its absolute folders: a relative folder is the project's or
@@ -228,7 +228,7 @@ fn git(mut command: Command, arguments: &[&str]) -> Result<Option<String>, Proje
         return Ok(None);
     }
     tracing::warn!(target: "orin::project", code = output.status.code(), "git command failed");
-    Err(ProjectError::Git(message))
+    Err(ProjectError::Git(message.into()))
 }
 
 /// Git's output as text. A file in another encoding, or a name that isn't UTF-8, shows its

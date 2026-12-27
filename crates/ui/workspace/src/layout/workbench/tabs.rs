@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.472610
-//+ Revised: 	2026/11/25 21:05:28.254539
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.472610
++ Revised: 	2026/12/27 04:09:33.846091
+*/
 
 //! An editor group's tabs: one per open file, each with × (refused while it has unsaved edits)
 //! and a right-click menu, the first group's conversation tabs, and the group's … menu.
@@ -19,6 +19,7 @@ use crate::{
     file_icons::file_icon,
     menus::{Menu, MenuPress},
     shared::SharedAccess,
+    texts::tabs as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context, SharedString, prelude::*};
@@ -53,7 +54,7 @@ struct FileTab<'a> {
 /// A tab's title: its file name, with "(changes)" beside a diff.
 fn tab_title(name: String, content: Content) -> String {
     match content {
-        Content::Changes => format!("{name} (changes)"),
+        Content::Changes => texts::changes_of(name),
         Content::File => name,
     }
 }
@@ -164,9 +165,9 @@ impl Workspace {
             .single_press()
             .enabled(!dirty && !self.closing(cx))
             .tooltip(if dirty {
-                "Save or reload before closing"
+                texts::save_before_closing()
             } else {
-                "Close"
+                orin_i18n::common::close()
             })
             .icon(Icon::Close, move |view, _, cx| {
                 cx.stop_propagation();
@@ -188,7 +189,7 @@ impl Workspace {
         ControlSpec::new(id, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip("Editor actions")
+            .tooltip(texts::editor_actions())
             .icon(Icon::More, move |view, window, cx| {
                 view.focus_group(group, cx);
                 view.toggle_menu(MenuPress::new(Menu::Editor, anchor), window, cx)

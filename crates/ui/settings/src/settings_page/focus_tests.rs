@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:17:22.276078
-//+ Revised: 	2026/11/29 23:28:03.316187
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:17:22.276078
++ Revised: 	2026/12/27 04:09:33.316236
+*/
 
 //! The Settings page from the keyboard: Tab reaches its sections, cards and font rows, Enter and
 //! Space choose, and the page keeps the keyboard when the control that had it goes away.
@@ -13,6 +13,7 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Keystroke, Modifiers, MouseButton, MouseDownEvent,
     Render, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size,
 };
+use orin_i18n::{Language, within};
 use orin_settings::{LayoutKind, Page, SettingsSection, Theme, WorkspaceSettings};
 
 /// A window that holds the page as the real one does, so it is no taller than the window.
@@ -57,7 +58,7 @@ pub(super) fn opened(
 const MOST_STOPS: usize = 40;
 
 /// Press `key` on each tab stop in turn, from the page as it opened, until `done` holds; false
-/// when no stop does it.
+/// when no stop does it. One of them may choose a language, which stays this test's own.
 fn press_stops_until(
     (page, shared): (&Entity<SettingsPage>, &Entity<Shared>),
     key: &str,
@@ -65,7 +66,7 @@ fn press_stops_until(
     cx: &mut VisualTestContext,
 ) -> bool {
     let start = shared.read_with(cx, |shared, _| shared.settings.clone());
-    (1..=MOST_STOPS).any(|stop| {
+    let press = |stop| {
         shared.update(cx, |shared, cx| {
             shared.settings = start.clone();
             cx.notify();
@@ -85,7 +86,8 @@ fn press_stops_until(
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
         shared.read_with(cx, |shared, _| done(&shared.settings))
-    })
+    };
+    within(Language::English, || (1..=MOST_STOPS).any(press))
 }
 
 #[gpui::test]

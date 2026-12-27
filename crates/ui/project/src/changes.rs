@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.229400
-+ Revised: 	2026/12/24 17:05:06.426750
++ Revised: 	2026/12/27 04:09:28.166090
 */
 
 //! The review region's Changes tab: the selected agent's changed files, each with its Git letter
@@ -16,6 +16,7 @@ mod decision_tests;
 mod diff_pane;
 #[cfg(all(test, feature = "test-support"))]
 mod diff_tests;
+mod diff_words;
 mod fetch;
 mod keyboard;
 #[cfg(test)]
@@ -39,11 +40,14 @@ use super::{
     diff_view::DiffList,
     events::EventSender,
     project_model::{GitAnswer, ProjectEvent, ProjectModel},
+    sentence::Sentence,
     shared::{Shared, SharedAccess},
 };
 use gpui::{App, Context, Entity, EntityId, EventEmitter, FocusHandle, ScrollHandle};
 use std::{collections::HashMap, path::PathBuf};
 
+use diff_words::DiffWords;
+use orin_i18n::Language;
 pub use orin_project::ChangedFile;
 
 /// Whether the project is in Git, which decides what a changed file is compared with.
@@ -89,7 +93,7 @@ pub struct ChangesView {
     /// The last count failed and was asked again, once: Git may only have been slow.
     count_asked_again: bool,
     /// Why the files couldn't be counted, or the diff read; shown in place of the diff.
-    pub error: Option<String>,
+    pub error: Option<Sentence>,
     /// Each session's chosen file, for as long as its folder is open.
     chosen: HashMap<EntityId, PathBuf>,
     /// The folder `chosen` is of (`ProjectModel::generation`).
@@ -104,6 +108,8 @@ pub struct ChangesView {
     pub diff: DiffList,
     /// The diff's text, kept for the test driver.
     pub diff_text: String,
+    /// Orin's own words at the start of `diff_text`, and the language they were said in.
+    diff_words: (DiffWords, Language),
     /// The file `diff_text` is of.
     diff_of: Option<PathBuf>,
     /// The file whose diff failed and is asked again, once: Git may only have been slow.
@@ -152,6 +158,7 @@ impl ChangesView {
             diff_focus: cx.focus_handle().tab_stop(true),
             diff: DiffList::default(),
             diff_text: String::new(),
+            diff_words: Default::default(),
             diff_of: None,
             diff_asked_again: None,
             count_asked_again: false,
@@ -264,7 +271,7 @@ impl ChangesView {
         self.error = None;
         self.stats_generation += 1;
         self.diff_generation += 1;
-        self.show_diff(None, String::new());
+        self.show_diff(None, DiffWords::None, "");
         self.diff.reset_scroll();
     }
 

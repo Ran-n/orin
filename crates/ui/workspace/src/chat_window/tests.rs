@@ -1,20 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:35.249399
-+ Revised: 	2026/12/02 16:35:31.417096
++ Revised: 	2026/12/27 04:09:31.634288
 */
 
 //! A chat window's title, and when closing it asks first.
 
 use super::{
     closing::{Asking, CloseStep, InUse, close_step},
-    title::{CHAT, chat_name, window_title},
+    title::{chat_name, window_title},
 };
 
 #[test]
 fn unit_a_chat_is_called_chat_until_something_is_said() {
-    assert_eq!(chat_name(None), CHAT);
-    assert_eq!(chat_name(Some("   ")), CHAT);
+    assert_eq!(chat_name(None), "Chat");
+    assert_eq!(chat_name(Some("   ")), "Chat");
     assert_eq!(window_title(None), "Orin — Chat");
 }
 

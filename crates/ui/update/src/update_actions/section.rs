@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.990318
-//+ Revised: 	2026/11/26 15:30:45.959340
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.990318
++ Revised: 	2026/12/27 04:09:40.489783
+*/
 
 //! Settings › Updates: the running version, the automatic check, and the last check's result.
 //!
@@ -18,6 +18,7 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, Controls},
     shared::{Shared, SharedAccess},
+    texts::{messages, section as texts},
     theme,
     widgets::{setting, version_setting},
 };
@@ -46,8 +47,8 @@ impl Render for UpdatesSection {
             view.bar.update(cx, UpdateBar::toggle_update_checks)
         });
         let status = setting(
-            "Status",
-            "The result of the last check.",
+            texts::status(),
+            texts::status_help(),
             self.update_status(cx),
         );
         theme::column()
@@ -103,26 +104,26 @@ impl UpdatesSection {
                 ControlSpec::new("update-unskip", &self.controls, cx)
                     .single_press()
                     .enabled(self.can_check_for_updates(cx))
-                    .tooltip("Offer this version again and check now")
-                    .text(format!("Stop skipping {skipped}"), |view, _, cx| {
+                    .tooltip(texts::stop_skipping_help())
+                    .text(texts::stop_skipping(skipped), |view, _, cx| {
                         view.bar.update(cx, UpdateBar::unskip_update)
                     })
             }))
     }
 
     fn check_now_button(&self, cx: &Context<Self>) -> AnyElement {
-        let checking = self.bar.read(cx).state.checking;
+        let label = if self.bar.read(cx).state.checking {
+            messages::checking()
+        } else {
+            texts::check_now()
+        };
         ControlSpec::new("update-check-now", &self.controls, cx)
             .enabled(self.can_check_for_updates(cx))
-            .tooltip("Ask for the newest release now")
-            .icon_text(
-                Icon::Refresh,
-                if checking { "Checking…" } else { "Check now" },
-                |view, _, cx| {
-                    view.bar
-                        .update(cx, |bar, cx| bar.check_for_updates(CheckKind::Manual, cx))
-                },
-            )
+            .tooltip(texts::check_now_help())
+            .icon_text(Icon::Refresh, label, |view, _, cx| {
+                view.bar
+                    .update(cx, |bar, cx| bar.check_for_updates(CheckKind::Manual, cx))
+            })
     }
 
     fn install_button(&self, cx: &Context<Self>) -> AnyElement {

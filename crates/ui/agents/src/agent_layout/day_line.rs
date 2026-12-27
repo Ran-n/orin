@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.318642
-+ Revised: 	2026/12/02 16:35:20.318642
++ Revised: 	2026/12/27 04:03:55.446555
 */
 
 //! The line that marks a new day in a conversation: "Today", "Yesterday", or the date as
 //! "Tue 24 Nov 2026", centred between two thin rules; and the redraw at local midnight that
 //! turns "Today" into "Yesterday".
 
-use crate::theme;
+use crate::{formats::weekday_and_date, texts::dates as texts, theme};
 use gpui::{AnyElement, Div, div, prelude::*, px, rgb};
 use jiff::{civil::Date, tz::TimeZone};
 use std::time::Duration;
@@ -16,12 +16,12 @@ use std::time::Duration;
 /// How a day reads, seen on `today`.
 pub fn day_words(day: Date, today: Date) -> String {
     if day == today {
-        return "Today".to_owned();
+        return texts::today().to_owned();
     }
     if today.yesterday().ok() == Some(day) {
-        return "Yesterday".to_owned();
+        return texts::yesterday().to_owned();
     }
-    day.strftime("%a %-d %b %Y").to_string()
+    weekday_and_date(day)
 }
 
 /// Today in the computer's time zone.

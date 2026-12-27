@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.844826
-+ Revised: 	2026/12/02 16:35:29.483443
++ Revised: 	2026/12/27 04:04:03.109049
 */
 
 //! Whether a later change by the agent touched the text a change wrote: undoing the earlier one
@@ -10,8 +10,6 @@
 use super::{ChangeKey, Decisions, changes};
 use orin_agents::AgentSnapshot;
 use std::path::Path;
-
-pub const LATER: &str = "A later change touches the same lines: reject it first";
 
 /// Whether a change after `key` to the same file, not itself rejected, replaced text that `key`
 /// wrote, or wrote over text inside it.

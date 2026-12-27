@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.510197
-//+ Revised: 	2026/11/26 10:09:45.393149
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.510197
++ Revised: 	2026/12/27 04:09:36.796142
+*/
 
 //! The Start section: one prominent button to open a folder, and quieter links below it.
 
@@ -12,7 +12,10 @@ use crate::{
     controls::{Availability, ControlSpec, Controls, Emphasis, icon, measured},
     keymap,
     layout::{RowPadding, press_row},
+    texts::menus::open_folder,
+    texts::welcome as texts,
     theme,
+    workspace::Blocked,
     workspace::Workspace,
 };
 use gpui::{AnyElement, App, Context, Div, SharedString, Stateful, Window, div, prelude::*, rgb};
@@ -34,7 +37,7 @@ impl Workspace {
         let settings = Link {
             id: "welcome-settings",
             glyph: Icon::Settings,
-            label: "Settings".into(),
+            label: orin_i18n::common::settings().into(),
             shortcut: keymap::shortcut_text("open_settings", cx),
             availability: Availability::from(!self.closing(cx)),
         };
@@ -49,7 +52,7 @@ impl Workspace {
     fn open_folder_row(&self, cx: &Context<Self>) -> AnyElement {
         let tooltip = self
             .project_switch_blocked(cx)
-            .unwrap_or("Choose a project folder");
+            .map_or_else(|| texts::choose_a_folder().to_owned(), Blocked::text);
         // It opens a folder picker: a double click must not open two.
         let button = ControlSpec::new("welcome-open-folder", &self.controls, cx)
             .single_press()
@@ -57,7 +60,7 @@ impl Workspace {
             .emphasis(Emphasis::Primary)
             .large()
             .tooltip(tooltip)
-            .icon_text(Icon::OpenFolder, "Open Folder…", |view, window, cx| {
+            .icon_text(Icon::OpenFolder, open_folder(), |view, window, cx| {
                 view.pick_project(window, cx)
             });
         theme::row()

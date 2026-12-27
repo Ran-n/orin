@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:20.509684
-//+ Revised: 	2026/11/24 07:51:19.940121
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:20.509684
++ Revised: 	2026/12/27 04:09:35.743887
+*/
 
 //! A layout places the shared components in the window. The shell asks the strategy for the
 //! chosen layout once per frame, so a new layout is a new type here, not a branch elsewhere.
 
 use super::{mission::MissionControl, supervisor::Supervisor, workbench::Workbench};
-use crate::{assets::Icon, workspace::Workspace};
+use crate::{assets::Icon, sentence::Sentence, workspace::Workspace};
 use gpui::{AnyElement, Context};
 use orin_settings::{LayoutKind, RegionId, ReviewTab};
 use std::path::PathBuf;
@@ -19,6 +19,9 @@ pub struct Toggle {
     pub region: RegionId,
     pub control: &'static str,
     pub icon: Icon,
+    /// What its tooltip says while the region is on screen, and while it isn't.
+    pub hide: Sentence,
+    pub show: Sentence,
     /// The action whose current key its tooltip shows, if any.
     pub action: Option<&'static str>,
 }

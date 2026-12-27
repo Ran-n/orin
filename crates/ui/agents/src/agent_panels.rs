@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 08:39:25.884327
-//+ Revised: 	2026/11/24 07:48:38.762497
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 08:39:25.884327
++ Revised: 	2026/12/27 04:04:00.802686
+*/
 
 //! What stays pinned above an agent's message box: its plan, the approvals and sign-in it is
 //! waiting on, and the files it changed.
@@ -18,6 +18,7 @@ use super::{
     agent_details::plan_row,
     agent_view::AgentView,
     controls::{ControlSpec, Emphasis},
+    texts::conversation as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, Stateful, div, prelude::*, rgb};
@@ -107,5 +108,5 @@ fn plan_progress(done: usize, total: usize) -> Div {
         .flex_shrink_0()
         .text_size(theme::scaled(theme::TINY_TEXT))
         .text_color(rgb(theme::colors().muted))
-        .child(format!("Plan · {done} of {total} done"))
+        .child(texts::plan(done, total))
 }

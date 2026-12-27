@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/15 21:40:54.090097
-+ Revised: 	2026/12/02 16:35:27.325510
++ Revised: 	2026/12/27 04:03:57.493202
 */
 
 //! Settings › Accounts: checking each agent's sign-in and asking the window to start it in the
@@ -13,15 +13,12 @@ use crate::{
     assets::Icon,
     controls::ControlSpec,
     shared::SharedAccess,
+    texts::accounts as texts,
     theme,
     widgets::{section_heading, setting},
 };
 use gpui::{AnyElement, Context, prelude::*};
 use orin_agents::{Provider, accounts};
-
-/// What the Agent accounts heading says under its name.
-const AGENT_ACCOUNTS: &str = "Each agent signs in with its own command-line tool. Orin shows what \
-    each one reports and can start its sign-in in the terminal.";
 
 impl AccountsSection {
     /// Start `provider`'s own sign-in in the terminal, where the user answers its prompts; the
@@ -56,14 +53,7 @@ impl AccountsSection {
     /// Say why `provider`'s sign-in can't be typed for the user.
     fn refuse_sign_in(&mut self, provider: Provider, cx: &mut Context<Self>) {
         tracing::warn!(target: "orin::accounts", provider = provider.label(), "sign-in path can't be typed safely");
-        self.fail(
-            format!(
-                "The {} command's path contains %, which the terminal would change. \
-             Run its sign-in yourself in the terminal.",
-                provider.cli()
-            ),
-            cx,
-        );
+        self.fail(texts::sign_in_refused(provider.cli()), cx);
         cx.notify();
     }
 
@@ -74,8 +64,8 @@ impl AccountsSection {
     /// The Agent accounts heading, with Check again at its right end, over the agents' list.
     fn agent_accounts(&self, cx: &Context<Self>) -> AnyElement {
         let heading = section_heading(
-            "Agent accounts",
-            AGENT_ACCOUNTS,
+            texts::agent_accounts(),
+            texts::about_agent_accounts(),
             Some(self.check_accounts_button(cx)),
         );
         theme::column()
@@ -88,10 +78,8 @@ impl AccountsSection {
 
     fn tool_folders_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Tool folders",
-            "Orin runs the agents' command-line tools, not their VS Code extensions, and needs \
-             Node.js to run their adapters. If a tool is installed outside the usual places, add \
-             the folder that contains claude, codex, gemini, or npx.",
+            texts::tool_folders(),
+            texts::about_tool_folders(),
             self.tool_folders(cx),
         )
     }
@@ -100,13 +88,13 @@ impl AccountsSection {
         let checking = self.agent_list.read(cx).accounts_checking;
         ControlSpec::new("account-refresh", &self.controls, cx)
             .enabled(!checking && !self.closing(cx))
-            .tooltip("Ask each agent for its sign-in status again")
+            .tooltip(texts::about_check_again())
             .icon_text(
                 Icon::Refresh,
                 if checking {
-                    "Checking…"
+                    texts::checking()
                 } else {
-                    "Check again"
+                    texts::check_again()
                 },
                 |view, _, cx| view.refresh_tools(cx),
             )

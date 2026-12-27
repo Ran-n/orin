@@ -1,19 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.363777
-+ Revised: 	2026/12/25 11:47:00.120433
++ Revised: 	2026/12/27 03:49:34.117782
 */
 
 //! Local project access confined to a canonical workspace root.
 
 mod changed;
 mod content;
+mod failure;
 mod files;
 mod git;
 mod mentionable;
 mod reported;
 mod revert;
 mod saving;
+mod texts;
 mod version;
 mod watch;
 
@@ -21,6 +23,7 @@ use std::path::{Component, Path, PathBuf};
 
 pub use changed::ChangedFile;
 pub use content::{ByteOrderMark, FileContent, MAX_FILE_BYTES};
+pub use failure::GitFailure;
 pub use files::Entry;
 pub use git::{DiffChanges, FileStatus, GitStatus, LINE_COUNT_BUDGET, LineChange, NumStat};
 pub use mentionable::{Ignored, MAX_MENTIONABLE, MAX_RANKED, Mentionable, ranked};
@@ -52,7 +55,7 @@ pub enum ProjectError {
     #[error("This file is in a submodule, whose changes its own repository keeps")]
     Submodule,
     #[error("Git failed: {0}")]
-    Git(String),
+    Git(GitFailure),
 }
 
 pub(crate) fn io_error(path: &Path, source: std::io::Error) -> ProjectError {

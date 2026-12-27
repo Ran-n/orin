@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.383551
-+ Revised: 	2026/12/02 16:35:29.958854
++ Revised: 	2026/12/27 04:09:30.717806
 */
 
 //! The Changes tab as a component: the agent the window tells it about, with none selected,
@@ -10,6 +10,7 @@
 use super::{ChangedFile, ChangesView, SelectedAgent, Tracking, fetch};
 use crate::{project_model::ProjectModel, shared::Shared};
 use gpui::{AppContext, Entity, TestAppContext};
+use orin_i18n::{Language, within};
 use orin_project::{FileStatus, GitStatus, LineChange, Project, ProjectError};
 use orin_settings::WorkspaceSettings;
 use std::{fs, path::PathBuf};
@@ -113,7 +114,7 @@ fn component_a_diff_that_cannot_be_read_takes_the_diffs_place(cx: &mut TestAppCo
     let view = view(cx);
     view.update(cx, |view, cx| {
         view.diff_loaded(Ok("+added\n".into()), cx);
-        assert_eq!(view.diff_text, "+added\n");
+        assert!(view.diff_text.ends_with("+added\n"));
         view.diff_loaded(Err(ProjectError::InvalidPath), cx);
         assert!(view.error.is_some());
         assert!(
@@ -124,20 +125,10 @@ fn component_a_diff_that_cannot_be_read_takes_the_diffs_place(cx: &mut TestAppCo
 }
 
 #[test]
-fn unit_outside_git_the_file_is_shown_under_a_note() {
+fn unit_outside_git_files_have_no_counts() {
     let directory = tempfile::TempDir::new().unwrap();
     fs::write(directory.path().join("notes.txt"), "hello\n").unwrap();
     let project = Project::open(directory.path()).unwrap();
-    let text = fetch::diff(
-        &project,
-        std::path::Path::new("notes.txt"),
-        Tracking::Untracked,
-    )
-    .unwrap();
-    assert!(
-        text.starts_with("Not a Git repository") && text.ends_with("hello\n"),
-        "{text}"
-    );
     let files = fetch::count(
         &project,
         vec![directory.path().join("notes.txt")],
@@ -146,6 +137,29 @@ fn unit_outside_git_the_file_is_shown_under_a_note() {
     .unwrap();
     assert_eq!(files[0].path, PathBuf::from("notes.txt"));
     assert_eq!(files[0].change, None, "no counts outside Git");
+}
+
+#[gpui::test]
+fn component_outside_git_the_file_is_shown_under_a_note_in_the_language_in_use(
+    cx: &mut TestAppContext,
+) {
+    let directory = tempfile::TempDir::new().unwrap();
+    fs::write(directory.path().join("notes.txt"), "hello\n").unwrap();
+    let project = Project::open(directory.path()).unwrap();
+    let path = std::path::Path::new("notes.txt");
+    let read = fetch::diff(&project, path, Tracking::Untracked).unwrap();
+    view(cx).update(cx, |view, cx| {
+        view.diff_loaded(Ok(read), cx);
+        let english = "Not a Git repository: showing the file as it is now\n\nhello\n";
+        assert_eq!(view.diff_text, english);
+        within(Language::Galician, || {
+            view.say_diff_again();
+            let text = &view.diff_text;
+            assert!(text.starts_with("Non é un repositorio") && text.ends_with("\n\nhello\n"));
+        });
+        view.say_diff_again();
+        assert_eq!(view.diff_text, english);
+    });
 }
 
 #[test]

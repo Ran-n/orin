@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 11:25:49.122715
-//+ Revised: 	2026/11/26 10:09:45.451715
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 11:25:49.122715
++ Revised: 	2026/12/27 04:09:39.438476
+*/
 
 //! What the folder picker's answers do, with a stand-in for the picker itself.
 
@@ -13,7 +13,7 @@ use super::{
 use crate::{
     folders::{Picked, testing},
     shared::SharedAccess,
-    workspace::Workspace,
+    workspace::{Blocked, Workspace},
 };
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use orin_settings::WorkspaceSettings;
@@ -101,8 +101,8 @@ fn component_a_closing_window_opens_no_folder(cx: &mut TestAppContext) {
             .shared
             .update(cx, |shared, _| shared.closing = true);
         assert_eq!(
-            workspace.project_switch_blocked(cx),
-            Some("Orin is closing.")
+            workspace.project_switch_blocked(cx).map(Blocked::text),
+            Some("Orin is closing.".into())
         );
         assert!(!workspace.can_open_project(cx));
     });

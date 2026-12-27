@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:52.152581
-+ Revised: 	2026/12/02 16:35:27.381455
++ Revised: 	2026/12/27 04:03:58.074472
 */
 
 //! Choosing another engine's model once the conversation has begun: a session starts on that
@@ -20,14 +20,11 @@ mod tests;
 use super::{
     AgentList, EngineModel, launch::Kind, preferences::Remembered, replacement::Replacement,
 };
-use crate::{agent_view::SwitchTarget, shared::SharedAccess, shell_data::Workplace};
+use crate::{
+    agent_view::SwitchTarget, shared::SharedAccess, shell_data::Workplace, texts::launch as texts,
+};
 use gpui::{Context, EntityId};
 use orin_agents::{AgentSession, EngineSwitch, ModelPick, Provider};
-
-/// Why another engine's model can't be chosen while a turn runs or a permission waits.
-pub const WAIT_FOR_AGENT: &str = "Wait until the agent finishes";
-/// Why it can't be chosen while the conversation already moves.
-pub const SWITCH_UNDER_WAY: &str = "Wait until the switch to the other model finishes";
 
 impl AgentList {
     /// Move the conversation at `index` to `model`'s engine, with that model.
@@ -57,9 +54,9 @@ impl AgentList {
         let tab = &self.agents[index];
         let view = tab.view.read(cx);
         if view.switching_to().is_some() {
-            Some(SWITCH_UNDER_WAY.to_owned())
+            Some(texts::switch_under_way().to_owned())
         } else if !view.snapshot.takes_options() {
-            Some(WAIT_FOR_AGENT.to_owned())
+            Some(texts::wait_for_agent().to_owned())
         } else {
             self.start_block(engine, Kind::from(&tab.place), cx)
         }

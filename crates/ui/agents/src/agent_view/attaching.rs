@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:35.314825
-+ Revised: 	2026/12/02 16:35:28.982648
++ Revised: 	2026/12/27 04:04:01.638453
 */
 
 //! Images attached to the message being written: pasted from the clipboard, dropped on the box,
@@ -12,15 +12,13 @@
 //! (`agent_layout/attachments.rs`, `pictures.rs`).
 
 use super::AgentView;
+use crate::texts::message_box as texts;
 use gpui::{Context, PathPromptOptions};
 use orin_agents::{
     AttachError, ImageAttachment,
     attachments::{self, ensure_fits, image_type},
 };
 use std::path::PathBuf;
-
-/// What the box says when the system's file picker couldn't open.
-const PICKER_FAILED: &str = "The file picker couldn't open. Drop or paste the images instead.";
 
 /// The file extension a pasted image is named with, from its bytes.
 fn extension(bytes: &[u8]) -> &'static str {
@@ -38,7 +36,7 @@ impl AgentView {
             }
             Err(error) => {
                 tracing::warn!(target: "orin::agents", %error, "image not attached");
-                self.error = Some(error.to_string());
+                self.error = Some(error.sentence());
             }
         }
         cx.notify();
@@ -59,7 +57,7 @@ impl AgentView {
     pub fn attach_pasted(&mut self, image: &gpui::Image, cx: &mut Context<Self>) {
         self.pasted += 1;
         let bytes = image.bytes().to_vec();
-        let name = format!("Pasted image {}.{}", self.pasted, extension(&bytes));
+        let name = texts::pasted_image(self.pasted, extension(&bytes));
         self.attach(ImageAttachment::new(name, bytes), cx);
     }
 
@@ -91,7 +89,7 @@ impl AgentView {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Attach".into()),
+            prompt: Some(texts::attach().into()),
         });
         cx.spawn(async move |view, cx| {
             let picked = asked.await;
@@ -99,7 +97,7 @@ impl AgentView {
                 Ok(Ok(picked)) => view.attach_paths(picked.unwrap_or_default(), cx),
                 failed => {
                     tracing::warn!(target: "orin::agents", ?failed, "the image picker failed");
-                    view.error = Some(PICKER_FAILED.to_owned());
+                    view.error = Some(texts::picker_failed().to_owned());
                     cx.notify();
                 }
             });

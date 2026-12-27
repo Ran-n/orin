@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:19.366222
-//+ Revised: 	2026/11/25 19:51:11.228649
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:19.366222
++ Revised: 	2026/12/27 04:09:35.632569
+*/
 
 //! One region: a header (the grip that moves it, what the region puts there, and its … menu)
 //! above the region's content.
@@ -13,6 +13,7 @@ use crate::{
     controls::{Availability, ControlSpec, Emphasis, hint, icon, measured},
     menus::{Menu, MenuPress},
     shared::SharedAccess,
+    texts::regions as texts,
     theme,
     workspace::Workspace,
 };
@@ -180,7 +181,7 @@ impl Workspace {
             .items_center()
             .justify_center()
             .cursor(grip_cursor(motion))
-            .tooltip(hint(format!("Drag to move {}", id.title())))
+            .tooltip(hint(texts::drag_to_move(id.title())))
             .child(icon(Icon::Grip, grip_color(motion)))
             .child(measured(handle_id, !self.closing(cx), &self.controls))
             .when(!self.closing(cx), |grip| {
@@ -194,7 +195,7 @@ impl Workspace {
         ControlSpec::new(control, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip(format!("{} actions", id.title()))
+            .tooltip(texts::actions(id.title()))
             .icon(Icon::More, move |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::Region(id), &anchor), window, cx)
             })

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:00:45.759862
-//+ Revised: 	2026/11/24 07:50:37.878155
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:00:45.759862
++ Revised: 	2026/12/27 04:09:32.114949
+*/
 
 //! The documents region: a tab per open file or diff, the shown one's actions, and the document
 //! itself. It is apart from the review's listings, so picking Changes or Files never hides a
@@ -20,12 +20,12 @@ use crate::{
     menus::{Menu, MenuPress},
     regions::RegionParts,
     shared::SharedAccess,
+    texts::tabs as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, App, Context, prelude::*};
 
 const EDITOR_ACTIONS_ID: &str = "editor-actions";
-const NO_DOCUMENT: &str = "Choose a tab, or open a file from Files.";
 
 impl Workspace {
     /// Whether the documents have a region on screen here: one is open and they aren't hidden.
@@ -46,7 +46,7 @@ impl Workspace {
         let body = if self.document_open(cx) {
             self.active_code(cx).clone().into_any_element()
         } else {
-            empty_hint(NO_DOCUMENT)
+            empty_hint(texts::no_document())
         };
         RegionParts {
             header,
@@ -87,7 +87,7 @@ impl Workspace {
         ControlSpec::new(EDITOR_ACTIONS_ID, &self.controls, cx)
             .enabled(self.document_open(cx) && !self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip("Editor actions")
+            .tooltip(texts::editor_actions())
             .icon(Icon::More, |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::Editor, EDITOR_ACTIONS_ID), window, cx)
             })

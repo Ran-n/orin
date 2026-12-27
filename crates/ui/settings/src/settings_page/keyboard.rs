@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.265709
-//+ Revised: 	2026/11/27 00:13:37.223020
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.265709
++ Revised: 	2026/12/27 04:09:34.679907
+*/
 
 //! Settings › Keyboard: every shortcut by what it does, grouped, with a search over names and
 //! keys, and Reset all at the bottom, confirmed in place.
@@ -13,11 +13,11 @@ use crate::{
     controls::{ControlSpec, Emphasis},
     keymap::{self, Group, SHORTCUTS, Shortcut},
     settings_page::SettingsPage,
+    texts::keyboard as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, px, rgb};
-
-const NO_MATCH: &str = "No shortcut matches. Search for what it does or for its keys.";
+use orin_i18n::{Language, within};
 
 /// What the shortcuts are listed against: the keys bound now, and the search, lowercased.
 struct Search<'a> {
@@ -86,8 +86,8 @@ impl SettingsPage {
             self.reset_all_button(cx)
         };
         setting(
-            "Reset",
-            "Every shortcut back to the keys Orin starts with.",
+            texts::reset(),
+            texts::reset_all_help(),
             control.into_any_element(),
         )
     }
@@ -98,15 +98,17 @@ impl SettingsPage {
             .emphasis(Emphasis::Danger)
             .single_press()
             .enabled(!self.closing(cx))
-            .text("Yes", |page, _, cx| page.reset_all_shortcuts(cx));
-        let no =
-            ControlSpec::new("keys-reset-all-no", &self.controls, cx).text("No", |page, _, cx| {
+            .text(texts::yes(), |page, _, cx| page.reset_all_shortcuts(cx));
+        let no = ControlSpec::new("keys-reset-all-no", &self.controls, cx).text(
+            texts::no(),
+            |page, _, cx| {
                 page.keyboard.confirm_reset_all = false;
                 cx.notify();
-            });
+            },
+        );
         let question = div()
             .text_color(rgb(theme::colors().warning))
-            .child("Reset all?");
+            .child(texts::reset_all_question());
         theme::row().gap_1().child(question).child(yes).child(no)
     }
 
@@ -115,7 +117,7 @@ impl SettingsPage {
         theme::row().child(
             ControlSpec::new("keys-reset-all", &self.controls, cx)
                 .enabled(changed && !self.closing(cx))
-                .text("Reset all shortcuts", |page, _, cx| {
+                .text(texts::reset_all(), |page, _, cx| {
                     page.keyboard.settle();
                     page.keyboard.confirm_reset_all = true;
                     cx.notify();
@@ -127,15 +129,33 @@ impl SettingsPage {
 fn no_shortcut_matches() -> AnyElement {
     div()
         .text_color(rgb(theme::colors().muted))
-        .child(NO_MATCH)
+        .child(texts::no_match())
         .into_any_element()
 }
 
-/// Whether `entry` shows for `query`: its name or one of its keys contains it.
+/// Whether `entry` shows for `query`: its name, in the language in use or in English, or one of its
+/// keys contains it.
 fn matches(entry: &Shortcut, keys: &[String], query: &str) -> bool {
+    let named = || entry.name().to_lowercase().contains(query);
     query.is_empty()
-        || entry.name.to_lowercase().contains(query)
+        || named()
+        || within(Language::English, named)
         || keys
             .iter()
             .any(|key| keymap::label(key).to_lowercase().contains(query))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Language, keymap, matches, within};
+
+    #[test]
+    fn unit_a_shortcut_is_found_by_its_name_in_the_language_in_use_and_in_english() {
+        let entry = keymap::shortcut("new_agent").unwrap();
+        assert!(matches(entry, &[], "start an") && !matches(entry, &[], "iniciar"));
+        within(Language::Galician, || {
+            assert!(matches(entry, &[], "iniciar") && matches(entry, &[], "start an"));
+            assert!(!matches(entry, &[], "terminal"));
+        });
+    }
 }

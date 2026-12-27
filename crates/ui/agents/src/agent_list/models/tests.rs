@@ -1,17 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.397460
-+ Revised: 	2026/12/02 16:35:27.876965
++ Revised: 	2026/12/27 04:03:59.538555
 */
 
 //! The model picker's groups: every engine in order, its models from the session or the cache,
 //! and which of them can be chosen.
 
 use super::*;
-use crate::agent_list::{
-    engines::{NOT_INSTALLED, NOT_SIGNED_IN},
-    test_lists::{add_session, list_with, models, ready, sign_in},
-};
+use crate::agent_list::test_lists::{add_session, list_with, models, ready, sign_in};
 use gpui::{Entity, TestAppContext};
 use orin_agents::{AgentMessage, AgentStatus, MessageRole};
 use std::sync::Arc;
@@ -72,7 +69,7 @@ fn unit_every_engine_is_a_group_in_order_with_its_models(cx: &mut TestAppContext
     assert!(gemini.starts_with("Gemini CLI isn't installed"), "{gemini}");
     assert_eq!(
         groups[2].unavailable.as_ref().map(|why| why.status),
-        Some(NOT_INSTALLED)
+        Some(texts::not_installed())
     );
     assert_eq!(groups[2].models, None);
 }
@@ -84,7 +81,10 @@ fn unit_a_signed_out_engine_lists_nothing_and_says_where_to_sign_in(cx: &mut Tes
     let codex = &groups(&list, cx)[1];
     assert_eq!(codex.models, None, "its cached models aren't offered");
     let unavailable = codex.unavailable.as_ref();
-    assert_eq!(unavailable.map(|why| why.status), Some(NOT_SIGNED_IN));
+    assert_eq!(
+        unavailable.map(|why| why.status),
+        Some(crate::texts::accounts::not_signed_in())
+    );
     assert_eq!(
         unavailable.map(|why| why.reason.as_str()),
         Some("Sign in to Codex in Settings › Accounts")
@@ -99,7 +99,7 @@ fn unit_a_ready_engine_not_read_yet_says_so_and_why_a_read_failed(cx: &mut TestA
     assert_eq!(
         codex,
         Some(Unavailable {
-            status: READING_MODELS,
+            status: texts::reading_models(),
             reason: "Orin is reading ChatGPT's models".to_owned(),
         })
     );
@@ -111,7 +111,7 @@ fn unit_a_ready_engine_not_read_yet_says_so_and_why_a_read_failed(cx: &mut TestA
     assert_eq!(
         codex,
         Some(Unavailable {
-            status: MODELS_UNREAD,
+            status: texts::models_unread(),
             reason: "Orin couldn't read ChatGPT's models: npx is missing".to_owned(),
         })
     );
@@ -139,7 +139,7 @@ fn unit_while_working_or_asking_other_engines_wait(cx: &mut TestAppContext) {
             let view = list.agents[0].view.clone();
             view.update(cx, |view, _| view.snapshot.status = status);
         });
-        let waiting = ModelChoice::Blocked(WAIT_FOR_AGENT.to_owned());
+        let waiting = ModelChoice::Blocked(texts::wait_for_agent().to_owned());
         assert_eq!(groups(&list, cx)[1].choice, waiting, "{status:?}");
     }
 }

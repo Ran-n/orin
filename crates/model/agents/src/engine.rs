@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:23.247522
-+ Revised: 	2026/12/02 16:35:23.599119
++ Revised: 	2026/12/27 03:43:36.161450
 */
 
 //! The engine: one thread that owns a session's protocol, sends what the user asks for, and turns
@@ -28,10 +28,12 @@ mod responses;
 mod waiting;
 
 use super::{
-    AgentStatus, OptionTicket, Start,
+    AgentStatus, OptionTicket, Start, Words,
     image_store::SessionImages,
     protocol,
     state::{SharedState, lock},
+    texts::adapter,
+    words::sentence,
 };
 use orin_process::ProcessTree;
 
@@ -147,7 +149,7 @@ impl Engine {
         {
             // Error text is UI data and may contain agent/user text; never log it.
             tracing::error!("ACP session failed");
-            lock(&self.state).fail(error.to_string());
+            lock(&self.state).fail(sentence(&error));
         }
         self.cleanup();
     }
@@ -161,6 +163,6 @@ impl Engine {
     fn send(&self, frame: Value) -> Result<()> {
         self.outbound
             .try_send(frame)
-            .map_err(|_| anyhow::anyhow!("The ACP adapter is not accepting messages."))
+            .map_err(|_| Words::new(adapter::not_accepting).into())
     }
 }

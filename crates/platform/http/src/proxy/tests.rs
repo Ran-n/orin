@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/25 18:04:22.508454
-+ Revised: 	2026/12/02 16:35:26.312578
++ Revised: 	2026/12/27 03:56:39.623499
 */
 
 //! Tests for which proxy variables are refused.
 
-use super::check_in;
+use super::{Unusable, check_in};
 use std::ffi::OsString;
 
-fn check(set: &[(&str, &str)]) -> Result<(), String> {
+fn check(set: &[(&str, &str)]) -> Result<(), Unusable> {
     check_in(|variable| {
         set.iter()
             .find(|(name, _)| *name == variable)

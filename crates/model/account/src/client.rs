@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:27:57.439625
-+ Revised: 	2026/12/27 03:53:53.313558
++ Revised: 	2026/12/27 04:18:27.505087
 */
 
 //! The account service's client: one blocking call per route the app uses, through `orin-http`, so
@@ -199,7 +199,7 @@ impl AccountClient {
 
     /// Send `call` and take its answer, refusing first when the proxy variables can't be used.
     fn send(&self, call: Call<'_>) -> Result<Reply, AccountError> {
-        proxy::check().map_err(AccountError::Unreachable)?;
+        proxy::check().map_err(|refused| AccountError::Unreachable(refused.to_string()))?;
         let url = format!("{}{}", self.base, call.path);
         let extra = Extra {
             token: call.token,

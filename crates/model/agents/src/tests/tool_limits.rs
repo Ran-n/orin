@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:00:38.384567
-//+ Revised: 	2026/11/29 18:34:13.733009
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:00:38.384567
++ Revised: 	2026/12/27 03:43:38.406464
+*/
 
 //! How much of one tool call is kept: its output, its labels, and the files it names.
 
 use super::*;
-use crate::limits::{CUT_MARK, MAX_OUTPUT_BYTES};
+use crate::{limits::MAX_OUTPUT_BYTES, texts::conversation::cut_mark};
 
 /// One content entry of text, as an adapter sends a result.
 fn text(text: &str) -> Value {
@@ -28,7 +28,7 @@ fn regression_long_output_is_cut_instead_of_ending_the_conversation() {
     assert!(call.shortened);
     let output = call.raw_output.as_ref().unwrap();
     assert_eq!(output["exit"], 0, "short fields are kept");
-    assert!(output["stdout"].as_str().unwrap().ends_with(CUT_MARK));
+    assert!(output["stdout"].as_str().unwrap().ends_with(cut_mark()));
     let kept = call.raw_input.as_ref().unwrap().to_string().len() + output.to_string().len();
     assert!(kept <= 2 * MAX_OUTPUT_BYTES + 1_024, "{kept}");
 }
@@ -41,7 +41,7 @@ fn unit_content_is_kept_up_to_one_limit_across_its_entries() {
     updates::tool_update(&mut state, &json!({"toolCallId":"run","content":entries})).unwrap();
     let call = &state.tool_calls[0];
     assert_eq!(call.content.len(), 3);
-    assert_eq!(call.content[2], CUT_MARK);
+    assert_eq!(call.content[2], cut_mark());
     assert!(call.shortened);
     let whole = [text(&half), text(&half)];
     updates::tool_update(&mut state, &json!({"toolCallId":"exact","content":whole})).unwrap();
@@ -95,7 +95,7 @@ fn unit_labels_are_cut_and_ids_and_paths_too_long_are_refused() {
     updates::tool_update(&mut state, &update).unwrap();
     let call = &state.tool_calls[0];
     for cut in [&call.title, &call.status, &call.kind] {
-        assert!(cut.len() < 2_000 && cut.ends_with(CUT_MARK));
+        assert!(cut.len() < 2_000 && cut.ends_with(cut_mark()));
     }
     assert_eq!(call.locations, [std::path::PathBuf::from("a.rs")]);
     let overlong =
@@ -131,13 +131,32 @@ fn unit_a_long_diff_is_cut_within_the_call_budget() {
         {"type":"diff","path":"a.rs","oldText":long,"newText":long}]});
     updates::tool_update(&mut state, &update).unwrap();
     let diff = &state.tool_calls[0].diffs[0];
-    assert!(diff.len() <= crate::limits::MAX_OUTPUT_BYTES + 2 * crate::limits::CUT_MARK.len());
-    assert!(diff.old_text.ends_with(crate::limits::CUT_MARK));
-    assert!(diff.new_text.ends_with(crate::limits::CUT_MARK));
+    assert!(diff.len() <= crate::limits::MAX_OUTPUT_BYTES + 2 * cut_mark().len());
+    assert!(diff.old_text.ends_with(cut_mark()));
+    assert!(diff.new_text.ends_with(cut_mark()));
     assert!(
         state.tool_calls[0].shortened,
         "a cut diff is noted as shortened"
     );
+    assert!(diff.is_shortened());
+}
+
+#[test]
+fn unit_a_diff_is_shortened_when_orin_cut_it_whatever_its_text_ends_with() {
+    let shortened = |old: &str, new: &str| {
+        let mut state = working();
+        let diff = json!({"type":"diff","path":"a.rs","oldText":old,"newText":new});
+        let update = json!({"toolCallId":"edit","kind":"edit","content":[diff]});
+        updates::tool_update(&mut state, &update).unwrap();
+        state.tool_calls[0].diffs[0].is_shortened()
+    };
+    let long = "x".repeat(MAX_OUTPUT_BYTES);
+    assert!(shortened(&long, "b") && shortened("a", &long));
+    assert!(!shortened("a", &format!("b{}", cut_mark())));
+    // The language chosen when it was cut is no longer the one in use.
+    assert!(orin_i18n::within(orin_i18n::Language::Galician, || {
+        shortened("a", &long)
+    }));
 }
 
 #[test]

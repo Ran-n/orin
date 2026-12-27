@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:53:07.317473
-//+ Revised: 	2026/11/25 19:51:03.899650
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:53:07.317473
++ Revised: 	2026/12/27 04:04:00.987094
+*/
 
 //! The buttons of an agent's choices on an approval request, with Decline last, shared by the
 //! conversation and the tiles.
@@ -92,7 +92,7 @@ fn decline_choice<V: 'static>(
         cx,
     )
     .single_press()
-    .text("Decline", move |view, _, cx| {
+    .text(crate::texts::tools::decline(), move |view, _, cx| {
         answer(view, &request_id, None, cx)
     })
 }

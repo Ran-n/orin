@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:01.290541
-+ Revised: 	2026/12/02 16:35:26.616692
++ Revised: 	2026/12/27 04:09:27.998855
 */
 
 //! Signed out: first one row saying so, with Sign in and Create account at its right end, so the
@@ -19,6 +19,7 @@ use super::{
 };
 use crate::{
     controls::{ControlSpec, Emphasis},
+    texts::{security, sign_in as texts},
     theme,
 };
 use gpui::{AnyElement, Context, Div, Window, div, prelude::*, px, rgb};
@@ -62,10 +63,10 @@ impl OrinAccountSection {
                     .flex_1()
                     .min_w(px(OFFER_ROOM))
                     .text_color(rgb(colors.soft_text))
-                    .child("Not signed in. Orin works without an account."),
+                    .child(texts::not_signed_in()),
             )
-            .child(button(SIGN_IN_TAB, "Sign in", Mode::SignIn))
-            .child(button(CREATE_TAB, "Create account", Mode::Create))
+            .child(button(SIGN_IN_TAB, texts::sign_in(), Mode::SignIn))
+            .child(button(CREATE_TAB, texts::create(), Mode::Create))
     }
 
     /// Sign in and Create account as one segmented control, the open one filled, and "Not now",
@@ -85,7 +86,7 @@ impl OrinAccountSection {
         let close = ControlSpec::new("orin-account-not-now", &self.controls, cx)
             .emphasis(Emphasis::Ghost)
             .enabled(self.idle(cx))
-            .text("Not now", |view, _, cx| view.close_form(cx));
+            .text(texts::not_now(), |view, _, cx| view.close_form(cx));
         let colors = theme::colors();
         let segments = theme::row()
             .p(px(2.))
@@ -94,8 +95,8 @@ impl OrinAccountSection {
             .border_1()
             .border_color(rgb(colors.border))
             .bg(rgb(colors.background))
-            .child(tab(SIGN_IN_TAB, "Sign in", Mode::SignIn))
-            .child(tab(CREATE_TAB, "Create account", Mode::Create));
+            .child(tab(SIGN_IN_TAB, texts::sign_in(), Mode::SignIn))
+            .child(tab(CREATE_TAB, texts::create(), Mode::Create));
         theme::row()
             .gap_2()
             .child(segments)
@@ -123,13 +124,13 @@ impl OrinAccountSection {
         };
         vec![
             Labelled {
-                label: "Username",
+                label: texts::username(),
                 field: fields.username.clone(),
                 eye: None,
                 hint: username_hint,
             }
             .into_element(),
-            self.secret_field(("Password", password_hint), &fields.password, cx),
+            self.secret_field((security::password(), password_hint), &fields.password, cx),
         ]
     }
 
@@ -139,19 +140,22 @@ impl OrinAccountSection {
         let (code, new_password) = (secret(&fields.code, cx), secret(&fields.new_password, cx));
         vec![
             Labelled {
-                label: "Username",
+                label: texts::username(),
                 field: fields.username.clone(),
                 eye: None,
                 hint: None,
             }
             .into_element(),
             self.secret_field(
-                ("Recovery code", recovery_code_problem(&code)),
+                (texts::recovery_code(), recovery_code_problem(&code)),
                 &fields.code,
                 cx,
             ),
             self.secret_field(
-                ("New password", password_problem(&new_password, &username)),
+                (
+                    security::new_password(),
+                    password_problem(&new_password, &username),
+                ),
                 &fields.new_password,
                 cx,
             ),
@@ -161,9 +165,9 @@ impl OrinAccountSection {
     /// The primary button, as wide as its label, with the small link beside it.
     fn primary_row(&self, cx: &Context<Self>) -> Div {
         let (id, label) = match self.mode {
-            Mode::Offer | Mode::SignIn => ("orin-account-sign-in", "Sign in"),
-            Mode::Create => ("orin-account-create", "Create account"),
-            Mode::Recover => ("orin-account-recover", "Recover and sign in"),
+            Mode::Offer | Mode::SignIn => ("orin-account-sign-in", texts::sign_in()),
+            Mode::Create => ("orin-account-create", texts::create()),
+            Mode::Recover => ("orin-account-recover", texts::recover()),
         };
         let primary = ControlSpec::new(id, &self.controls, cx)
             .emphasis(Emphasis::Primary)
@@ -172,8 +176,8 @@ impl OrinAccountSection {
             .enabled(self.idle(cx) && self.job(cx).is_some())
             .text(label, |view, window, cx| view.submit(window, cx));
         let (link_id, link, mode) = match self.mode {
-            Mode::Recover => ("orin-account-back", "Back to sign in", Mode::SignIn),
-            _ => ("orin-account-forgot", "Forgot password?", Mode::Recover),
+            Mode::Recover => ("orin-account-back", texts::back(), Mode::SignIn),
+            _ => ("orin-account-forgot", texts::forgot(), Mode::Recover),
         };
         let link = ControlSpec::new(link_id, &self.controls, cx)
             .emphasis(Emphasis::Ghost)

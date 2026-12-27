@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 08:49:27.523114
-+ Revised: 	2026/12/02 16:35:24.623277
++ Revised: 	2026/12/27 03:43:37.004528
 */
 
 //! Opening an earlier session again: what the agent announced it can do (ACP
@@ -13,7 +13,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// The start of what a session that couldn't be opened again says.
+/// The start of what a session that couldn't be opened again says, in English only. Whether that is
+/// why a session failed is `AgentSnapshot::reopen_failed`, which answers in every language.
 pub const REOPEN_FAILED: &str = "Couldn't reopen this session: ";
 
 /// How the agent can open one of its sessions again, preferring a load, which replays the

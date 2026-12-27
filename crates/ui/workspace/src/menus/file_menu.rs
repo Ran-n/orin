@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.340356
-+ Revised: 	2026/12/02 16:35:21.340356
++ Revised: 	2026/12/27 04:09:34.683813
 */
 
 //! A file or folder row's right-click menu, in Files and Source Control, and the entry editor tabs
@@ -10,10 +10,8 @@
 
 use super::entry::{Entry, Item};
 use crate::{
-    controls::Availability,
-    layout::agent_mention::{START_AN_AGENT_FIRST, mention_of},
-    shared::SharedAccess,
-    workspace::Workspace,
+    controls::Availability, layout::agent_mention::mention_of, shared::SharedAccess,
+    texts::menus as texts, workspace::Workspace,
 };
 use gpui::Context;
 use std::path::Path;
@@ -26,7 +24,7 @@ impl Workspace {
             let target = path.to_path_buf();
             let item = Item::new(
                 "file-resolve-conflicts",
-                "Resolve conflicts with agent",
+                texts::resolve_conflicts(),
                 move |view, window, cx| view.resolve_with_agent(Some(target.clone()), window, cx),
             )
             .enabled(Availability::from(!self.closing(cx)));
@@ -39,13 +37,11 @@ impl Workspace {
     pub(super) fn mention_entry(&self, path: &Path, cx: &Context<Self>) -> Entry {
         let mention = mention_of(path, None);
         let can = self.can_mention(cx);
-        let item = Item::new(
-            "file-mention",
-            "Mention in agent message",
-            move |view, window, cx| view.mention_in_agent(&mention, window, cx),
-        )
+        let item = Item::new("file-mention", texts::mention(), move |view, window, cx| {
+            view.mention_in_agent(&mention, window, cx)
+        })
         .enabled(Availability::from(can))
-        .tooltip((!can).then_some(START_AN_AGENT_FIRST));
+        .tooltip((!can).then(texts::start_an_agent_first));
         Entry::Item(item)
     }
 }

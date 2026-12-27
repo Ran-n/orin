@@ -1,0 +1,19 @@
+[package]
+name = "orin-i18n"
+description = "The languages Orin speaks, the one in use, and the macro that keeps each text's translations side by side"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+sys-locale.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

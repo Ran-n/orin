@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.391493
-//+ Revised: 	2026/11/24 11:25:48.938068
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.391493
++ Revised: 	2026/12/27 04:09:33.090720
+*/
 
 //! Workbench's editor region: per group, a tab per open file (a diff tab reads "<file>
 //! (changes)"), a breadcrumb under them and the open file below; split down, the second group
@@ -17,12 +17,11 @@ mod tabs;
 pub use conversation_tabs::ConversationTabs;
 
 use crate::{
-    layout::empty_hint, regions::RegionParts, shared::SharedAccess, theme, workspace::Workspace,
+    layout::empty_hint, regions::RegionParts, shared::SharedAccess, texts::tabs as texts, theme,
+    workspace::Workspace,
 };
 use gpui::{AnyElement, Context, Div, MouseButton, div, prelude::*, rgb};
 use orin_settings::SplitDirection;
-
-const NO_FILE: &str = "Open a file from the Explorer.";
 
 /// The box around the second group, which draws the border between the groups.
 fn group_frame() -> Div {
@@ -135,7 +134,7 @@ impl Workspace {
                 .into_any_element();
         }
         if self.settings(cx).document_file(group).is_none() {
-            return empty_hint(NO_FILE);
+            return empty_hint(texts::no_file());
         }
         theme::column()
             .size_full()

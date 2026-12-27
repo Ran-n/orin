@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:36.789214
-+ Revised: 	2026/12/02 16:35:31.384074
++ Revised: 	2026/12/27 04:09:31.581621
 */
 
 //! Opening a chat's window: where the last chat window was (720 × 800 the first time), with the
@@ -13,14 +13,12 @@ use crate::{
     placement::{self, Placement, Shown},
     shared::{Shared, SharedAccess},
     test_window::Runner,
+    texts::closing as texts,
     window_opening::{Opening, settle, window_options},
     workspace::Workspace,
 };
 use gpui::{App, AppContext, Context, Entity, WeakEntity, Window, WindowHandle};
 use std::path::PathBuf;
-
-/// The title a chat window opens with, before anything is said.
-const FIRST_TITLE: &str = "Orin — Chat";
 
 /// What a chat window is made of.
 pub struct ChatParts {
@@ -37,7 +35,7 @@ pub fn open_chat_window(parts: ChatParts, cx: &mut App) -> gpui::Result<WindowHa
     let placement = Placement::of_chat(&parts.shared.read(cx).settings);
     let opening = Opening {
         placement,
-        title: FIRST_TITLE,
+        title: texts::chat_window(),
         runner: parts.runner,
     };
     let options = window_options(opening, cx);

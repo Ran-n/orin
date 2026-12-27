@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:27:18.313910
-//+ Revised: 	2026/11/25 19:51:07.558157
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:27:18.313910
++ Revised: 	2026/12/27 03:40:24.910030
+*/
 
 //! The keys of the find bar: which the whole bar answers and which only its fields, and what the
 //! line field says.
@@ -140,4 +140,21 @@ fn regression_the_line_field_does_not_say_find(cx: &mut TestAppContext) {
     assert_eq!(says(cx), "Line number");
     cx.simulate_keystrokes("ctrl-f");
     assert_eq!(says(cx), "Find");
+}
+
+#[gpui::test]
+fn component_an_open_bar_follows_the_language(cx: &mut TestAppContext) {
+    use orin_i18n::{Language, set_current, within};
+    within(Language::English, || {
+        let (_directory, editor, cx) = opened(cx, "a", "ctrl-h");
+        set_current(Language::Galician);
+        update(&editor, cx, |_, _, cx| cx.notify());
+        cx.run_until_parked();
+        let shown = update(&editor, cx, |view, _, cx| {
+            let state = view.find.as_ref().unwrap();
+            let fields = [&state.query, &state.replacement];
+            fields.map(|field| field.read(cx).placeholder)
+        });
+        assert_eq!(shown, ["Buscar", "Substituír"]);
+    });
 }

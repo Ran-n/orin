@@ -1,14 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:18:28.933335
-+ Revised: 	2026/12/02 16:35:30.246023
++ Revised: 	2026/12/27 03:23:05.076017
 */
 
-//! Embedded images: the approved mascot, the Breren logo and the interface icons, so a built app
+//! Embedded images: the approved mascot, the Breren logo, the languages' flags and the interface icons, so a built app
 //! needs no asset folder; and the cache of pictures resampled per size the mascot and the
 //! account's picture share.
 
 mod branding;
+mod flags;
 pub mod frames;
 mod icons;
 mod mascot;
@@ -16,6 +17,7 @@ mod mascot;
 mod tests;
 
 pub use branding::breren_logo;
+pub use flags::flag;
 pub use icons::Icon;
 pub use mascot::mascot;
 
@@ -46,4 +48,5 @@ fn files() -> impl Iterator<Item = (&'static str, &'static [u8])> {
         .iter()
         .map(|icon| (icon.path(), icon.bytes()))
         .chain(branding::FILES)
+        .chain(flags::FILES)
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/25 13:56:47.912946
-+ Revised: 	2026/12/02 16:35:24.995876
++ Revised: 	2026/12/27 03:43:38.364171
 */
 
 //! What an agent may not do: ids too long to keep, and permission requests that can't be shown. A
@@ -29,6 +29,11 @@ fn play(state: AgentSnapshot, frames: Vec<Value>) -> AgentSnapshot {
 
 /// The session `state` is in once an engine has handled `queued`, all waiting before it starts.
 fn play_events(state: AgentSnapshot, queued: Vec<Event>) -> AgentSnapshot {
+    play_from(crate::Start::New, state, queued)
+}
+
+/// [`play_events`], in an engine that opens its session as `start` says.
+fn play_from(start: crate::Start, state: AgentSnapshot, queued: Vec<Event>) -> AgentSnapshot {
     let mut child = harmless_child();
     let state: SharedState = Arc::new(Mutex::new(state));
     let (outbound, _written) = mpsc::sync_channel(QUEUE);
@@ -43,7 +48,7 @@ fn play_events(state: AgentSnapshot, queued: Vec<Event>) -> AgentSnapshot {
         cwd: String::new(),
         startup: Duration::from_secs(60),
         images: SessionImages::new(ImageFolder::at(folder.path().join("images"))),
-        start: crate::Start::New,
+        start,
     });
     for event in queued {
         events.try_send(event).unwrap();
@@ -121,4 +126,36 @@ fn regression_two_answers_queued_for_one_request_say_nothing_of_the_second() {
     let played = play_events(working(), vec![frame, answer(), answer()]);
     assert_eq!(played.error, None);
     assert!(played.pending_permissions.is_empty());
+}
+
+#[test]
+fn unit_a_session_that_cant_be_reopened_is_known_by_its_cause_in_any_language() {
+    let opens = json!({"protocolVersion":1,"agentCapabilities":{"loadSession":true}});
+    let refusal = |code: i64| json!({"jsonrpc":"2.0","id":2,"error":{"code":code,"message":"no"}});
+    let first = |result: Value| json!({"jsonrpc":"2.0","id":1,"result":result});
+    let reopened = |frames: Vec<Value>| {
+        let queued = frames.into_iter().map(Event::Frame).collect();
+        let start = crate::Start::Load("gone".into());
+        play_from(start, AgentSnapshot::new(Provider::Claude), queued)
+    };
+    let failures = || {
+        [
+            reopened(vec![first(opens.clone()), refusal(-32002)]),
+            reopened(vec![first(opens.clone()), refusal(-32603)]),
+            reopened(vec![first(json!({"protocolVersion":1}))]),
+        ]
+    };
+    for failed in failures() {
+        assert!(failed.reopen_failed());
+        let error = failed.error.unwrap();
+        assert!(error.starts_with(crate::REOPEN_FAILED), "{error}");
+    }
+    let galician = orin_i18n::within(orin_i18n::Language::Galician, failures);
+    for failed in galician {
+        assert!(failed.reopen_failed());
+        let error = failed.error.unwrap();
+        assert!(error.starts_with("Non se puido reabrir"), "{error}");
+    }
+    let other = reopened(vec![first(json!({"protocolVersion":2}))]);
+    assert!(other.status == AgentStatus::Failed && !other.reopen_failed());
 }

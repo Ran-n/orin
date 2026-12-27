@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:03:25.235901
-+ Revised: 	2026/12/02 16:35:32.229068
++ Revised: 	2026/12/27 04:09:33.595820
 */
 
 //! Workbench's "Tabs in the editor": each agent's conversation opens as an editor tab beside the
@@ -18,6 +18,7 @@ use crate::{
     layout::{agent_tab_menu, press_row},
     shared::SharedAccess,
     shell_data::RenameSpot,
+    texts::tabs as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, App, Context, EntityId, MouseButton, SharedString, Window, prelude::*};
@@ -180,7 +181,9 @@ impl Workspace {
         let open =
             TabState::from(self.showing_conversation(cx) && self.selected_agent(cx) == Some(agent));
         let id = format!("conversation-tab-{index}");
-        let title = snapshot.task_title().unwrap_or("No task yet".to_owned());
+        let title = snapshot
+            .task_title()
+            .unwrap_or_else(|| texts::no_task().to_owned());
         // The user's own name for the session, else its place ("Orin 2").
         let label = snapshot
             .title
@@ -227,7 +230,7 @@ impl Workspace {
         )
         .single_press()
         .enabled(!self.closing(cx))
-        .tooltip("Close the tab (the agent keeps running)")
+        .tooltip(texts::close_agent())
         .icon(Icon::Close, move |view, _, cx| {
             cx.stop_propagation();
             view.close_conversation_tab(agent, cx);

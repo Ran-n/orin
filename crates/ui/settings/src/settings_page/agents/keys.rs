@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.032519
-+ Revised: 	2026/12/25 02:27:38.274663
++ Revised: 	2026/12/27 04:09:32.261342
 */
 
 //! Settings › Agents' message box keys: Enter or Ctrl+Enter to send, and whether Escape stops the
@@ -12,6 +12,7 @@ use crate::{
     controls::{ControlSpec, checkbox_with_help},
     settings_page::SettingsPage,
     shared::SharedAccess,
+    texts::agents as texts,
     theme,
 };
 use gpui::{AnyElement, Context, prelude::*};
@@ -27,19 +28,12 @@ const WITH_CTRL: &str = if cfg!(target_os = "macos") {
 } else {
     "Ctrl+Enter"
 };
-const SEND_HELP: &str = if cfg!(target_os = "macos") {
-    "Enter sends and Shift+Enter adds a line; or Cmd+Enter sends and Enter adds a line, for writing \
-     long messages."
-} else {
-    "Enter sends and Shift+Enter adds a line; or Ctrl+Enter sends and Enter adds a line, for writing \
-     long messages."
-};
 
 impl SettingsPage {
     pub(super) fn send_key_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Send with",
-            SEND_HELP,
+            texts::send_with(),
+            texts::send_with_help(WITH_CTRL),
             theme::row()
                 .gap_1()
                 .children(SEND_CHOICES.map(|choice| self.send_key_button(choice, cx)))
@@ -63,7 +57,7 @@ impl SettingsPage {
         let on = self.settings(cx).agent_chat.escape == EscapeKey::Stops;
         let control = ControlSpec::new("agents-escape-stops", &self.controls, cx)
             .enabled(!self.closing(cx))
-            .checkbox(on, "Escape stops the agent", |view, _, cx| {
+            .checkbox(on, texts::escape_stops(), |view, _, cx| {
                 view.edit_settings(cx, |settings| {
                     let escape = &mut settings.agent_chat.escape;
                     *escape = match escape {
@@ -73,8 +67,6 @@ impl SettingsPage {
                 });
                 cx.notify();
             });
-        let help = "Escape in the message box stops the agent while it works, as Stop does, and \
-                    declines the request it waits on. A menu open in the box closes first.";
-        checkbox_with_help(control, help, Vec::new()).into_any_element()
+        checkbox_with_help(control, texts::escape_stops_help(), Vec::new()).into_any_element()
     }
 }

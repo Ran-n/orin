@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.313822
-//+ Revised: 	2026/11/25 19:51:10.617407
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.313822
++ Revised: 	2026/12/27 04:09:33.796580
+*/
 
 //! Workbench's editor groups: Split right (Ctrl+\) and Split down move the open tab into a second
 //! group (at most two); closing a group's last tab closes the group. Which tab goes where is the
@@ -12,15 +12,12 @@ use super::super::super::SplitEditorRight;
 use crate::{
     code_view::{CodeView, Follow},
     shared::SharedAccess,
+    texts::tabs as texts,
     workspace::Workspace,
 };
 use gpui::{App, Context, Div, Entity, Window, prelude::*};
 use orin_settings::{RegionId, SplitDirection, WorkspaceSettings};
 use std::path::{Path, PathBuf};
-
-const BUSY: &str = "Save the edited file or reload it before moving it to another group.";
-const MERGE_BUSY: &str =
-    "Save or reload the edited file in the other group before closing this group's last tab.";
 
 /// What came of moving tabs between the groups.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +68,7 @@ impl Workspace {
             return;
         }
         if self.code_view.read(cx).editor_busy(cx) {
-            self.fail(BUSY, cx);
+            self.fail(texts::move_refused(), cx);
             return;
         }
         if self.move_tabs(|settings| settings.split_editor(direction), cx) == TabsMove::Moved {
@@ -88,7 +85,7 @@ impl Workspace {
             return;
         }
         if self.closing_moves_edits(group, &path, cx) {
-            self.fail(MERGE_BUSY, cx);
+            self.fail(texts::merge_refused(), cx);
             return;
         }
         let moved = self.move_tabs(|settings| settings.close_editor_tab(group, &path), cx);

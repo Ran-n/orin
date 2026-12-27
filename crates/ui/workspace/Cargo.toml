@@ -23,6 +23,7 @@ test-support = [
 agent-fixture = ["orin-agents/agent-fixture", "orin-ui-agents/agent-fixture"]
 
 [dependencies]
+orin-i18n.workspace = true
 orin-account.workspace = true
 orin-agents.workspace = true
 orin-ui-account.workspace = true

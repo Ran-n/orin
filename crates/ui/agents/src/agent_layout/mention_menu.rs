@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:50.919846
-//+ Revised: 	2026/11/30 05:41:50.919846
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:50.919846
++ Revised: 	2026/12/27 04:03:55.747542
+*/
 
 //! The `@` mention menu, directly above the message box like the command menu: one row per
 //! matching file or folder (its icon, its name, then its folder in `muted`), or what is happening
@@ -13,21 +13,20 @@ use crate::{
     agent_view::{AgentView, mention_menu::MentionRows},
     controls::{ControlSpec, Emphasis, icon},
     file_icons::{FolderState, file_icon, folder_icon},
+    formats::grouped,
+    texts::message_box as texts,
     theme,
 };
 use gpui::{AnyElement, Context, div, prelude::*, rgb};
 use orin_project::{MAX_MENTIONABLE, Mentionable};
-
-const FINDING: &str = "Finding files…";
-const NOTHING: &str = "No file or folder matches";
 
 impl AgentView {
     /// The open mention menu; `None` while it is closed.
     pub(super) fn mention_menu_list(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let colors = theme::colors();
         let shown: Vec<AnyElement> = match self.mention_rows(cx)? {
-            MentionRows::Finding => vec![note(FINDING.into(), colors.muted)],
-            MentionRows::Failed(error) => vec![note(error.to_owned(), colors.error)],
+            MentionRows::Finding => vec![note(texts::finding_files().into(), colors.muted)],
+            MentionRows::Failed(error) => vec![note(error.sentence(), colors.error)],
             MentionRows::Found { list, rows } => self.found_rows(list, &rows, cx),
         };
         let menu = menu_frame("mention-menu")
@@ -66,13 +65,10 @@ impl AgentView {
             })
             .collect();
         if shown.is_empty() {
-            shown.push(note(NOTHING.into(), theme::colors().muted));
+            shown.push(note(texts::no_file().into(), theme::colors().muted));
         }
         if list.cut {
-            let cut = format!(
-                "Only the first {} files are listed",
-                thousands(MAX_MENTIONABLE)
-            );
+            let cut = texts::first_files(grouped(MAX_MENTIONABLE as u64));
             shown.push(note(cut, theme::colors().muted));
         }
         shown
@@ -150,29 +146,14 @@ fn split(path: &str) -> (&str, &str) {
     }
 }
 
-/// 50000 as "50,000".
-fn thousands(count: usize) -> String {
-    let digits = count.to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{split, thousands};
+    use super::split;
 
     #[test]
     fn unit_a_path_splits_into_its_name_and_folder() {
         assert_eq!(split("src/ui/view.rs"), ("view.rs", "src/ui/"));
         assert_eq!(split("src/ui/"), ("ui", "src/"));
         assert_eq!(split("README.md"), ("README.md", ""));
-        assert_eq!(thousands(50_000), "50,000");
-        assert_eq!(thousands(999), "999");
     }
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:37.060356
-//+ Revised: 	2026/11/29 18:34:14.591921
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:37.060356
++ Revised: 	2026/12/27 04:04:01.172781
+*/
 
 //! A tile as a component: opening it from the keyboard, the turn time it shows, and the approval it
 //! asks for.
@@ -16,6 +16,7 @@ use gpui::{
 use orin_agents::{
     AgentMessage, AgentStatus, MessageRole, PendingPermission, PermissionOption, ToolCall,
 };
+use orin_i18n::{Language, within};
 use std::{
     cell::Cell,
     path::PathBuf,
@@ -43,6 +44,19 @@ fn regression_a_tile_opens_from_the_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(opened.get(), 1);
+}
+
+#[gpui::test]
+fn component_a_tile_follows_the_language_without_news_from_its_agent(cx: &mut TestAppContext) {
+    let agent = agent(cx);
+    let (tile, cx) = cx.add_window_view(|_, cx| AgentTile::new(agent, 0, Default::default(), cx));
+    let title = |cx: &mut VisualTestContext| tile.read_with(cx, |tile, _| tile.shown.title.clone());
+    assert_eq!(title(cx), "No task yet");
+    within(Language::Galician, || {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert_eq!(title(cx), "Aínda sen tarefa");
+    });
 }
 
 #[gpui::test]

@@ -1,13 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 13:04:29.328814
-//+ Revised: 	2026/11/23 16:00:49.033662
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 13:04:29.328814
++ Revised: 	2026/12/27 04:09:32.657510
+*/
 
 //! The review's and documents' toggle buttons: the look and the tooltip each one shows. The
 //! headers and the Markdown breadcrumb use them, so the two always name the same action the same way.
 
-use crate::{assets::Icon, code_view::CodeView, controls::Emphasis, keymap};
+use crate::{
+    assets::Icon, code_view::CodeView, controls::Emphasis, keymap, texts::regions as texts,
+};
 use gpui::App;
 
 /// Whether the review spans the conversation's width too, or sits beside it.
@@ -46,12 +48,8 @@ pub(super) fn wide_emphasis(width: ReviewWidth) -> Emphasis {
 /// What the wide toggle says: what pressing it does to the review.
 pub(super) fn wide_tooltip(width: ReviewWidth, cx: &App) -> String {
     match width {
-        ReviewWidth::Wide => {
-            keymap::with_keys("Show the conversation again", "toggle_wide_review", cx)
-        }
-        ReviewWidth::Beside => {
-            keymap::with_keys("Widen over the conversation", "toggle_wide_review", cx)
-        }
+        ReviewWidth::Wide => keymap::with_keys(texts::review_narrow(), "toggle_wide_review", cx),
+        ReviewWidth::Beside => keymap::with_keys(texts::review_wide(), "toggle_wide_review", cx),
     }
 }
 
@@ -66,9 +64,11 @@ pub(in crate::layout) fn preview_look(shows: MarkdownShows) -> (Emphasis, Icon) 
 /// What the preview toggle says: what pressing it does to the Markdown file.
 pub(in crate::layout) fn preview_tooltip(shows: MarkdownShows, cx: &App) -> String {
     match shows {
-        MarkdownShows::Preview => keymap::with_keys("Edit source", "toggle_markdown_preview", cx),
+        MarkdownShows::Preview => {
+            keymap::with_keys(texts::edit_source(), "toggle_markdown_preview", cx)
+        }
         MarkdownShows::Source => {
-            keymap::with_keys("Preview Markdown", "toggle_markdown_preview", cx)
+            keymap::with_keys(texts::preview_markdown(), "toggle_markdown_preview", cx)
         }
     }
 }

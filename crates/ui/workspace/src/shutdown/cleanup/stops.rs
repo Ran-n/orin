@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 04:53:37.423235
-+ Revised: 	2026/12/02 16:35:33.273410
++ Revised: 	2026/12/27 04:09:36.332273
 */
 
 //! How each part a closing window hands over is stopped or saved: the workers and what they
@@ -12,6 +12,7 @@ use crate::events::Event;
 use crate::shutdown::steps::{Step, run_until, timed};
 use crate::workspace::SettingsWriter;
 use orin_agents::AgentSession;
+use orin_i18n::{Language, within};
 use orin_process::background::Workers;
 use orin_settings::WorkspaceSettings;
 use orin_terminal::Session;
@@ -61,8 +62,9 @@ pub(super) fn note_dropped(event: &Event) {
         Event::FileSaved {
             result: Err(error), ..
         } => format!("a file's save failed: {error}"),
-        Event::Saved(Err(error)) => format!("the settings save failed: {error}"),
-        Event::Stopped(Err(error)) => format!("a stop failed: {error}"),
+        // Their words are for the screen, in its language; whoever failed logged why.
+        Event::Saved(Err(_)) => "the settings save failed".to_owned(),
+        Event::Stopped(Err(_)) => "a stop failed".to_owned(),
         Event::UpdateInstalled(Err(error)) => format!("the update failed: {error}"),
         _ => return,
     };
@@ -133,7 +135,9 @@ pub(super) fn save_settings(
     generation: u64,
     settings: &WorkspaceSettings,
 ) {
-    if let Err(message) = writer.write(generation, settings) {
+    // Only the log hears of it, in English.
+    let written = within(Language::English, || writer.write(generation, settings));
+    if let Err(message) = written {
         tracing::error!(%message, "Final workspace save failed");
     }
 }

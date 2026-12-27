@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 15:12:36.486646
-//+ Revised: 	2026/11/26 15:30:43.249525
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 15:12:36.486646
++ Revised: 	2026/12/27 03:49:33.813472
+*/
 
 //! Bounded text reads and lazy directory enumeration.
 
@@ -10,13 +10,12 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use super::failure::FileFault;
 use super::{FileContent, FileVersion, MAX_FILE_BYTES, Project, ProjectError, content, io_error};
 
 /// Folders the Files column never lists. Like VS Code, only Git's own store is hidden; build
 /// output such as `target/` is listed and drawn dimmed, so it fades instead of vanishing.
 const HIDDEN_DIRECTORIES: &[&str] = &[".git"];
-
-const NOT_A_TEXT_FILE: &str = "Only regular text files can be opened";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -134,7 +133,7 @@ fn open_regular(path: &Path) -> Result<File, ProjectError> {
         return Err(io_error(path, std::io::ErrorKind::IsADirectory.into()));
     }
     if !metadata.is_file() {
-        let refused = std::io::Error::new(std::io::ErrorKind::InvalidInput, NOT_A_TEXT_FILE);
+        let refused = std::io::Error::new(std::io::ErrorKind::InvalidInput, FileFault::NotText);
         return Err(io_error(path, refused));
     }
     Ok(file)

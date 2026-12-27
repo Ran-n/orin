@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:52.130238
-+ Revised: 	2026/12/02 16:35:27.142938
++ Revised: 	2026/12/27 04:03:56.316289
 */
 
 //! What the conversation shows of a move to another engine: the line where it moved, muted and
@@ -15,6 +15,7 @@ use crate::{
     agent_view::AgentView,
     assets::Icon,
     controls::{ControlSpec, Emphasis},
+    texts::conversation as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, px, rgb};
@@ -66,8 +67,10 @@ impl AgentView {
         let reason = self.switch_failure()?;
         let retry = ControlSpec::new(RETRY_SWITCH, &self.controls, cx)
             .emphasis(Emphasis::Normal)
-            .tooltip("Try moving the conversation to that model again")
-            .icon_text(Icon::Refresh, "Retry", |view, _, cx| view.retry_switch(cx));
+            .tooltip(texts::about_retry())
+            .icon_text(Icon::Refresh, texts::retry(), |view, _, cx| {
+                view.retry_switch(cx)
+            });
         Some(error_strip(reason.to_owned()).child(div().flex_shrink_0().child(retry)))
     }
 }

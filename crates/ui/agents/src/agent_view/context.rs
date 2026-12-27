@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 04:04:11.077858
++ Revised: 	2026/12/27 04:04:11.077858
+*/
+
 //! What goes with a message besides what is written, as the Claude Code extension's
 //! `attachOpenFile` and `attachSelection` send it: the file open in the editor, as a link, and the
 //! lines selected in it, embedded for an agent that takes embedded context and quoted otherwise.
@@ -62,9 +68,6 @@ impl SentContext {
         matches!(self.selection, Some((_, None)))
     }
 }
-
-/// What the box says when a selection goes as its line numbers only.
-pub const TOO_LONG: &str = "The selection is too long to send; the agent gets its line numbers";
 
 impl AgentView {
     /// The document open in the editor group last used, or none.

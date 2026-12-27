@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 01:52:42.272774
-//+ Revised: 	2026/11/30 03:59:38.531028
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 01:52:42.272774
++ Revised: 	2026/12/27 03:49:33.744950
+*/
 
 //! The profile's requests, as the worker runs them, and what each comes to.
 
 use super::Picture;
-use crate::{error::AccountError, picture::PictureError, wire::Account};
+use crate::{error::AccountError, picture::PictureError, texts::profile as texts, wire::Account};
 use std::{path::PathBuf, sync::Arc};
 
 /// A change of the profile, or the fetch of its picture.
@@ -32,13 +32,13 @@ impl ProfileCall {
         }
     }
 
-    /// The first words of its failure's sentence.
-    pub(super) fn failed(self) -> &'static str {
+    /// What its failure for `reason`, a sentence of its own, reads as.
+    pub(super) fn failed(self, reason: &str) -> String {
         match self {
-            Self::Prepare | Self::Upload => "The picture wasn't saved.",
-            Self::Remove => "The picture wasn't removed.",
-            Self::Rename => "The display name wasn't saved.",
-            Self::Fetch => "The picture couldn't be fetched.",
+            Self::Prepare | Self::Upload => texts::picture_not_saved(reason),
+            Self::Remove => texts::picture_not_removed(reason),
+            Self::Rename => texts::name_not_saved(reason),
+            Self::Fetch => texts::picture_not_fetched(reason),
         }
     }
 }

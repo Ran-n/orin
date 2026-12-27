@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:37:52.050846
-+ Revised: 	2026/12/02 16:35:28.072955
++ Revised: 	2026/12/27 04:03:59.729207
 */
 
 //! What the history menu does with a past session: reopen it as a closed one is reopened, or
@@ -14,7 +14,7 @@
 use super::{AgentList, AgentListEvent, session_work::Start};
 use crate::{shared::SharedAccess, shell_data::Workplace};
 use gpui::Context;
-use orin_agents::{AgentStatus, Provider, history::SessionRecord};
+use orin_agents::{Provider, history::SessionRecord};
 
 impl AgentList {
     /// Forget a past session, as its row's × asks, or once the agent no longer has it.
@@ -65,12 +65,8 @@ impl AgentList {
             .iter()
             .filter_map(|tab| {
                 let snapshot = &tab.view.read(cx).snapshot;
-                let failed = snapshot.status == AgentStatus::Failed
-                    && snapshot
-                        .error
-                        .as_deref()
-                        .is_some_and(|error| error.starts_with(orin_agents::REOPEN_FAILED));
-                failed
+                snapshot
+                    .reopen_failed()
                     .then(|| snapshot.session_id.clone())
                     .flatten()
                     .map(|id| (tab.provider, id))

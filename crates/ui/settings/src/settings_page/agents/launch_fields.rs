@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.096965
-+ Revised: 	2026/12/02 16:35:21.096965
++ Revised: 	2026/12/27 04:09:32.557708
 */
 
 //! The fields of Settings › Agents › Launch: per agent, a name and a value for each variable and
@@ -17,6 +17,7 @@ use crate::{
     editor::TextEditor,
     settings_page::SettingsPage,
     shared::{Shared, SharedAccess},
+    texts::launch as texts,
 };
 use gpui::{AppContext, Context, Entity, Subscription};
 use orin_settings::{AgentLaunch, LaunchVariable, MAX_LAUNCH_VARIABLES, WorkspaceSettings};
@@ -54,7 +55,7 @@ pub struct LaunchFields {
 
 /// A one-line field holding `text`, writing agent `index`'s launch back on every change.
 fn field(
-    (id, text, placeholder): (String, &str, &'static str),
+    (id, text): (String, &str),
     index: usize,
     controls: &Controls,
     cx: &mut Context<SettingsPage>,
@@ -62,7 +63,6 @@ fn field(
     let controls = controls.clone();
     let field = cx.new(|cx| {
         let mut field = TextEditor::prompt(&id, controls, cx);
-        field.placeholder = placeholder;
         field.replace(0..0, text, cx);
         field
     });
@@ -84,9 +84,9 @@ fn variable_fields(
 ) -> (VariableRow, [Subscription; 2]) {
     let id = AGENTS[index].0;
     let name_id = format!("agents-launch-{id}-name-{row}");
-    let (name, on_name) = field((name_id, &variable.name, "Name"), index, controls, cx);
+    let (name, on_name) = field((name_id, &variable.name), index, controls, cx);
     let value_id = format!("agents-launch-{id}-value-{row}");
-    let (value, on_value) = field((value_id, &variable.value, "Value"), index, controls, cx);
+    let (value, on_value) = field((value_id, &variable.value), index, controls, cx);
     (VariableRow { name, value }, [on_name, on_value])
 }
 
@@ -111,11 +111,7 @@ fn agent_fields(
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_default();
     let (wrapper, on_wrapper) = field(
-        (
-            format!("agents-launch-{id}-wrapper"),
-            &wrapper_text,
-            "Program path",
-        ),
+        (format!("agents-launch-{id}-wrapper"), &wrapper_text),
         index,
         controls,
         cx,
@@ -143,6 +139,21 @@ impl LaunchFields {
             .map(|index| agent_fields(index, &launch_of(&settings, index), controls, cx))
             .collect();
         Self { agents }
+    }
+
+    /// Have every empty field say what it takes in the language in use, before each drawing: it may
+    /// have changed since the last one.
+    pub(crate) fn name_fields(&self, cx: &mut Context<SettingsPage>) {
+        let mut name = |field: &Entity<TextEditor>, text: &'static str| {
+            field.update(cx, |field, _| field.placeholder = text)
+        };
+        for agent in &self.agents {
+            for row in &agent.rows {
+                name(&row.name, texts::name());
+                name(&row.value, texts::value());
+            }
+            name(&agent.wrapper, texts::program_path());
+        }
     }
 }
 

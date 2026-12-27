@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:25:39.611424
-+ Revised: 	2026/12/23 17:25:39.611424
++ Revised: 	2026/12/27 04:04:00.626215
 */
 
 //! The open projects at the top of the agents region, one row each: what its agents do as a dot
@@ -21,13 +21,11 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, hint, measured, pressable},
     shared::SharedAccess,
+    texts::sessions as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, prelude::*, rgb};
 use std::rc::Rc;
-
-/// The heading of the open projects.
-const PROJECTS: &str = "Projects";
 
 /// The name, bright for the project shown and bold with news.
 fn name(row: &ProjectRow) -> Div {
@@ -64,7 +62,7 @@ impl AgentList {
         if rows.is_empty() {
             return Vec::new();
         }
-        let heading = heading(PROJECTS, rows.len()).into_any_element();
+        let heading = heading("projects", (texts::projects(), rows.len())).into_any_element();
         let rows = rows.iter().enumerate();
         let rows = rows.map(|(index, row)| self.project_row(index, row, cx));
         std::iter::once(heading).chain(rows).collect()
@@ -108,7 +106,7 @@ impl AgentList {
         let control = ControlSpec::new(format!("close-project-{index}"), &self.controls, cx)
             .enabled(!self.closing(cx))
             .single_press()
-            .tooltip("Close project (stops its agents and terminal)");
+            .tooltip(texts::close_project());
         let control = if row.shown {
             control
         } else {

@@ -1,15 +1,18 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:19.631831
-//+ Revised: 	2026/11/23 16:00:50.249418
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:19.631831
++ Revised: 	2026/12/27 04:09:35.898012
+*/
 
 //! The Supervisor layout: agents | conversation | review | documents side by side (the documents
 //! only while one is open), and the terminal in a drawer under all but the agents (or as a column
 //! of its own).
 
 use super::strategy::{LayoutStrategy, Toggle};
-use crate::{assets::Icon, layout::NEW_AGENT_ID, workspace::Workspace};
+use crate::{
+    assets::Icon, layout::NEW_AGENT_ID, sentence::Sentence, texts::title_bar as texts,
+    workspace::Workspace,
+};
 use gpui::{AnyElement, Context};
 use orin_settings::{RegionId, ReviewTab};
 
@@ -20,6 +23,8 @@ pub(super) const REVIEW_TOGGLE: Toggle = Toggle {
     region: RegionId::Review,
     control: "toggle-review",
     icon: Icon::PanelRight,
+    hide: Sentence(texts::hide_review),
+    show: Sentence(texts::show_review),
     action: Some("toggle_review"),
 };
 
@@ -28,6 +33,8 @@ pub(super) const DOCUMENTS_TOGGLE: Toggle = Toggle {
     region: RegionId::Documents,
     control: "toggle-documents",
     icon: Icon::TextFile,
+    hide: Sentence(texts::hide_documents),
+    show: Sentence(texts::show_documents),
     action: None,
 };
 
@@ -38,6 +45,8 @@ impl LayoutStrategy for Supervisor {
                 region: RegionId::Agents,
                 control: "toggle-agents",
                 icon: Icon::PanelLeft,
+                hide: Sentence(texts::hide_agents),
+                show: Sentence(texts::show_agents),
                 action: Some("toggle_agents"),
             },
             REVIEW_TOGGLE,

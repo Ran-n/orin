@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:50.845860
-//+ Revised: 	2026/11/30 05:41:50.845860
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:50.845860
++ Revised: 	2026/12/27 04:03:54.791388
+*/
 
 //! The slash-command menu, directly above the message box and as wide as it: one row per
 //! matching command, `/name` in bold and its description cut to one line, and the `/` button
@@ -12,6 +12,7 @@ use crate::{
     agent_view::AgentView,
     assets::Icon,
     controls::{ControlSpec, Emphasis},
+    texts::message_box as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, FontWeight, div, prelude::*, rgb};
@@ -67,7 +68,7 @@ impl AgentView {
             return None;
         }
         let button = ControlSpec::new("agent-commands", &self.controls, cx)
-            .tooltip("Commands (/)")
+            .tooltip(texts::commands())
             .icon(Icon::SquareSlash, |view, window, cx| {
                 view.open_commands(window, cx)
             });
@@ -120,10 +121,7 @@ fn row_content(command: &AvailableCommand) -> AnyElement {
 }
 
 fn no_match(typed: &str) -> Div {
-    note_row(
-        format!("No command matches /{typed}"),
-        theme::colors().muted,
-    )
+    note_row(texts::no_command(typed), theme::colors().muted)
 }
 
 /// A row of a menu that says something instead of offering a choice.

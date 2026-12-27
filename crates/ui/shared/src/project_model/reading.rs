@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.106016
-//+ Revised: 	2026/11/26 23:09:58.451585
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.106016
++ Revised: 	2026/12/27 03:51:21.925737
+*/
 
 //! Reading the folder in the background: the folders the tree shows and its Git status. A folder
 //! that is gone leaves the tree quietly; any other failure is shown.
@@ -11,6 +11,7 @@ use super::{GitAnswer, ProjectModel, folder_state::Unreadable, in_flight::Asked}
 use crate::{
     events::{Event, EventSender},
     project_errors::answered,
+    sentence::Sentence,
     shared::SharedAccess,
 };
 use gpui::{App, Context};
@@ -188,7 +189,7 @@ impl ProjectModel {
 
     /// What the banner said of a folder no longer unreadable goes, unless another folder still
     /// has the same to say.
-    fn unreadable_said(&mut self, banner: &'static str, cx: &mut Context<Self>) {
+    fn unreadable_said(&mut self, banner: Sentence, cx: &mut Context<Self>) {
         let mut others = self.unreadable.values();
         if !others.any(|other| other.banner == banner) {
             self.clear_error_saying(banner, cx);
@@ -256,7 +257,7 @@ fn is_gone(error: &ProjectError) -> bool {
 /// the model waits for this read before it makes another.
 fn send_git(project: &Project, sender: &EventSender, generation: u64) {
     let result = outcome("Git status", || project.git_status())
-        .unwrap_or_else(|panicked| Err(ProjectError::Git(panicked.to_string())));
+        .unwrap_or_else(|panicked| Err(ProjectError::Git(panicked.to_string().into())));
     let checked = Event::Git {
         generation,
         result: Box::new(result),

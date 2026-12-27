@@ -1,22 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.561213
-//+ Revised: 	2026/11/26 22:18:25.854947
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.561213
++ Revised: 	2026/12/27 03:40:23.678936
+*/
 
 //! Opening, closing and reloading the file, with stale-response protection. Reading and saving
 //! happen in `file_io`; how the file is shown happens in `viewer`.
 
 use super::CodeView;
-use crate::shared::SharedAccess;
+use crate::{sentence::Sentence, shared::SharedAccess, texts};
 use gpui::{App, Context};
 use orin_settings::{RegionId, ViewerMode};
 use std::path::{Path, PathBuf};
 
-pub(super) const SELECT_REFUSED: &str =
-    "Save the edited file or reload it to discard changes before opening another file.";
-const CLOSE_REFUSED: &str =
-    "Save the edited file or reload it to discard changes before closing it.";
+pub(super) const SELECT_REFUSED: Sentence = Sentence(texts::select_refused);
+const CLOSE_REFUSED: Sentence = Sentence(texts::close_refused);
 
 impl CodeView {
     /// Open `path` in a tab of its own, beside whichever listing it was opened from.
@@ -74,7 +72,7 @@ impl CodeView {
 
     /// Say why a change is refused while the open file has unsaved edits or a save in flight;
     /// `true` when it was refused, so the caller stops.
-    fn refuse_while_editing(&mut self, reason: &'static str, cx: &mut Context<Self>) -> bool {
+    fn refuse_while_editing(&mut self, reason: Sentence, cx: &mut Context<Self>) -> bool {
         if !self.editor_busy(cx) {
             return false;
         }
@@ -150,7 +148,7 @@ impl CodeView {
     }
 
     /// Refuse a change with `message`, kept as this view's own so only it takes the words back.
-    pub(super) fn say_own_refusal(&mut self, message: &'static str, cx: &mut Context<Self>) {
+    pub(super) fn say_own_refusal(&mut self, message: Sentence, cx: &mut Context<Self>) {
         self.showing.refused = Some(message);
         self.fail(message, cx);
     }

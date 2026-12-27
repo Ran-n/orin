@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.278626
-+ Revised: 	2026/12/02 16:35:21.278626
++ Revised: 	2026/12/27 04:09:32.061901
 */
 
 //! Resolve with agent: while Git reports files in conflict, Source Control and Changes offer a
@@ -11,13 +11,10 @@
 //!
 //! Doesn't own: the message or its sending (`orin-ui-agents` `agent_list/conflicts.rs`).
 
-use crate::{shared::SharedAccess, workspace::Workspace};
+use crate::{shared::SharedAccess, texts::source_control as texts, workspace::Workspace};
 use gpui::{App, Context, Window};
 use orin_project::FileStatus;
 use std::path::{Path, PathBuf};
-
-/// Said when the conflicts were resolved before the click.
-pub const NO_CONFLICTS_LEFT: &str = "No merge conflicts are left";
 
 impl Workspace {
     /// The project's files in conflict, in path order.
@@ -75,7 +72,7 @@ impl Workspace {
             None => self.conflicted_files(cx),
         };
         if paths.is_empty() {
-            self.fail(NO_CONFLICTS_LEFT, cx);
+            self.fail(texts::no_conflicts(), cx);
             return false;
         }
         let shown: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:00.884884
-+ Revised: 	2026/12/02 16:35:26.399262
++ Revised: 	2026/12/27 04:09:25.360872
 */
 
 //! After registering or recovering: the recovery code, with Copy and "I saved it". It stays until
@@ -13,12 +13,11 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, Emphasis},
     orin_account::OrinAccount,
+    texts::sign_in as texts,
     theme,
 };
 use gpui::{AnyElement, ClipboardItem, Context, div, prelude::*, rgb};
-
-const KEEP_IT: &str = "Keep this recovery code somewhere safe, such as a password manager. It is the \
-    only way back in if you forget the password: losing both loses the account. Orin shows it once.";
+use orin_i18n::common;
 
 impl OrinAccountSection {
     pub(super) fn recovery_code(&self, cx: &Context<Self>) -> AnyElement {
@@ -41,20 +40,20 @@ impl OrinAccountSection {
             .text_color(rgb(colors.text))
             .child(code.clone());
         let copy = ControlSpec::new("orin-account-copy-code", &self.controls, cx)
-            .tooltip("Copy the recovery code")
-            .icon_text(Icon::Copy, "Copy", move |_, _, cx| {
+            .tooltip(texts::copy_code())
+            .icon_text(Icon::Copy, common::copy(), move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(code.clone()));
             });
         let saved = ControlSpec::new("orin-account-saved-code", &self.controls, cx)
             .emphasis(Emphasis::Primary)
             .large()
             .single_press()
-            .text("I saved it", |view, _, cx| {
+            .text(texts::saved_code(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::saved_code)
             });
         theme::column()
             .gap_3()
-            .child(small(KEEP_IT, colors.soft_text))
+            .child(small(texts::keep_code(), colors.soft_text))
             .child(theme::row().gap_2().child(shown).child(copy))
             .child(theme::row().child(saved))
             .into_any_element()

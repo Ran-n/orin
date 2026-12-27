@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.694237
-+ Revised: 	2026/12/27 02:22:18.116577
++ Revised: 	2026/12/27 03:54:33.824398
 -->
 
 <div align="center">
@@ -51,6 +51,7 @@ Orin puts the agents in the middle and arranges everything else around supervisi
 - **You stay in charge.** When an agent wants to change a file or run a command, it waits for your answer.
 - **Review and edit in place.** See each agent's changes as diffs and fix a line by hand without opening another editor.
 - **Chats beside the work.** Ctrl+Shift+N opens a chat with Orin in its own window, without a project, for a question that has nothing to do with it.
+- **In English and Galician.** Orin starts in your system's language, and a click on the flag in Settings changes it.
 - **Native and light.** Written in Rust, not on a browser runtime, for fast startup and low memory use while agents stream output.
 
 ---

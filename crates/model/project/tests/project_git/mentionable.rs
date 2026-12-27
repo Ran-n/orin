@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:51.676574
-//+ Revised: 	2026/11/30 05:41:51.676574
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:51.676574
++ Revised: 	2026/12/27 03:49:34.294245
+*/
 
 //! The files a message may mention, read from real repositories and plain folders.
 
@@ -92,7 +92,7 @@ fn integration_a_failing_git_call_returns_its_error() {
     let project = Project::open(directory.path()).unwrap();
     let error = project.mentionable_paths(Ignored::LeftOut).unwrap_err();
     assert!(
-        matches!(&error, ProjectError::Git(message) if !message.is_empty()),
+        matches!(&error, ProjectError::Git(message) if !message.to_string().is_empty()),
         "{error}"
     );
 }

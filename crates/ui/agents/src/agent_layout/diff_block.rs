@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:33.804108
-+ Revised: 	2026/12/02 16:35:27.039963
++ Revised: 	2026/12/27 04:03:55.539830
 */
 
 //! A call's change as a small inline diff under its line: the file's path (a click opens it),
@@ -13,6 +13,7 @@ use crate::{
     agent_details::tool_text::Fold,
     agent_view::{AgentAction, AgentView, undo::ChangeKey},
     controls::{Availability, ControlSpec, measured},
+    texts::{changes, tools},
     theme,
 };
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, rgb};
@@ -110,7 +111,7 @@ impl AgentView {
             cx,
         )
         .full_width()
-        .tooltip("Open the file")
+        .tooltip(changes::open_file())
         .text(shown, move |_, _, cx| {
             cx.emit(AgentAction::OpenFile(target.clone()))
         })
@@ -144,16 +145,11 @@ fn diff_line(change: LineChange, text: &str) -> Div {
 
 /// "N more lines · click to show" under a folded diff.
 fn more_note(hidden: usize) -> Option<Div> {
-    let note = match hidden {
-        0 => return None,
-        1 => "1 more line · click to show".to_owned(),
-        lines => format!("{lines} more lines · click to show"),
-    };
-    Some(
+    (hidden > 0).then(|| {
         div()
             .px_2()
             .py_1()
             .text_color(rgb(theme::colors().muted))
-            .child(note),
-    )
+            .child(tools::more_lines(hidden))
+    })
 }

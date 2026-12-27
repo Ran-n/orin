@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:48.714067
-+ Revised: 	2026/12/10 00:24:23.286503
++ Revised: 	2026/12/27 03:49:34.738783
 */
 
 //! Tests of what a check decides from the sources' answers, with fakes standing in for the forges.
@@ -211,7 +211,7 @@ fn unit_every_source_is_asked_and_the_newest_release_wins() {
 fn unit_both_failures_are_reported() {
     let (sources, _) = sources(vec![
         Err(UpdateError::Status(429)),
-        Err(UpdateError::Network("the request timed out".into())),
+        Err(UpdateError::Network(NetworkFault::TimedOut)),
     ]);
     let status = check(&sources, &v("0.2.0"), Some(TARGET), None);
     assert_eq!(

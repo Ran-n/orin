@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/25 18:04:22.449864
-+ Revised: 	2026/12/02 16:35:26.284590
++ Revised: 	2026/12/27 03:56:39.663542
 */
 
 //! The proxy variables, checked before any request: with none it can read, the HTTP client connects
@@ -10,6 +10,7 @@
 use std::{
     env,
     ffi::{OsStr, OsString},
+    fmt,
 };
 
 /// Every variable the HTTP client looks in, in its order.
@@ -22,22 +23,33 @@ const VARIABLES: [&str; 6] = [
     "http_proxy",
 ];
 
+/// The variable that names a proxy Orin can't use. Its value isn't kept: it may hold a password.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unusable(pub &'static str);
+
+impl fmt::Display for Unusable {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(variable) = self;
+        write!(formatter, "{variable} doesn't name a proxy Orin can use")
+    }
+}
+
 /// Refuses when the proxy the environment names can't be used.
-pub fn check() -> Result<(), String> {
+pub fn check() -> Result<(), Unusable> {
     check_in(|variable| env::var_os(variable))
 }
 
 /// One readable variable is enough: the HTTP client goes on to it past the others. An empty one says
-/// nothing. The refusal names the variable only: its value may hold a password.
-fn check_in(value: impl Fn(&str) -> Option<OsString>) -> Result<(), String> {
-    let named: Vec<(&str, OsString)> = VARIABLES
+/// nothing.
+fn check_in(value: impl Fn(&str) -> Option<OsString>) -> Result<(), Unusable> {
+    let named: Vec<(&'static str, OsString)> = VARIABLES
         .into_iter()
         .filter_map(|variable| Some((variable, value(variable)?)))
         .filter(|(_, value)| !value.is_empty())
         .collect();
     match named.first() {
         Some((variable, _)) if !named.iter().any(|(_, value)| is_readable(value)) => {
-            Err(format!("{variable} doesn't name a proxy Orin can use"))
+            Err(Unusable(variable))
         }
         _ => Ok(()),
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 01:24:47.445977
-+ Revised: 	2026/12/02 16:35:24.657945
++ Revised: 	2026/12/27 03:43:37.047512
 */
 
 //! What the developer has made of the files an agent changed: which they accepted, and what the
@@ -10,13 +10,13 @@
 //! Paths are as the agent reported them, which is how `changed_files` holds them too. Doesn't own:
 //! staging a file or undoing edits on disk (the project crate).
 
-use super::{AgentSession, AgentSnapshot, AgentStatus, ToolDiff, limits::CUT_MARK, state::lock};
+use super::{AgentSession, AgentSnapshot, AgentStatus, ToolDiff, state::lock};
 use std::path::{Path, PathBuf};
 
 impl ToolDiff {
     /// Orin kept only the start of one of its texts, so the edit can't be reversed.
     pub fn is_shortened(&self) -> bool {
-        self.old_text.ends_with(CUT_MARK) || self.new_text.ends_with(CUT_MARK)
+        self.shortened
     }
 }
 
@@ -90,6 +90,7 @@ mod tests {
             path: path.into(),
             old_text: old_text.into(),
             new_text: new_text.into(),
+            shortened: false,
         }
     }
 
@@ -139,12 +140,5 @@ mod tests {
             !state.working_on(Path::new("b.rs")),
             "only the newest call counts"
         );
-    }
-
-    #[test]
-    fn unit_a_cut_text_marks_the_diff_shortened() {
-        assert!(!diff("a.rs", "x", "y").is_shortened());
-        assert!(diff("a.rs", "x", &format!("y{CUT_MARK}")).is_shortened());
-        assert!(diff("a.rs", &format!("x{CUT_MARK}"), "y").is_shortened());
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:17:18.059360
-+ Revised: 	2026/12/02 18:29:54.559377
++ Revised: 	2026/12/27 04:09:31.420764
 */
 
 //! Orin's entry point: restricts where libraries load from, answers `--help` and `--version`, starts
@@ -14,28 +14,31 @@ use std::{
     process::ExitCode,
 };
 
-use orin::startup::Options;
+use orin::{
+    failure::Failure,
+    startup::{BadOption, Options},
+};
 
 fn main() -> ExitCode {
     // Before anything can load a library or start a thread.
     let search = orin_process::dll::restrict_library_search();
-    let options = Options::parse(std::env::args_os().skip(1));
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    orin::startup::speak_as_the_system(&arguments);
+    let options = Options::parse(arguments);
     // Answered before the log is opened: asking for the version leaves no trace.
     if let Some(answer) = options.as_ref().ok().and_then(answer) {
         return answered(&answer);
     }
     if let Err(error) = orin::logging::init() {
-        orin::failure::report(&format!(
-            "Orin could not configure its diagnostics: {error}"
-        ));
+        orin::failure::report_no_diagnostics(error);
         return ExitCode::FAILURE;
     }
     report(search);
     let code = match run(options) {
         Ok(()) => 0,
-        Err(message) => {
-            tracing::error!(target: "orin::startup", "{message}");
-            orin::failure::report(&message);
+        Err(failure) => {
+            tracing::error!(target: "orin::startup", "{}", failure.logged);
+            orin::failure::report(&failure.shown);
             1
         }
     };
@@ -87,8 +90,8 @@ fn answered(text: &str) -> ExitCode {
     }
 }
 
-fn run(options: Result<Options, &'static str>) -> Result<(), String> {
-    let options = options.map_err(str::to_owned)?;
+fn run(options: Result<Options, BadOption>) -> Result<(), Failure> {
+    let options = options?;
     orin_ui_workspace::run(orin_ui_workspace::LaunchOptions {
         project: options.project,
         settings: options.settings,
@@ -96,5 +99,9 @@ fn run(options: Result<Options, &'static str>) -> Result<(), String> {
         after: options.after,
         chat: options.chat == orin::startup::ChatAtStart::Open,
         log_path: orin::logging::log_path().map(std::path::Path::to_path_buf),
+    })
+    .map_err(|failed| Failure {
+        logged: failed.to_string(),
+        shown: failed.sentence().to_owned(),
     })
 }

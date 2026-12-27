@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:38:33.065701
-+ Revised: 	2026/12/02 16:35:31.949667
++ Revised: 	2026/12/27 04:09:32.181204
 */
 
 //! The history button beside + New agent, in the agents region, the Workbench agents column and
@@ -12,6 +12,7 @@ use crate::{
     controls::{ControlSpec, Emphasis},
     menus::{Menu, MenuPress},
     shared::SharedAccess,
+    texts::tabs as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context};
@@ -32,7 +33,7 @@ impl Workspace {
         ControlSpec::new(id, &self.controls, cx)
             .enabled(open && !self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip("Past sessions")
+            .tooltip(texts::past_sessions())
             .icon(Icon::History, move |view, window, cx| {
                 view.toggle_menu(MenuPress::new(Menu::History, id), window, cx)
             })

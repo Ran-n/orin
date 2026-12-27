@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 01:24:47.524919
-+ Revised: 	2026/12/02 16:35:29.746308
++ Revised: 	2026/12/27 04:09:28.567418
 */
 
 //! The decision bar as drawn: Accept and Reject beside Open file, the question Reject asks with
@@ -11,16 +11,12 @@ use super::Decision;
 use crate::changes::{ChangedFile, ChangesView, Tracking, render::slashed};
 use crate::{
     controls::{Availability, ControlSpec, Emphasis},
+    texts::decision as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
+use orin_i18n::common;
 use std::path::Path;
-
-const ACCEPT_GIT: &str = "Stage this file in Git";
-const ACCEPT_PLAIN: &str = "Mark this file reviewed";
-const REJECT: &str = "Undo this agent's changes to the file";
-const NO_EDITS: &str = "The agent didn't report what it changed in this file";
-const ACCEPTED: &str = "Accepted";
 
 impl ChangesView {
     /// "Accepted", in place of a row's counts.
@@ -29,7 +25,7 @@ impl ChangesView {
             .flex_shrink_0()
             .text_size(theme::scaled(theme::SMALL_TEXT))
             .text_color(rgb(theme::colors().muted))
-            .child(ACCEPTED)
+            .child(texts::accepted())
     }
 
     /// Accept and Reject for the chosen file, or the question Reject asks.
@@ -74,8 +70,8 @@ impl ChangesView {
 
     fn accept_button(&self, file: ChangedFile, cx: &Context<Self>) -> AnyElement {
         let tooltip = match self.tracking() {
-            Tracking::Git => ACCEPT_GIT,
-            Tracking::Untracked => ACCEPT_PLAIN,
+            Tracking::Git => texts::accept_git(),
+            Tracking::Untracked => texts::accept_plain(),
         };
         let enabled = self.decidable(&file, cx).is_ok() && !self.accepted(&file);
         ControlSpec::new("changes-accept", &self.controls, cx)
@@ -83,20 +79,22 @@ impl ChangesView {
             .enabled(Availability::from(enabled))
             .single_press()
             .tooltip(tooltip)
-            .text("Accept", move |view, _, cx| view.accept(file.clone(), cx))
+            .text(texts::accept(), move |view, _, cx| {
+                view.accept(file.clone(), cx)
+            })
     }
 
     fn reject_button(&self, file: &ChangedFile, cx: &Context<Self>) -> AnyElement {
         let refusal = self.decidable(file, cx).err().or_else(|| {
             let revertible = self.agent.as_ref()?.revertible.contains(&file.reported);
-            (!revertible).then_some(NO_EDITS)
+            (!revertible).then(texts::no_edits)
         });
         ControlSpec::new("changes-reject", &self.controls, cx)
             .emphasis(Emphasis::Danger)
             .enabled(Availability::from(refusal.is_none()))
             .single_press()
-            .tooltip(refusal.unwrap_or(REJECT))
-            .text("Reject", |view, _, cx| {
+            .tooltip(refusal.unwrap_or_else(texts::reject_help))
+            .text(texts::reject(), |view, _, cx| {
                 view.decision = Decision::Asking;
                 cx.notify();
             })
@@ -106,19 +104,22 @@ impl ChangesView {
         ControlSpec::new("changes-undo", &self.controls, cx)
             .emphasis(Emphasis::Danger)
             .single_press()
-            .text("Undo changes", move |view, _, cx| {
+            .text(texts::undo(), move |view, _, cx| {
                 view.ask_undo(file.clone(), cx)
             })
     }
 
     fn cancel_button(&self, cx: &Context<Self>) -> AnyElement {
-        ControlSpec::new("changes-undo-cancel", &self.controls, cx).text("Cancel", |view, _, cx| {
-            view.decision = Decision::Idle;
-            cx.notify();
-        })
+        ControlSpec::new("changes-undo-cancel", &self.controls, cx).text(
+            common::cancel(),
+            |view, _, cx| {
+                view.decision = Decision::Idle;
+                cx.notify();
+            },
+        )
     }
 }
 
 pub(super) fn ask_text(path: &Path) -> String {
-    format!("Undo this agent's changes to {}?", slashed(path))
+    texts::ask_undo(slashed(path))
 }

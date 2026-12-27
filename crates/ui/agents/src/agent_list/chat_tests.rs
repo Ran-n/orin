@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:34.278019
-+ Revised: 	2026/12/02 16:35:27.437881
++ Revised: 	2026/12/27 04:03:58.252216
 */
 
 //! Chats in the list: when one can start, where it is listed, and what ends with it; and that the
 //! project's comings and goings leave chats alone.
 
 use super::{
-    AgentList, AgentListEvent, AgentStarted, MAX_AGENT_SESSIONS, NO_ENGINE,
+    AgentList, AgentListEvent, AgentStarted, MAX_AGENT_SESSIONS,
     session_tests::{Background, empty_list, shared, start},
 };
 use crate::{shell_data::Workplace, test_session::session};
@@ -73,7 +73,10 @@ fn unit_a_chat_waits_while_orin_closes_and_needs_an_engine(cx: &mut TestAppConte
         assert_eq!(list.chat_block(cx).as_deref(), Some("Orin is closing"));
         list.shared.update(cx, |shared, _| shared.closing = false);
         list.providers.clear();
-        assert_eq!(list.chat_block(cx).as_deref(), Some(NO_ENGINE));
+        assert_eq!(
+            list.chat_block(cx).as_deref(),
+            Some(crate::texts::launch::no_engine())
+        );
     });
 }
 

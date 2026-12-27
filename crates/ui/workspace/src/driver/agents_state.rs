@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:13.114175
-+ Revised: 	2026/12/02 16:35:31.543043
++ Revised: 	2026/12/27 04:09:31.724015
 */
 
 //! The agents as the test driver reads them: those on offer and their models, their sign-ins, and each
@@ -13,7 +13,13 @@ use crate::{
     agent_view::AgentView,
 };
 use gpui::App;
+use orin_i18n::{Language, within};
 use serde_json::{Value, json};
+
+/// What `words` says in English, whatever language the window is in: the driver answers in English.
+pub(super) fn english<T>(words: impl FnOnce() -> T) -> T {
+    within(Language::English, words)
+}
 
 /// The agents on offer, whether each one is available, and the models Orin keeps for it.
 pub(super) fn providers_state(list: &AgentList) -> Vec<Value> {
@@ -49,7 +55,7 @@ pub(super) fn draft_state(view: &AgentView, cx: &App) -> Value {
         "context": context.map(|context| json!({
             "name": context.name,
             "file": context.file,
-            "lines": context.selection.as_ref().map(|(lines, _)| lines.label()),
+            "lines": context.selection.as_ref().map(|(lines, _)| english(|| lines.label())),
             "too_long": context.too_long(),
         })),
     })
@@ -59,7 +65,7 @@ pub(super) fn draft_state(view: &AgentView, cx: &App) -> Value {
 /// couldn't; both `null` while it stays.
 pub(super) fn switch_state(view: &AgentView) -> Value {
     json!({
-        "to": view.switching_to().map(|target| target.label()),
+        "to": view.switching_to().map(|target| english(|| target.label())),
         "failed": view.switch_failure(),
     })
 }

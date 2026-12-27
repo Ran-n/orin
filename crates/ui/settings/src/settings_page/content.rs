@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.329322
-+ Revised: 	2026/12/02 16:35:30.103595
++ Revised: 	2026/12/27 04:09:32.966380
 */
 
 //! The page itself: the section list beside the open section, with its heading and settings.
@@ -12,6 +12,7 @@ use crate::{
     assets::Icon,
     controls::{ControlSpec, reveals_focus, tab_moves_focus},
     shared::SharedAccess,
+    texts::page as texts,
     theme,
     widgets::page_width,
 };
@@ -27,6 +28,8 @@ impl Render for SettingsPage {
         };
         self.keep_keyboard(window, cx);
         self.listen_for_wrappers(window, cx);
+        self.launch.name_fields(cx);
+        self.keyboard.name_search(cx);
         let content_width = content_column_width(window);
         tab_moves_focus(div())
             .flex()
@@ -35,7 +38,7 @@ impl Render for SettingsPage {
             .w_full()
             .key_context("Settings")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|view, _: &CloseSettings, window, cx| view.close(window, cx)))
+            .on_action(cx.listener(|view, _: &CloseSettings, window, cx| view.escape(window, cx)))
             .child(self.settings_navigation(section, cx))
             .child(self.settings_content(section, content_width, cx))
             .into_any_element()
@@ -92,7 +95,7 @@ impl SettingsPage {
             )
             .child(
                 ControlSpec::new("settings-close", &self.controls, cx)
-                    .tooltip("Close settings (Esc)")
+                    .tooltip(texts::close())
                     .icon(Icon::Close, |view, window, cx| view.close(window, cx)),
             )
     }

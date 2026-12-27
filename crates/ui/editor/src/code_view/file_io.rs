@@ -1,18 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:49:01.156857
-//+ Revised: 	2026/11/27 02:58:40.307747
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:49:01.156857
++ Revised: 	2026/12/27 03:40:23.581419
+*/
 
 //! Reading the open file or its diff, and writing the edited file, off the UI thread. An answer
 //! for an earlier request is dropped by the window, by its generation.
 
-use super::{Answer, CodeView};
+use super::CodeView;
 use crate::{
     editor::TextEditor,
     events::{Event, EventSender},
     project_errors::answered,
+    sentence::Sentence,
     shared::SharedAccess,
+    texts,
 };
 use gpui::{App, Context, Entity};
 use orin_project::{DiffChanges, FileContent, Project};
@@ -20,9 +22,8 @@ use orin_settings::ViewerMode;
 use std::path::PathBuf;
 
 /// Shown in place of a file or diff whose read could not be started.
-pub(super) const READ_REFUSED: &str = "The workspace is busy. Select the file again.";
-pub(super) const RELOAD_REFUSED: &str =
-    "The workspace is busy, so the file wasn't reloaded. Reload it again in a moment.";
+pub(super) const READ_REFUSED: Sentence = Sentence(texts::read_refused);
+pub(super) const RELOAD_REFUSED: Sentence = Sentence(texts::reload_refused);
 
 /// What became of a read asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,7 +136,7 @@ impl CodeView {
                 self.showing.file_generation += 1;
                 self.failure_over(cx);
                 self.showing.shown = self.held_document(cx);
-                self.set_content(READ_REFUSED, Answer::Failed);
+                self.show_failure(READ_REFUSED);
                 self.project.update(cx, |model, cx| model.reread_later(cx));
                 cx.notify();
             }

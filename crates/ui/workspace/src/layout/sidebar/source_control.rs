@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 18:18:25.596996
-+ Revised: 	2026/12/02 16:35:32.121231
++ Revised: 	2026/12/27 04:09:32.750643
 */
 
 //! The sidebar's Source Control: every changed file in the project, staged ones first, or why
@@ -14,6 +14,7 @@ use crate::{
     menus::{Menu, MenuPress},
     project_model::{GitAnswer, ProjectModel},
     shared::SharedAccess,
+    texts::source_control as texts,
     theme,
     workspace::Workspace,
 };
@@ -28,28 +29,20 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const NOT_GIT: &str = "This folder isn't a Git repository.";
-const NO_FOLDER: &str = "Open a folder to see its changes.";
-const OPENING: &str = "Opening the folder…";
-const READING: &str = "Reading Git status…";
-const GIT_FAILED: &str = "Git status couldn't be read. Refresh to try again.";
-const GIT_REFUSED: &str = "Orin was too busy to read Git status. Refresh to try again.";
-const NO_CHANGES: &str = "No changes since the last commit.";
-
 /// Why there are no changed files to list: no folder, one still opening, Git that hasn't answered
 /// or can't, or a folder that isn't a repository.
 fn no_git_hint(model: &ProjectModel) -> &'static str {
     if model.loading {
-        return OPENING;
+        return texts::opening();
     }
     if model.project.is_none() {
-        return NO_FOLDER;
+        return texts::no_folder();
     }
     match model.git_answer {
-        GitAnswer::Awaited => READING,
-        GitAnswer::Arrived => NOT_GIT,
-        GitAnswer::Failed => GIT_FAILED,
-        GitAnswer::Refused => GIT_REFUSED,
+        GitAnswer::Awaited => texts::reading(),
+        GitAnswer::Arrived => texts::not_git(),
+        GitAnswer::Failed => texts::failed(),
+        GitAnswer::Refused => texts::refused(),
     }
 }
 
@@ -119,7 +112,7 @@ impl Workspace {
             return empty_hint(no_git_hint(model));
         };
         if git.staged.is_empty() && git.unstaged.is_empty() {
-            return empty_hint(NO_CHANGES);
+            return empty_hint(texts::no_changes());
         }
         let list = theme::column()
             .id("source-control")
@@ -130,7 +123,7 @@ impl Workspace {
             .children(self.resolve_row(cx))
             .children(self.scm_group(
                 ScmGroup {
-                    title: "Staged",
+                    title: texts::staged(),
                     mode: ViewerMode::Staged,
                     paths: &git.staged,
                 },
@@ -138,7 +131,7 @@ impl Workspace {
             ))
             .children(self.scm_group(
                 ScmGroup {
-                    title: "Changes",
+                    title: texts::changes(),
                     mode: ViewerMode::Unstaged,
                     paths: &git.unstaged,
                 },
@@ -165,8 +158,8 @@ impl Workspace {
         }
         let button = ControlSpec::new("scm-resolve-conflicts", &self.controls, cx)
             .enabled(!self.closing(cx))
-            .tooltip("Ask the agent to resolve the merge conflicts")
-            .text("Resolve with agent", |view, window, cx| {
+            .tooltip(texts::resolve_hint())
+            .text(texts::resolve(), |view, window, cx| {
                 view.resolve_with_agent(None, window, cx)
             });
         Some(theme::row().px_3().py_1().child(button).into_any_element())

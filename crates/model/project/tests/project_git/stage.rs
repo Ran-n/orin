@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 01:24:47.424508
-+ Revised: 	2026/12/02 16:35:25.885207
++ Revised: 	2026/12/27 03:49:34.331579
 */
 
 //! Staging a file: what is staged, and what is refused.
@@ -90,7 +90,9 @@ fn integration_a_filter_from_the_repositorys_config_refuses_staging() {
     fs::write(root.join("one.txt"), "after\n").unwrap();
     let project = Project::open(root).unwrap();
     let staged_now = project.git_stage(Path::new("one.txt"));
-    assert!(matches!(staged_now, Err(ProjectError::Git(message)) if message.contains("filter")));
+    assert!(
+        matches!(staged_now, Err(ProjectError::Git(message)) if message.to_string().contains("filter"))
+    );
     assert_eq!(staged(root), "");
     assert!(!root.join("ran-clean").exists());
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:25:39.327500
-+ Revised: 	2026/12/23 17:25:39.327500
++ Revised: 	2026/12/27 04:03:59.819092
 */
 
 //! What the list of open projects says of each: its name, what its agents do, and whether one has
@@ -9,7 +9,10 @@
 //! Workbench's agents column as tabs.
 
 use super::{super::AgentList, same_folder};
-use crate::{agent_list::AgentTab, agent_view::status_color, shared::SharedAccess, theme};
+use crate::{
+    agent_list::AgentTab, agent_view::status_color, shared::SharedAccess, texts::sessions as texts,
+    theme,
+};
 use gpui::{App, Context};
 use orin_agents::{AgentGroup, AgentStatus};
 use std::path::{Path, PathBuf};
@@ -45,12 +48,11 @@ impl ProjectState {
     /// The state in words.
     pub fn label(self) -> String {
         match self {
-            Self::NeedsYou(1) => "Needs you".to_owned(),
-            Self::NeedsYou(count) => format!("{count} need you"),
-            Self::Working(count) => format!("{count} working"),
-            Self::Ready => "Ready".to_owned(),
-            Self::NoAgents => "No agents".to_owned(),
-            Self::NotStarted => "Not started".to_owned(),
+            Self::NeedsYou(count) => texts::need_you(count),
+            Self::Working(count) => texts::count_working(count),
+            Self::Ready => texts::ready().to_owned(),
+            Self::NoAgents => texts::no_agents().to_owned(),
+            Self::NotStarted => texts::not_started().to_owned(),
         }
     }
 

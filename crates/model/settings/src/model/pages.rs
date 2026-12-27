@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.127633
-//+ Revised: 	2026/11/30 05:42:02.038129
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.127633
++ Revised: 	2026/12/27 03:49:34.595115
+*/
 
 //! The pages shown in place of the regions, and the sections of Settings.
 
+use crate::texts::choices as texts;
 use serde::{Deserialize, Serialize};
 
 /// A full-window page shown in place of the regions.
@@ -59,13 +60,13 @@ impl SettingsSection {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Appearance => "Appearance",
-            Self::Accounts => "Accounts",
-            Self::Agents => "Agents",
-            Self::Layout => "Layout",
-            Self::Keyboard => "Keyboard",
-            Self::About => "About",
-            Self::Updates => "Updates",
+            Self::Appearance => texts::section_appearance(),
+            Self::Accounts => texts::section_accounts(),
+            Self::Agents => texts::section_agents(),
+            Self::Layout => texts::section_layout(),
+            Self::Keyboard => texts::section_keyboard(),
+            Self::About => texts::section_about(),
+            Self::Updates => texts::section_updates(),
         }
     }
 }

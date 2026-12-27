@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:55.760091
-//+ Revised: 	2026/11/30 05:42:02.376712
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:55.760091
++ Revised: 	2026/12/27 04:09:36.345695
+*/
 
 //! The list of sections down the left side of the Settings page.
 
@@ -14,6 +14,7 @@ use crate::{
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
+use orin_i18n::common;
 use orin_settings::SettingsSection;
 
 pub(super) const WIDTH: f32 = 190.0;
@@ -62,14 +63,14 @@ impl SettingsPage {
     }
 }
 
-/// The word "Settings" above the section list.
+/// "Settings" above the section list.
 fn navigation_heading() -> Div {
     div()
         .px_2()
         .py_1()
         .text_size(theme::scaled(theme::SMALL_TEXT))
         .text_color(rgb(theme::colors().muted))
-        .child("Settings")
+        .child(common::settings())
 }
 
 fn section_icon(section: SettingsSection) -> Icon {

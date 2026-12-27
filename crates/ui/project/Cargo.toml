@@ -11,6 +11,7 @@ repository.workspace = true
 test-support = ["gpui/test-support", "orin-ui-shared/test-support"]
 
 [dependencies]
+orin-i18n.workspace = true
 gpui.workspace = true
 orin-ui-shared.workspace = true
 tracing.workspace = true

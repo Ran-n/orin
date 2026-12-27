@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.311025
-+ Revised: 	2026/12/02 16:35:21.311025
++ Revised: 	2026/12/27 04:09:34.506961
 */
 
 //! An agent session's right-click menu, on its row in the agents list or on its tab: Rename turns
@@ -11,35 +11,48 @@
 
 use super::entry::{Entry, Item};
 use crate::{
-    controls::Availability, shared::SharedAccess, shell_data::RenameSpot, workspace::Workspace,
+    controls::Availability, shared::SharedAccess, shell_data::RenameSpot, texts::menus as texts,
+    workspace::Workspace,
 };
 use gpui::Context;
 
 /// Rename the session at `session`, its field drawn in `spot`.
 fn rename_entry(session: usize, spot: RenameSpot, availability: Availability) -> Entry {
-    let rename = Item::new("agent-row-rename", "Rename", move |view, window, cx| {
-        view.agent_list.update(cx, |list, cx| {
-            list.start_rename((session, spot), window, cx)
-        })
-    });
+    let rename = Item::new(
+        "agent-row-rename",
+        texts::rename(),
+        move |view, window, cx| {
+            view.agent_list.update(cx, |list, cx| {
+                list.start_rename((session, spot), window, cx)
+            })
+        },
+    );
     Entry::Item(rename.enabled(availability))
 }
 
 /// Mark the session at `session` unread, even while it is shown.
 fn unread_entry(session: usize, availability: Availability) -> Entry {
-    let mark = Item::new("agent-row-unread", "Mark as unread", move |view, _, cx| {
-        view.agent_list
-            .update(cx, |list, cx| list.mark_unread(session, cx))
-    });
+    let mark = Item::new(
+        "agent-row-unread",
+        texts::mark_unread(),
+        move |view, _, cx| {
+            view.agent_list
+                .update(cx, |list, cx| list.mark_unread(session, cx))
+        },
+    );
     Entry::Item(mark.enabled(availability))
 }
 
 /// Close the session at `session`, refused while its box holds an unsent message.
 fn close_entry(session: usize, availability: Availability) -> Entry {
-    let close = Item::new("agent-row-close", "Close", move |view, _, cx| {
-        view.agent_list
-            .update(cx, |list, cx| list.close(session, cx))
-    });
+    let close = Item::new(
+        "agent-row-close",
+        orin_i18n::common::close(),
+        move |view, _, cx| {
+            view.agent_list
+                .update(cx, |list, cx| list.close(session, cx))
+        },
+    );
     Entry::Item(close.enabled(availability))
 }
 

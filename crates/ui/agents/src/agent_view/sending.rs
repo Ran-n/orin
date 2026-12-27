@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 00:11:23.768433
-+ Revised: 	2026/12/02 16:35:29.292302
++ Revised: 	2026/12/27 04:04:02.622535
 */
 
 //! Sending what the user writes: at once while the agent is ready, otherwise into the queue,
@@ -16,12 +16,10 @@ use super::{
     requests::PROMPT,
     save_gate::Held,
 };
+use crate::texts::message_box as texts;
 use gpui::{App, Context};
 use orin_agents::{AgentStatus, Prompt, mentions};
 use orin_editor::EditorBuffer;
-
-/// What Send says when the queue can take no more.
-pub const QUEUE_FULL: &str = "The queue is full (20 messages). Wait for the agent, or remove one.";
 
 /// Whether a message written for an agent in `status` waits in the queue: the agent will be ready
 /// once it has started or ended its turn.
@@ -101,7 +99,7 @@ impl AgentView {
                 self.queue.resume();
                 self.send_queued(cx);
             }
-            Err(Refused::Full) => self.error = Some(QUEUE_FULL.to_owned()),
+            Err(Refused::Full) => self.error = Some(texts::queue_full().to_owned()),
             Err(Refused::Blank) => {}
         }
         cx.notify();
@@ -115,7 +113,7 @@ impl AgentView {
                 self.clear_draft(cx);
                 self.send_queued(cx);
             }
-            Err(Refused::Full) => self.error = Some(QUEUE_FULL.to_owned()),
+            Err(Refused::Full) => self.error = Some(texts::queue_full().to_owned()),
             Err(Refused::Blank) => {}
         }
     }

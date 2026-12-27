@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 01:52:42.106231
-//+ Revised: 	2026/11/30 03:59:38.751938
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 01:52:42.106231
++ Revised: 	2026/12/27 03:49:33.679049
+*/
 
 //! The account's profile as the window shows it: the display name and the picture, what changes
 //! them and what comes back. A change shows at once; while it is sent the old value is kept, so a
@@ -17,7 +17,7 @@ mod tests;
 pub use face::{MAX_DISPLAY_NAME, colour_index, display_name, display_name_problem, initial};
 pub use jobs::{CacheState, ProfileAnswer, ProfileCall, ProfileJob, ProfileOutcome};
 
-use crate::{error::AccountError, picture::PictureError};
+use crate::{error::AccountError, picture::PictureError, texts::profile as texts};
 use image::RgbaImage;
 use std::sync::{
     Arc,
@@ -71,9 +71,9 @@ pub enum ProfileNotice {
 impl ProfileNotice {
     pub fn sentence(&self) -> String {
         match self {
-            Self::Failed { call, error } => format!("{} {}", call.failed(), error.sentence()),
+            Self::Failed { call, error } => call.failed(&error.sentence()),
             Self::Picture(error) => error.sentence().into(),
-            Self::NotCached => "The picture couldn't be kept on this computer, so Orin fetches it again at the next start.".into(),
+            Self::NotCached => texts::picture_not_cached().into(),
         }
     }
 

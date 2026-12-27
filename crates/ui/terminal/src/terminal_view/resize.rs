@@ -1,15 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:29:26.530720
-//+ Revised: 	2026/11/26 10:09:45.003954
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:29:26.530720
++ Revised: 	2026/12/27 03:40:27.732615
+*/
 
 //! Telling the shell the size of its pane, and telling it later while it is too busy to listen.
 
 use super::{ScreenSync, TerminalView};
+use crate::{sentence::Sentence, texts};
 use gpui::{Context, Entity};
 
-pub(super) const RESIZE_FAILED: &str = "The terminal could not take the new size of its pane.";
+pub(super) const RESIZE_FAILED: Sentence = Sentence(texts::resize_failed);
 
 /// How telling the shell its size went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +63,7 @@ impl TerminalView {
 
     /// Show `notice`, or that there is nothing left to say. The pane is measured while it is
     /// drawn, when a redraw can't be asked for, so it is asked for once that is done.
-    pub(super) fn say_of_resize(&mut self, notice: Option<&'static str>, cx: &mut Context<Self>) {
+    pub(super) fn say_of_resize(&mut self, notice: Option<Sentence>, cx: &mut Context<Self>) {
         self.resize_notice = notice;
         let view: Entity<Self> = cx.entity();
         cx.defer(move |cx| view.update(cx, |_, cx| cx.notify()));

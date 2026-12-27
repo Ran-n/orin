@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:51.871861
-//+ Revised: 	2026/11/24 07:49:08.429351
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:51.871861
++ Revised: 	2026/12/27 03:40:24.519306
+*/
 
 //! The find bar, at the right above the text, which it never covers: the query with "3 of 12", Aa, previous, next
 //! and close; with Ctrl+H a second row to replace; with Ctrl+G a line field instead.
@@ -12,6 +12,7 @@ use crate::{
     assets::Icon,
     controls::{self, ControlSpec, Emphasis},
     editor::{Step, TextEditor},
+    texts::editor as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, Entity, MouseButton, div, prelude::*, px, rgb};
@@ -26,20 +27,20 @@ const BAR_MARGIN: f32 = 16.0;
 struct StepButton {
     id: &'static str,
     label: &'static str,
-    tooltip: &'static str,
+    tooltip: fn() -> &'static str,
     step: Step,
 }
 
 const PREVIOUS: StepButton = StepButton {
     id: "find-previous",
     label: "↑",
-    tooltip: "Previous match (Shift+Enter)",
+    tooltip: texts::previous_match,
     step: Step::Previous,
 };
 const NEXT: StepButton = StepButton {
     id: "find-next",
     label: "↓",
-    tooltip: "Next match (Enter)",
+    tooltip: texts::next_match,
     step: Step::Next,
 };
 
@@ -47,6 +48,7 @@ impl TextEditor {
     /// The bar, when it is open.
     pub fn find_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
         let state = self.find.as_ref()?;
+        state.name_fields(cx);
         let rows = self.bar_rows(state, cx);
         Some(self.bar_frame(cx).children(rows).child(controls::measured(
             "find-bar",
@@ -113,21 +115,21 @@ impl TextEditor {
             Emphasis::Ghost
         };
         ControlSpec::new("find-case", &self.controls, cx)
-            .tooltip("Match case")
+            .tooltip(texts::match_case())
             .emphasis(emphasis)
             .text("Aa", |view, _, cx| view.toggle_case(cx))
     }
 
     fn close_button(&self, cx: &mut Context<Self>) -> AnyElement {
         ControlSpec::new("find-close", &self.controls, cx)
-            .tooltip("Close (Esc)")
+            .tooltip(texts::close_find())
             .icon(Icon::Close, |view, window, cx| view.close_find(window, cx))
     }
 
     fn step_button(&self, button: StepButton, cx: &mut Context<Self>) -> AnyElement {
         let step = button.step;
         ControlSpec::new(button.id, &self.controls, cx)
-            .tooltip(button.tooltip)
+            .tooltip((button.tooltip)())
             .emphasis(Emphasis::Ghost)
             .text(button.label, move |view, _, cx| view.step_match(step, cx))
     }
@@ -140,12 +142,12 @@ impl TextEditor {
             .child(
                 ControlSpec::new("find-replace-one", &self.controls, cx)
                     .enabled(found)
-                    .text("Replace", |view, _, cx| view.replace_current(cx)),
+                    .text(texts::replace(), |view, _, cx| view.replace_current(cx)),
             )
             .child(
                 ControlSpec::new("find-replace-all", &self.controls, cx)
                     .enabled(found)
-                    .text("Replace all", |view, _, cx| view.replace_every(cx)),
+                    .text(texts::replace_all(), |view, _, cx| view.replace_every(cx)),
             )
             .into_any_element()
     }
@@ -157,7 +159,7 @@ impl TextEditor {
             .child(
                 div()
                     .text_color(rgb(theme::colors().muted))
-                    .child(format!("Go to line (1–{lines})")),
+                    .child(texts::go_to_line(lines)),
             )
             .child(field(&state.query))
             .into_any_element()
@@ -182,9 +184,9 @@ fn field(editor: &Entity<TextEditor>) -> Div {
 /// "3 of 12", or "No results" when the query finds nothing.
 fn count_label(state: &FindState) -> Div {
     let text = match (state.current, state.matches.len()) {
-        (_, 0) => "No results".to_owned(),
-        (Some(index), count) => format!("{} of {count}", index + 1),
-        (None, count) => format!("{count} found"),
+        (_, 0) => texts::no_results().to_owned(),
+        (Some(index), count) => texts::match_of(index + 1, count),
+        (None, count) => texts::matches_found(count),
     };
     div()
         .flex_shrink_0()

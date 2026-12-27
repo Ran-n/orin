@@ -1,16 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:52:05.262767
-+ Revised: 	2026/12/02 16:35:23.632286
++ Revised: 	2026/12/27 03:43:36.282260
 */
 
 //! What the engine does with each request from the user: send it, or say why it can't be sent.
 
 use super::*;
-use crate::{options, permissions};
+use crate::{options, permissions, texts::requests as texts};
 use serde_json::json;
-
-const NOT_READY: &str = "Agent session is not ready.";
 
 impl Engine {
     pub(super) fn control(&mut self, control: Control) -> Result<()> {
@@ -39,14 +37,12 @@ impl Engine {
     }
 
     fn session_id(&self) -> Result<String> {
-        lock(&self.state).session_id.clone().context(NOT_READY)
+        let session = lock(&self.state).session_id.clone();
+        session.context(Words::new(texts::not_ready))
     }
 
     fn prompt(&mut self, prompt: &crate::Prompt) -> Result<()> {
-        ensure!(
-            !self.prompt_pending(),
-            "The agent is already handling a message."
-        );
+        ensure!(!self.prompt_pending(), Words::new(texts::already_handling));
         let session = self.session_id()?;
         // The conversation's copies of the images go to files, outside the lock the window polls;
         // the prompt's own copies are sent, then let go.
@@ -59,10 +55,7 @@ impl Engine {
 
     /// Send the handoff as a turn of its own, recorded nowhere: its reply is kept out too.
     fn hand_off(&mut self, text: String) -> Result<()> {
-        ensure!(
-            !self.prompt_pending(),
-            "The agent is already handling a message."
-        );
+        ensure!(!self.prompt_pending(), Words::new(texts::already_handling));
         let session = self.session_id()?;
         let id = self.allocate(Request::Handoff);
         self.send(protocol::prompt(id, &session, &crate::Prompt::text(text)))
@@ -92,10 +85,10 @@ impl Engine {
             .iter()
             .find(|option| option.id == change.option_id)
             .cloned()
-            .context("The agent no longer offers this option.")?;
+            .context(Words::new(texts::option_gone))?;
         ensure!(
             option.offers(&change.value),
-            "The agent does not offer this choice."
+            Words::new(texts::choice_not_offered)
         );
         let id = self.allocate(Request::SetConfig(change.clone()));
         let request = options::set_request(id, &session, &option, &change.value);

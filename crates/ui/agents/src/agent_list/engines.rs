@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.237148
-+ Revised: 	2026/12/09 23:11:59.238039
++ Revised: 	2026/12/27 04:03:58.831318
 */
 
 //! Orin, the one agent people start, and the engines (the agents' CLIs) it runs on: which of them
@@ -10,19 +10,14 @@
 //! Doesn't own: starting a session on an engine (`sessions.rs`) or the models each engine offers
 //! (`models.rs`).
 
-use super::{AgentList, launch::CHECKING_SIGN_INS, provider_id};
+use super::{AgentList, provider_id};
 use crate::shared::SharedAccess;
+use crate::texts::{accounts, launch as texts};
 use gpui::{App, Context};
 use orin_agents::{AgentSnapshot, Provider, accounts::SignIn};
 
 /// What the one agent is called, in its menu entry, its sessions and its tabs.
 pub const ORIN: &str = "Orin";
-/// Why Orin can't start when no engine is installed.
-pub const NO_ENGINE: &str = "No agent is set up";
-
-/// An engine's status words, as Settings › Accounts shows them.
-pub const NOT_INSTALLED: &str = "Not installed";
-pub const NOT_SIGNED_IN: &str = "Not signed in";
 
 /// Whether an engine can run an Orin session.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,20 +53,20 @@ impl AgentList {
     pub fn engine_state(&self, provider: Provider) -> EngineState {
         if !self.installed(provider) {
             return EngineState::Unavailable(Unavailable {
-                status: NOT_INSTALLED,
+                status: texts::not_installed(),
                 reason: super::not_installed(provider),
             });
         }
         let sign_in = self.account(provider).map(|account| &account.sign_in);
         let status = match sign_in {
             _ if self.stands_in(provider) => return EngineState::Ready,
-            Some(SignIn::SignedOut) => NOT_SIGNED_IN,
-            Some(SignIn::NoCli) => NOT_INSTALLED,
+            Some(SignIn::SignedOut) => accounts::not_signed_in(),
+            Some(SignIn::NoCli) => texts::not_installed(),
             _ => return EngineState::Ready,
         };
         EngineState::Unavailable(Unavailable {
             status,
-            reason: format!("Sign in to {} in Settings › Accounts", provider.label()),
+            reason: texts::sign_in_to(provider.label()),
         })
     }
 
@@ -98,9 +93,11 @@ impl AgentList {
     /// a chat opened with `--chat` starts at once, as before.
     pub fn orin_block(&self, cx: &App) -> Option<String> {
         match self.orin_engine(cx) {
-            Some(engine) if self.checking_sign_ins(engine) => Some(CHECKING_SIGN_INS.to_owned()),
+            Some(engine) if self.checking_sign_ins(engine) => {
+                Some(texts::checking_sign_ins().to_owned())
+            }
             Some(engine) => self.launch_block(engine, cx),
-            None => Some(NO_ENGINE.to_owned()),
+            None => Some(texts::no_engine().to_owned()),
         }
     }
 
@@ -108,10 +105,7 @@ impl AgentList {
     pub fn launch_orin(&mut self, cx: &mut Context<Self>) {
         match self.orin_engine(cx) {
             Some(engine) => self.launch(engine, cx),
-            None => self.fail(
-                format!("{NO_ENGINE}. Open Settings › Accounts to set one up."),
-                cx,
-            ),
+            None => self.fail(texts::set_one_up(), cx),
         }
     }
 

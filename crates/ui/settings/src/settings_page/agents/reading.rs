@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.164414
-+ Revised: 	2026/12/25 02:27:38.240484
++ Revised: 	2026/12/27 04:09:32.679695
 */
 
 //! Settings › Agents' reading choices: whether sending scrolls the conversation to its end,
@@ -11,26 +11,33 @@ use crate::{
     controls::{ControlSpec, checkbox_with_help},
     settings_page::SettingsPage,
     shared::SharedAccess,
+    texts::reading as texts,
 };
-use gpui::{AnyElement, Context, prelude::*};
+use gpui::{AnyElement, Context, SharedString, prelude::*};
 use orin_settings::{AgentChat, BeforeSend, ConversationView, MessageTimes, PinPrompt, SendScroll};
 
-/// One of the two-way choices drawn as a checkbox: its control id, words, whether it is on, and
+/// One of the two-way choices drawn as a checkbox: its control id, its texts, whether it is on, and
 /// the change a click makes.
 struct Toggle {
     id: &'static str,
-    label: &'static str,
-    help: &'static str,
+    label: fn() -> &'static str,
+    help: fn() -> SharedString,
     on: fn(&AgentChat) -> bool,
     flip: fn(&mut AgentChat),
 }
 
+/// The key that switches the focus view, unless another is chosen in Settings › Keyboard.
+const FOCUS_VIEW_KEY: &str = if cfg!(target_os = "macos") {
+    "Ctrl+Option+F"
+} else {
+    "Ctrl+Alt+F"
+};
+
 const TOGGLES: [Toggle; 5] = [
     Toggle {
         id: "agents-scroll-on-send",
-        label: "Scroll to the end when sending",
-        help: "Sending a message shows the end of the conversation and follows the reply, wherever \
-               you had scrolled to. Off, the conversation stays where it was.",
+        label: texts::scroll_on_send,
+        help: || texts::scroll_on_send_help().into(),
         on: |chat| chat.on_send == SendScroll::ToEnd,
         flip: |chat| {
             chat.on_send = match chat.on_send {
@@ -41,9 +48,8 @@ const TOGGLES: [Toggle; 5] = [
     },
     Toggle {
         id: "agents-pin-prompt",
-        label: "Pin the message above its reply",
-        help: "While you read a reply whose message has scrolled out of view, the message stays \
-               at the top of the conversation, cut to two lines; a click on it scrolls back to it.",
+        label: texts::pin_message,
+        help: || texts::pin_message_help().into(),
         on: |chat| chat.pin_prompt == PinPrompt::Pin,
         flip: |chat| {
             chat.pin_prompt = match chat.pin_prompt {
@@ -54,25 +60,15 @@ const TOGGLES: [Toggle; 5] = [
     },
     Toggle {
         id: "agents-focus-view",
-        label: "Focus view: only messages and replies",
-        help: if cfg!(target_os = "macos") {
-            "Each turn's tool calls, reasoning and notices fold into one line, \"12 steps\", or what \
-             runs now while the agent works; a click opens them. Ctrl+Option+F or the \
-             conversation's … menu switch it too."
-        } else {
-            "Each turn's tool calls, reasoning and notices fold into one line, \"12 steps\", or what \
-             runs now while the agent works; a click opens them. Ctrl+Alt+F or the conversation's … \
-             menu switch it too."
-        },
+        label: texts::focus_view,
+        help: || texts::focus_view_help(FOCUS_VIEW_KEY).into(),
         on: |chat| chat.conversation_view == ConversationView::Focus,
         flip: |chat| chat.conversation_view = chat.conversation_view.toggled(),
     },
     Toggle {
         id: "agents-save-before-send",
-        label: "Save open files before sending",
-        help: "Before a message goes to an agent, every open file of the project with unsaved \
-               edits is saved, so the agent reads what you see. A file changed on disk since you \
-               opened it holds the message until you save or reload it.",
+        label: texts::save_before_send,
+        help: || texts::save_before_send_help().into(),
         on: |chat| chat.before_send == BeforeSend::SaveFiles,
         flip: |chat| {
             chat.before_send = match chat.before_send {
@@ -83,9 +79,8 @@ const TOGGLES: [Toggle; 5] = [
     },
     Toggle {
         id: "agents-message-times",
-        label: "Show message times",
-        help: "Each message shows when it was sent, and a line marks each new day (Today, \
-               Yesterday, or the date). Off, neither is drawn.",
+        label: texts::message_times,
+        help: || texts::message_times_help().into(),
         on: |chat| chat.message_times == MessageTimes::Shown,
         flip: |chat| {
             chat.message_times = match chat.message_times {
@@ -108,10 +103,10 @@ impl SettingsPage {
         let on = (toggle.on)(&self.settings(cx).agent_chat);
         let control = ControlSpec::new(toggle.id, &self.controls, cx)
             .enabled(!self.closing(cx))
-            .checkbox(on, toggle.label, move |view, _, cx| {
+            .checkbox(on, (toggle.label)(), move |view, _, cx| {
                 view.edit_settings(cx, |settings| (toggle.flip)(&mut settings.agent_chat));
                 cx.notify();
             });
-        checkbox_with_help(control, toggle.help, Vec::new()).into_any_element()
+        checkbox_with_help(control, (toggle.help)(), Vec::new()).into_any_element()
     }
 }

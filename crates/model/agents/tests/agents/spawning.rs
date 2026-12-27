@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 15:28:18.688274
-+ Revised: 	2026/12/02 16:35:25.472811
++ Revised: 	2026/12/27 03:43:38.711863
 */
 
 //! Starting an agent by name: its adapter is found on the given search path, and a search path
 //! with no adapter and no `npx` is refused with the reason.
 
 use super::support;
-use orin_agents::{AgentSession, Launch, NO_SUCH_PROGRAM, Provider, Start};
+use orin_agents::{AgentSession, Launch, Provider, Start};
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
@@ -84,5 +84,5 @@ fn integration_a_missing_wrapper_fails_the_start_with_its_message() {
     let refusal = AgentSession::reopen_in_path(Provider::Claude, cwd.path(), &launch, Start::New)
         .err()
         .expect("the wrapper isn't anywhere");
-    assert!(refusal.to_string().contains(NO_SUCH_PROGRAM), "{refusal}");
+    assert!(refusal.to_string().contains("No such program"), "{refusal}");
 }

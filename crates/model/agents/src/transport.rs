@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:23.056525
-//+ Revised: 	2026/11/25 19:50:52.071247
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:23.056525
++ Revised: 	2026/12/27 03:43:38.449359
+*/
 
 //! The adapter's pipes: messages read line by line from its output, written to its input, and its
 //! diagnostics drained.
@@ -25,28 +25,20 @@ use serde_json::Value;
 use super::{
     engine::Event,
     protocol::{self, MAX_FRAME_BYTES},
+    texts::adapter as texts,
 };
 
-/// Why the adapter's output can't be read any further. The text is for the user; what the reader
-/// or the parser said is only logged.
+/// Why the adapter's output can't be read any further. The text is for the user, in the language in
+/// use; what the reader or the parser said is only logged.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum OutputError {
-    #[error(
-        "The agent's adapter sent a message over Orin's {} MiB limit, so the session ended. Start a new session.",
-        MAX_FRAME_BYTES >> 20
-    )]
+    #[error("{}", texts::message_too_long(MAX_FRAME_BYTES >> 20))]
     TooLong,
-    #[error(
-        "The agent's adapter stopped in the middle of a message. Check its CLI installation and sign-in, then start a new session."
-    )]
+    #[error("{}", texts::message_cut_off())]
     CutOff,
-    #[error(
-        "The agent's adapter sent a message Orin can't read, so the session ended. Update the adapter, then start a new session."
-    )]
+    #[error("{}", texts::message_unreadable())]
     Unreadable(anyhow::Error),
 }
-
-const INPUT_CLOSED: &str = "The agent's adapter stopped accepting messages. Check its CLI installation and sign-in, then start a new session.";
 
 /// Hand `event` to the engine, waiting while its queue is full. Nothing is sent once the session
 /// is stopping, and a gone engine (the session ended) returns at once.
@@ -136,7 +128,7 @@ pub(super) fn write_stdin(
             send(
                 &sender,
                 &shutdown,
-                Event::TransportError(INPUT_CLOSED.into()),
+                Event::TransportError(texts::input_closed().into()),
             );
             return;
         }

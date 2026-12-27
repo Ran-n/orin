@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:43.127756
-//+ Revised: 	2026/11/27 02:04:48.078780
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:43.127756
++ Revised: 	2026/12/27 04:09:32.975451
+*/
 
 //! The title bar: the logo, the project button, the command-center box, and the buttons that
 //! show the regions, the accounts and Settings. It is the window's caption too: its empty space
@@ -14,6 +14,7 @@ use crate::{
     assets::{self, Icon},
     controls::{hint, icon, measured},
     layout::{RowPadding, press_card, press_row},
+    texts::title_bar as texts,
     theme,
     workspace::Workspace,
 };
@@ -31,9 +32,6 @@ const CENTER_WIDTH: f32 = 420.0;
 const CENTER_MIN_WIDTH: f32 = 160.0;
 const CENTER_HEIGHT: f32 = 24.0;
 const CENTER_RADIUS: f32 = 6.0;
-const NO_PROJECT: &str = "Open a folder";
-const CLOSES_FOLDER: &str = "Close the folder and show Welcome";
-const CENTER_NO_PROJECT: &str = "Open a folder to start";
 
 impl Workspace {
     /// Like VS Code's title bar: the logo (Welcome) and the project on the left, a command-center
@@ -84,13 +82,14 @@ impl Workspace {
         if self.closing(cx) {
             return logo.opacity(theme::DISABLED_OPACITY);
         }
-        let logo = logo.tooltip(hint(self.welcome_tooltip("Welcome", cx)));
+        let logo = logo.tooltip(hint(self.welcome_tooltip(texts::welcome(), cx)));
         press_row(hovered(logo), RowPadding::TWO, cx, Self::show_welcome_press)
     }
 
     /// The open folder's name, or an invitation to open one.
     pub(super) fn project_name(&self, cx: &App) -> String {
-        self.folder_name(cx).unwrap_or_else(|| NO_PROJECT.into())
+        self.folder_name(cx)
+            .unwrap_or_else(|| texts::open_a_folder().into())
     }
 
     pub(super) fn folder_name(&self, cx: &App) -> Option<String> {
@@ -114,7 +113,7 @@ impl Workspace {
         };
         let name = div().overflow_hidden().whitespace_nowrap().child(
             self.folder_name(cx)
-                .unwrap_or_else(|| CENTER_NO_PROJECT.into()),
+                .unwrap_or_else(|| texts::open_a_folder_to_start().into()),
         );
         let center = Self::command_center_box(border)
             .child(icon(Icon::Search, colors.muted))
@@ -124,16 +123,14 @@ impl Workspace {
         if self.closing(cx) {
             return center.opacity(theme::DISABLED_OPACITY);
         }
-        let center = center.tooltip(hint(
-            self.welcome_tooltip("Recent folders and ways to start", cx),
-        ));
+        let center = center.tooltip(hint(self.welcome_tooltip(texts::ways_to_start(), cx)));
         press_card(hovered(center), cx, Self::show_welcome_press)
     }
 
     /// What a press that shows Welcome does: with a folder open it closes it first.
     fn welcome_tooltip(&self, welcome: &'static str, cx: &App) -> &'static str {
         if self.project_model.read(cx).project.is_some() {
-            CLOSES_FOLDER
+            texts::close_and_welcome()
         } else {
             welcome
         }

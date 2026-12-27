@@ -1,14 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.866399
-+ Revised: 	2026/12/02 16:35:29.555447
++ Revised: 	2026/12/27 04:04:03.294851
 */
 
 //! Which later change stands in the way of undoing an earlier one, and what a failed undo says.
 
 use super::{ChangeKey, Decisions, Mark, failure_text, later::touched_later};
+use crate::agent_view::review::{change_undone_line, change_undone_notice};
 use orin_agents::{AgentSnapshot, Provider, ToolCall, ToolDiff};
-use orin_project::{ProjectError, RevertError};
+use orin_i18n::{Language, within};
+use orin_project::{ProjectError, Reversed, RevertError, UndoneEdit};
 use std::sync::Arc;
 
 fn diff(path: &str, old_text: &str, new_text: &str) -> ToolDiff {
@@ -16,6 +18,7 @@ fn diff(path: &str, old_text: &str, new_text: &str) -> ToolDiff {
         path: path.into(),
         old_text: old_text.into(),
         new_text: new_text.into(),
+        shortened: false,
     }
 }
 
@@ -123,4 +126,31 @@ fn unit_a_refusal_says_why_in_the_block() {
         !failed.is_empty() && !failed.starts_with("Can't undo: An"),
         "{failed}"
     );
+}
+
+#[test]
+fn unit_an_undo_is_noted_in_the_language_in_use_and_told_to_the_agent_in_english() {
+    let undone = |lines| UndoneEdit {
+        reversed: Reversed::Deleted,
+        lines,
+    };
+    let (one, many, gone) = (undone(Some(4..=4)), undone(Some(4..=9)), undone(None));
+    let notice = |edit| change_undone_notice("a.rs", edit);
+    assert_eq!(
+        notice(&one),
+        "You undid the agent's change to a.rs (line 4)"
+    );
+    assert_eq!(
+        notice(&many),
+        "You undid the agent's change to a.rs (lines 4–9)"
+    );
+    let removed = "You undid the agent's change to a.rs, which removed the file";
+    assert_eq!(notice(&gone), removed);
+    let told = change_undone_line("a.rs", &many);
+    assert_eq!(told, "I undid your change to a.rs (lines 4–9).");
+    within(Language::Galician, || {
+        let said = "Desfixeches o cambio do axente en a.rs (liñas 4–9)";
+        assert_eq!(notice(&many), said);
+        assert_eq!(change_undone_line("a.rs", &many), told);
+    });
 }

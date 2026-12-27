@@ -1,13 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:24.638358
-//+ Revised: 	2026/11/29 03:04:32.969632
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:24.638358
++ Revised: 	2026/12/27 04:03:54.153738
+*/
 
 //! What a tool call's IN and OUT rows say: the command or input it ran with, and what came back,
 //! collapsed to its first lines until clicked.
 
 use super::command::command_text;
+use crate::texts::tools as texts;
 use orin_agents::ToolCall;
 use serde_json::Value;
 use std::path::Path;
@@ -70,7 +71,7 @@ fn other_input(input: &Value) -> Option<String> {
 fn searched(input: &Value) -> Option<String> {
     let pattern = said(input, "pattern")?;
     Some(match said(input, "path") {
-        Some(path) => format!("{pattern} in {path}"),
+        Some(path) => texts::searched_in(pattern, path),
         None => pattern,
     })
 }
@@ -173,9 +174,8 @@ impl Hidden {
     pub fn note(self) -> Option<String> {
         match self {
             Self::Nothing => None,
-            Self::Lines(1) => Some("1 more line · click to show".to_owned()),
-            Self::Lines(lines) => Some(format!("{lines} more lines · click to show")),
-            Self::Text => Some("More text · click to show".to_owned()),
+            Self::Lines(lines) => Some(texts::more_lines(lines)),
+            Self::Text => Some(texts::more_text().to_owned()),
         }
     }
 }

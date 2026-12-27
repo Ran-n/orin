@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:29.581525
-+ Revised: 	2026/12/10 00:35:22.140979
++ Revised: 	2026/12/27 03:43:36.046011
 */
 
 //! Images are known by their bytes, held to the API's limits, and sent as ACP image blocks.
@@ -162,4 +162,18 @@ fn unit_an_image_that_cant_be_written_keeps_its_bytes() {
 fn unit_each_type_is_saved_with_its_extension() {
     let names = ["image/png", "image/jpeg", "image/gif", "image/webp"].map(extension);
     assert_eq!(names, ["png", "jpg", "gif", "webp"]);
+}
+
+#[test]
+fn unit_a_refusal_shown_in_english_reads_as_it_is_logged() {
+    for refusal in [
+        AttachError::NotAnImage,
+        AttachError::TooBig,
+        AttachError::TooMany,
+        AttachError::TooMuchInAll,
+        AttachError::NotTaken("Codex".into()),
+        AttachError::Unreadable("a.png".into(), "gone".into()),
+    ] {
+        assert_eq!(refusal.sentence(), refusal.to_string());
+    }
 }

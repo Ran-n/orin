@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 10:21:47.158807
-+ Revised: 	2026/12/02 16:35:28.446087
++ Revised: 	2026/12/27 04:04:00.174415
 */
 
 //! Bringing back the sessions open when the project closed: what closing keeps (order, selection,
@@ -10,7 +10,6 @@
 
 use super::{
     AgentList, AgentStarted,
-    restore::INTERRUPTED,
     session_tests::{Background, list_of, shared},
 };
 use crate::{shared::SharedAccess, shell_data::Workplace};
@@ -179,7 +178,11 @@ fn component_an_interrupted_session_is_told_why_it_stopped_with_the_choice_off(
             .map(|m| m.text.clone())
             .collect::<Vec<_>>()
     });
-    assert!(said.iter().any(|text| text == INTERRUPTED), "{said:?}");
+    assert!(
+        said.iter()
+            .any(|text| text == crate::texts::conversation::interrupted()),
+        "{said:?}"
+    );
     list.read_with(cx, |list, _| {
         assert!(list.restore.interrupted.is_empty(), "told once")
     });

@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.102504
-//+ Revised: 	2026/11/27 02:40:22.981839
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.102504
++ Revised: 	2026/12/27 04:09:39.223125
+*/
 
 //! Installing the offered release: starting and stopping its download, and what follows it.
 
 use super::{Downloading, UpdateBar, UpdateBarEvent, download_worker::DownloadJob, messages};
-use crate::shared::SharedAccess;
+use crate::{shared::SharedAccess, texts::messages as texts};
 use gpui::Context;
 use orin_update::{
     cancel::Cancel,
@@ -19,8 +19,6 @@ use semver::Version;
 use std::{path::PathBuf, sync::Arc};
 
 const DOWNLOAD_THREAD: &str = "orin-update-download";
-const NO_CACHE_FOLDER: &str = "Orin couldn't find its cache folder to download the update into.";
-const DOWNLOAD_NOT_STARTED: &str = "Orin couldn't start downloading the update. Try again.";
 
 /// The update's thread at quit, and what it is doing.
 #[derive(Debug)]
@@ -57,7 +55,7 @@ impl UpdateBar {
                 let job = self.download_job(release.version, files, dir);
                 self.start_download(job, release.page, cx);
             }
-            None => self.fail(NO_CACHE_FOLDER, cx),
+            None => self.fail(texts::no_cache_folder(), cx),
         }
     }
 
@@ -96,7 +94,7 @@ impl UpdateBar {
             Err(error) => {
                 tracing::error!(target: "orin::update", %error, "Update download thread could not start");
                 self.state.downloading = None;
-                self.fail(DOWNLOAD_NOT_STARTED, cx);
+                self.fail(texts::download_not_started(), cx);
             }
         }
     }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.241299
-+ Revised: 	2026/12/27 02:22:18.714515
++ Revised: 	2026/12/27 03:54:33.637439
 -->
 
 
@@ -258,6 +258,10 @@ Every choice applies at once and is remembered. Tab and Shift+Tab go through its
 scrolls to keep the one you are on in view.
 
 - **Appearance**
+  - **Language:** English or Galician. Press the button with the flag and pick one from the list; Escape or a press
+    outside closes it. Everything Orin says changes at once, in every window. Until you pick one, Orin uses your
+    system's language, or English when it doesn't have it. What agents and other programs write stays as they wrote it.
+    The choice stays on this computer and doesn't sync with an Orin account.
   - **Theme:** Gruvbox Dark Hard (the default), Gruvbox Light, Orin Dark, or Orin Light. Each card previews its colours.
   - **Interface font** and **Code font:** pick any installed font, or the system default. A sample line shows the choice.
     The code font is used by the editor, the terminal, diffs, and code blocks.
@@ -691,7 +695,7 @@ Windows keeps its Ctrl keys.
 - Orin reads and writes only inside the project folder you open, plus its own files: the settings file and the
   `recovery` folder beside it, its log (`orin.log`, see [Troubleshooting](#troubleshooting)), and the downloads of an
   update, in an `updates` folder of your per-user cache folder (on Windows, `%LOCALAPPDATA%\Breren\Orin\cache\updates`).
-- The settings file holds the window size and position and whether it is maximized, the region order, widths, and hidden regions, wide review, the terminal drawer and its height, the open review tab, the theme, fonts, and text size, the open page (Welcome or Settings), the open project, the recent folders,
+- The settings file holds the window size and position and whether it is maximized, the region order, widths, and hidden regions, wide review, the terminal drawer and its height, the open review tab, the language you chose, the theme, fonts, and text size, the open page (Welcome or Settings), the open project, the recent folders,
   each agent's chosen model, effort, and mode, the open tabs and selected files, expanded folders, view choices, the
   last find query, the Keyboard search, the shortcuts you changed, the added tool folders, and the update
   choices (automatic checks on or off, the time of the last check, and a skipped version), and the Agents choices

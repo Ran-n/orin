@@ -1,15 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 13:03:43.605202
-//+ Revised: 	2026/11/24 07:48:16.805962
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 13:03:43.605202
++ Revised: 	2026/12/27 03:49:34.838276
+*/
 
 //! Streaming a release binary into a temporary file, hashing it as it goes, and ending the
 //! transfer early when the user cancels or it takes too long.
 
 use super::{Download, MAX_DOWNLOAD, PREFIX};
 use crate::cancel::Cancel;
-use crate::release::UpdateError;
+use crate::error::{NetworkFault, UpdateError};
 use crate::signature::hashes::{FileHasher, Hashes};
 use crate::source::{Http, read_failure};
 use std::{
@@ -45,8 +45,7 @@ impl<'a> Watch<'a> {
         if self.started.elapsed() > self.limit {
             let minutes = self.limit.as_secs() / 60;
             tracing::warn!(target: "orin::update", minutes, "Update download took too long");
-            let reason = format!("the download took longer than {minutes} minutes");
-            return Err(UpdateError::Network(reason));
+            return Err(UpdateError::Network(NetworkFault::TookTooLong(minutes)));
         }
         Ok(())
     }
@@ -121,5 +120,5 @@ fn too_large() -> UpdateError {
 }
 
 fn io(error: std::io::Error) -> UpdateError {
-    UpdateError::Io(format!("the download couldn't be saved ({})", error.kind()))
+    UpdateError::NotSaved(error.kind())
 }

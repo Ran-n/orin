@@ -4262,6 +4262,7 @@ dependencies = [
  "orin-account",
  "orin-agents",
  "orin-credentials",
+ "orin-i18n",
  "orin-process",
  "orin-ui-workspace",
  "orin-update",
@@ -4286,6 +4287,7 @@ dependencies = [
  "orin-account",
  "orin-credentials",
  "orin-http",
+ "orin-i18n",
  "orin-process",
  "orin-settings",
  "png 0.18.1",
@@ -4307,6 +4309,7 @@ dependencies = [
  "base64 0.23.1",
  "blake3",
  "directories",
+ "orin-i18n",
  "orin-process",
  "proptest",
  "serde",
@@ -4348,6 +4351,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "orin-i18n"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sys-locale",
+]
+
+[[package]]
 name = "orin-markdown"
 version = "0.6.0"
 dependencies = [
@@ -4379,6 +4391,7 @@ version = "0.6.0"
 dependencies = [
  "libc",
  "notify",
+ "orin-i18n",
  "orin-process",
  "proptest",
  "tempfile",
@@ -4403,6 +4416,7 @@ name = "orin-settings"
 version = "0.6.0"
 dependencies = [
  "directories",
+ "orin-i18n",
  "orin-process",
  "orin-project",
  "proptest",
@@ -4447,6 +4461,7 @@ dependencies = [
  "image",
  "orin-account",
  "orin-credentials",
+ "orin-i18n",
  "orin-process",
  "orin-settings",
  "orin-ui-shared",
@@ -4464,6 +4479,7 @@ dependencies = [
  "jiff",
  "orin-agents",
  "orin-editor",
+ "orin-i18n",
  "orin-markdown",
  "orin-process",
  "orin-project",
@@ -4480,6 +4496,7 @@ version = "0.6.0"
 dependencies = [
  "gpui",
  "orin-editor",
+ "orin-i18n",
  "orin-markdown",
  "orin-process",
  "orin-project",
@@ -4494,6 +4511,7 @@ name = "orin-ui-project"
 version = "0.6.0"
 dependencies = [
  "gpui",
+ "orin-i18n",
  "orin-process",
  "orin-project",
  "orin-settings",
@@ -4507,6 +4525,7 @@ name = "orin-ui-settings"
 version = "0.6.0"
 dependencies = [
  "gpui",
+ "orin-i18n",
  "orin-process",
  "orin-settings",
  "orin-ui-shared",
@@ -4523,6 +4542,7 @@ dependencies = [
  "orin-account",
  "orin-agents",
  "orin-editor",
+ "orin-i18n",
  "orin-markdown",
  "orin-process",
  "orin-project",
@@ -4545,6 +4565,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "gpui",
+ "orin-i18n",
  "orin-process",
  "orin-settings",
  "orin-terminal",
@@ -4558,6 +4579,7 @@ version = "0.6.0"
 dependencies = [
  "gpui",
  "jiff",
+ "orin-i18n",
  "orin-process",
  "orin-settings",
  "orin-ui-shared",
@@ -4580,6 +4602,7 @@ dependencies = [
  "orin-account",
  "orin-agents",
  "orin-credentials",
+ "orin-i18n",
  "orin-markdown",
  "orin-process",
  "orin-project",
@@ -4615,6 +4638,7 @@ dependencies = [
  "getrandom 0.4.3",
  "minisign-verify",
  "orin-http",
+ "orin-i18n",
  "orin-update",
  "proptest",
  "self-replace",

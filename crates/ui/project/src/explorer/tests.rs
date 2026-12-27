@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.835343
-//+ Revised: 	2026/11/26 15:30:45.307483
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.835343
++ Revised: 	2026/12/27 04:09:31.405394
+*/
 
 //! The Files view as a component: a folder opens in the model, a file is asked to open, what an
 //! empty or unread folder shows, and the tree from the keyboard.
@@ -11,7 +11,7 @@ mod place;
 mod pressing;
 mod scrolling;
 
-use super::{EMPTY_FOLDER, Explorer, ExplorerEvent, LOADING, NOT_READ, TreeRow, keyboard::Step};
+use super::{Absent, Explorer, ExplorerEvent, TreeRow, keyboard::Step};
 use crate::{
     controls::{ControlSpec, Controls, reveals_focus},
     project_model::{FolderState, ProjectModel},
@@ -102,7 +102,8 @@ pub(super) fn tree(
 fn shown(explorer: &Explorer, cx: &gpui::App) -> Vec<String> {
     let name = |row: &TreeRow<&Entry>| match row {
         TreeRow::Entry(entry, _) => entry.relative_path.to_string_lossy().into_owned(),
-        TreeRow::Note(text) | TreeRow::EntryNote(text, _) => (*text).to_owned(),
+        TreeRow::Note(text) => (*text).to_owned(),
+        TreeRow::EntryNote(why, _) => why.text().to_owned(),
     };
     explorer.rows(cx).iter().map(name).collect()
 }
@@ -117,10 +118,10 @@ fn regression_an_open_folder_without_entries_says_why(cx: &mut TestAppContext) {
             [
                 "src",
                 "src/empty",
-                EMPTY_FOLDER,
+                Absent::NoEntries.text(),
                 "src/main.rs",
                 "unread",
-                NOT_READ,
+                Absent::NotRead.text(),
                 "README.md"
             ]
         );
@@ -137,7 +138,7 @@ fn component_a_folder_says_whether_it_is_being_read_or_could_not_be(cx: &mut Tes
         shared.workers = Some(Workers::new(1, 1).unwrap());
     });
     model.update(cx, |model, cx| model.load_directory("unread".into(), cx));
-    assert_eq!(note(cx), LOADING);
+    assert_eq!(note(cx), Absent::Loading.text());
     let denied = ProjectError::Io {
         path: "unread".into(),
         source: std::io::ErrorKind::PermissionDenied.into(),
@@ -148,7 +149,12 @@ fn component_a_folder_says_whether_it_is_being_read_or_could_not_be(cx: &mut Tes
         assert!(matches!(state, FolderState::Failed(_)), "{state:?}");
     });
     let failed = note(cx);
-    assert!(![LOADING, NOT_READ].contains(&failed.as_str()), "{failed}");
+    assert!(
+        ![Absent::Loading, Absent::NotRead]
+            .iter()
+            .any(|why| why.text() == failed),
+        "{failed}"
+    );
 }
 
 #[gpui::test]

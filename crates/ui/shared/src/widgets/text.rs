@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 20:25:18.739694
-+ Revised: 	2026/12/02 16:35:31.256351
++ Revised: 	2026/12/27 03:40:27.492670
 */
 
 //! Headings and rows of text the components and the shell draw alike: a region's title, a
 //! setting with its explanation, the running version, and the width a page may use.
 
-use crate::theme;
+use crate::{texts::widgets as texts, theme};
 use gpui::{AnyElement, Div, FontWeight, SharedString, div, prelude::*, rgb};
 
 /// A region's name in its header, small and uppercase, as VS Code's panel titles.
@@ -70,16 +70,16 @@ fn explanation(description: impl Into<SharedString>, muted: u32) -> Option<Div> 
 /// Which Orin is running: its `version` and the build ("for x86_64-pc-windows-msvc", or "built
 /// from source"), shown in Settings › About and › Updates.
 pub fn version_setting(version: &str) -> AnyElement {
-    let built = orin_update::target::release_target()
-        .map_or("built from source".to_owned(), |target| {
-            format!("for {target}")
-        });
+    let running = orin_update::target::release_target().map_or_else(
+        || texts::built_from_source(version),
+        |target| texts::released(version, target),
+    );
     setting(
-        "Version",
-        "The version of Orin you are running, and which build it is.",
+        texts::version(),
+        texts::about_version(),
         div()
             .text_color(rgb(theme::colors().text))
-            .child(format!("Orin {version} · {built}"))
+            .child(running)
             .into_any_element(),
     )
 }

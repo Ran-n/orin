@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 22:08:50.225322
-//+ Revised: 	2026/11/26 22:18:26.109267
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 22:08:50.225322
++ Revised: 	2026/12/27 03:40:23.984983
+*/
 
 //! A change refused for unsaved edits or a save on its way (another file, closing, a reload):
 //! said by the group that refused it, and taken back by that group once neither is left.
 
 use super::fixture::{Opened, edit, opened};
-use crate::editor::TextEditor;
+use crate::{editor::TextEditor, sentence::Sentence};
 use gpui::{Entity, TestAppContext};
 
 #[gpui::test]
@@ -50,7 +50,7 @@ fn regression_a_clean_editor_leaves_another_groups_refusal(cx: &mut TestAppConte
         .code
         .read_with(cx, |code, _| code.editor.clone().unwrap());
     editor.update(cx, |_, cx| cx.notify());
-    assert_eq!(opened.banner(cx).as_deref(), Some(refused));
+    assert_eq!(opened.banner(cx).as_deref(), Some(refused.text()));
 }
 
 #[gpui::test]
@@ -61,7 +61,7 @@ fn regression_a_file_found_unchanged_leaves_another_groups_refused_reload(cx: &m
         .shared
         .update(cx, |shared, cx| shared.fail(refused, cx));
     opened.observe(Ok(opened.written("before")), cx);
-    assert_eq!(opened.banner(cx).as_deref(), Some(refused));
+    assert_eq!(opened.banner(cx).as_deref(), Some(refused.text()));
 }
 
 /// `main.rs` edited, with a save on its way and the choice of another file refused for it.
@@ -75,7 +75,7 @@ fn refused_while_saving(cx: &mut TestAppContext) -> (Opened, Entity<TextEditor>)
     (opened, editor)
 }
 
-const REFUSED: &str = crate::code_view::files::SELECT_REFUSED;
+const REFUSED: Sentence = crate::code_view::files::SELECT_REFUSED;
 
 #[gpui::test]
 fn regression_a_refusal_stays_when_a_save_ends_under_newer_edits(cx: &mut TestAppContext) {
@@ -86,7 +86,7 @@ fn regression_a_refusal_stays_when_a_save_ends_under_newer_edits(cx: &mut TestAp
     opened
         .code
         .update(cx, |code, cx| code.file_saved(Ok(saved), cx));
-    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED));
+    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED.text()));
 }
 
 #[gpui::test]
@@ -95,7 +95,7 @@ fn regression_a_refusal_stays_while_the_save_runs_after_an_undo(cx: &mut TestApp
     let (opened, editor) = refused_while_saving(cx);
     editor.update(cx, |editor, cx| editor.undo(cx));
     opened.observe(Ok(opened.written("before")), cx);
-    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED));
+    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED.text()));
 }
 
 #[gpui::test]
@@ -109,7 +109,7 @@ fn regression_a_refusal_stays_while_a_reload_is_on_its_way(cx: &mut TestAppConte
     opened.start_workers(cx);
     opened.code.update(cx, |code, cx| code.reload_editor(cx));
     opened.stop_workers(cx);
-    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED));
+    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED.text()));
 }
 
 #[gpui::test]
@@ -122,7 +122,7 @@ fn regression_a_refused_reload_leaves_the_refusal_already_said(cx: &mut TestAppC
         .code
         .update(cx, |code, cx| code.select_file("other.rs".into(), cx));
     opened.code.update(cx, |code, cx| code.reload_editor(cx));
-    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED));
+    assert_eq!(opened.banner(cx).as_deref(), Some(REFUSED.text()));
     editor.update(cx, |editor, cx| editor.undo(cx));
     assert_eq!(opened.banner(cx), None);
 }

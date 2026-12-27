@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.265585
-+ Revised: 	2026/12/02 16:35:28.015827
++ Revised: 	2026/12/27 04:03:59.639096
 */
 
 //! An agent's choices (model, effort, mode): setting them, and remembering the ones it takes.
@@ -132,7 +132,7 @@ impl AgentList {
             Err(error) => {
                 let option = choice.option;
                 tracing::warn!(target: "orin::agents", %error, option, "agent option could not be changed");
-                self.fail(error.to_string(), cx);
+                self.fail(orin_agents::sentence(&error), cx);
             }
         }
         cx.notify();

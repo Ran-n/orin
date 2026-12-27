@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.444914
-//+ Revised: 	2026/11/25 19:51:11.672727
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.444914
++ Revised: 	2026/12/27 04:09:36.729589
+*/
 
 //! The Recent section: folders opened before, each one click away.
 
@@ -12,6 +12,7 @@ use crate::{
     assets::Icon,
     controls::{Availability, ControlSpec, hint, icon, measured},
     layout::{RowPadding, press_row},
+    texts::welcome as texts,
     theme,
     workspace::Workspace,
 };
@@ -19,7 +20,6 @@ use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px
 use std::path::Path;
 
 const ROW_HEIGHT: f32 = 28.0;
-const NO_RECENT_FOLDERS: &str = "Folders you open appear here.";
 
 /// A folder of the Recent list: its place in the list and its path.
 #[derive(Clone, Copy)]
@@ -33,7 +33,7 @@ impl Workspace {
         if self.settings(cx).recent_projects.is_empty() {
             let note = div()
                 .text_color(rgb(theme::colors().muted))
-                .child(NO_RECENT_FOLDERS);
+                .child(texts::no_recent());
             return vec![note.into_any_element()];
         }
         self.settings(cx)
@@ -67,7 +67,7 @@ impl Workspace {
     /// The folder's path, with why it can't be opened right now when it can't.
     fn recent_tooltip(&self, path: &Path, cx: &Context<Self>) -> String {
         match self.project_switch_blocked(cx) {
-            Some(reason) => format!("{}: {reason}", path.display()),
+            Some(reason) => format!("{}: {}", path.display(), reason.text()),
             None => path.display().to_string(),
         }
     }
@@ -77,7 +77,7 @@ impl Workspace {
         ControlSpec::new(format!("recent-remove-{index}"), &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
-            .tooltip("Remove from Recent")
+            .tooltip(texts::forget())
             .icon(Icon::Close, move |view, _, cx| {
                 view.forget_recent(&forget, cx)
             })

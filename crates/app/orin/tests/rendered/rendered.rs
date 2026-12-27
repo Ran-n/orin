@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:13:22.497183
-+ Revised: 	2026/12/24 13:44:44.660328
++ Revised: 	2026/12/27 03:58:21.506898
 */
 
 //! The rendered suite's modules: a file per part of the window, plus the harness they share. The ones
@@ -24,6 +24,7 @@ pub(crate) mod fixture;
 pub mod highlight_flow;
 #[cfg(feature = "agent-fixture")]
 pub mod keyboard_flow;
+pub mod language_flow;
 pub mod launch_flow;
 pub mod layout_flow;
 pub mod link_flow;

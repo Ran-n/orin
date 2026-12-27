@@ -1,12 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:27:57.729994
-//+ Revised: 	2026/11/29 23:27:57.729994
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:27:57.729994
++ Revised: 	2026/12/27 03:49:33.550112
+*/
 
 //! Every code has its sentence, and the waits read in whole units.
 
 use super::{AccountError, Code};
+use crate::{ProfileCall, profile::ProfileNotice};
+use orin_i18n::{Language, within};
 
 #[test]
 fn unit_every_code_round_trips_through_its_spelling() {
@@ -81,4 +83,24 @@ fn unit_the_answers_of_orin_s_own_mistakes_read_as_one() {
         AccountError::Service(Code::NotFound).sentence(),
         AccountError::Service(Code::BadRequest).sentence()
     );
+}
+
+#[test]
+fn unit_a_kept_notice_follows_the_language() {
+    let notice = ProfileNotice::Failed {
+        call: ProfileCall::Rename,
+        error: AccountError::TooManyAttempts {
+            retry_after: Some(61),
+        },
+    };
+    assert_eq!(
+        notice.sentence(),
+        "The display name wasn't saved. Too many attempts. Try again in 2 minutes."
+    );
+    within(Language::Galician, || {
+        assert_eq!(
+            notice.sentence(),
+            "Non se gardou o nome visible. Demasiados intentos. Téntao de novo dentro de 2 minutos."
+        );
+    });
 }

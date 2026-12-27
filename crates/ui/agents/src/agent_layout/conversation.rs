@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.968436
-+ Revised: 	2026/12/02 16:35:27.013184
++ Revised: 	2026/12/27 04:03:55.346423
 */
 
 //! The conversation: messages and tool calls in the order they happened, as a timeline, folded
@@ -25,6 +25,7 @@ use crate::{
     agent_view::AgentView,
     controls::{Availability, measured, reveals_in_list},
     markdown_view::message_block,
+    texts::conversation as texts,
     theme,
 };
 use gpui::{AnyElement, Context, KeyDownEvent, SharedString, Window, div, list, prelude::*, rgb};
@@ -34,26 +35,31 @@ use orin_agents::{AgentMessage, AgentStatus, ToolCall};
 const ROW_RING: &str = "conversation-row-ring";
 /// The conversation's side padding, as VS Code's chat.
 const SIDE_PADDING: f32 = 16.0;
-const STARTING: &str =
-    "Starting the agent. The first start can take a minute while its adapter is fetched.";
-const NO_MESSAGES: &str =
-    "Give this agent a task. Its progress, questions, and tool activity will appear here.";
-const SIGN_IN_FIRST: &str = "This agent needs you to sign in before it can start.";
-const ENDED: &str = "This session has ended. Start a new agent to go on.";
-const FAILED: &str = "This session ended before it began. The reason is shown below.";
 
 /// The note in a conversation where nothing has been said, for an agent in `status`.
 pub fn empty_note(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Starting => STARTING,
-        AgentStatus::AuthRequired => SIGN_IN_FIRST,
-        AgentStatus::Failed => FAILED,
-        AgentStatus::Stopped => ENDED,
+        AgentStatus::Starting => texts::starting(),
+        AgentStatus::AuthRequired => texts::sign_in_first(),
+        AgentStatus::Failed => texts::failed(),
+        AgentStatus::Stopped => texts::ended(),
         AgentStatus::Ready
         | AgentStatus::Working
         | AgentStatus::WaitingPermission
-        | AgentStatus::Cancelling => NO_MESSAGES,
+        | AgentStatus::Cancelling => texts::no_messages(),
     }
+}
+
+/// Whether an agent in `status` can be written to, so an empty conversation says what to do rather
+/// than why nothing can be said yet.
+fn takes_messages(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::Ready
+            | AgentStatus::Working
+            | AgentStatus::WaitingPermission
+            | AgentStatus::Cancelling
+    )
 }
 
 impl AgentView {
@@ -177,8 +183,8 @@ impl AgentView {
     /// "Show more" under a cut message, "Show less" once it is open.
     fn show_more(&self, index: usize, fold: Fold, cx: &Context<Self>) -> AnyElement {
         let label = match fold {
-            Fold::Expanded => "Show less",
-            Fold::Collapsed => "Show more",
+            Fold::Expanded => texts::show_less(),
+            Fold::Collapsed => texts::show_more(),
         };
         let id = format!("user-{index}");
         let key = format!("user-more-{index}");
@@ -212,7 +218,7 @@ impl AgentView {
     /// otherwise a note on what to do, or why nothing can be said yet.
     fn empty_conversation(&self) -> AnyElement {
         let note = empty_note(self.snapshot.status);
-        if self.greeting == Greeting::Chat && note == NO_MESSAGES {
+        if self.greeting == Greeting::Chat && takes_messages(self.snapshot.status) {
             return self.chat_greeting().into_any_element();
         }
         div()

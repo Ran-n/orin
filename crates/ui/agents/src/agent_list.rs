@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:28.196850
-+ Revised: 	2026/12/23 17:25:49.742292
++ Revised: 	2026/12/27 04:03:57.067988
 */
 
 //! The agents: every running session, the agents on offer, their sign-ins, and which session is
@@ -67,16 +67,13 @@ pub mod unread;
 mod unread_tests;
 mod view;
 
+/// Why another engine's model can't be chosen while a turn runs or a permission waits.
+pub use crate::texts::launch::wait_for_agent;
 pub use accounts_section::{AccountsEvent, AccountsSection};
-pub use carry::{SWITCH_UNDER_WAY, WAIT_FOR_AGENT};
 pub use conversation::ConversationPane;
 pub use conversation::attach_chips;
-pub use engines::{
-    EngineState, NO_ENGINE, NOT_INSTALLED, NOT_SIGNED_IN, ORIN, Unavailable, model_name,
-    session_name,
-};
-pub use launch::NO_CHATS_FOLDER;
-pub use models::{EngineModels, MODELS_UNREAD, ModelChoice, READING_MODELS};
+pub use engines::{EngineState, ORIN, Unavailable, model_name, session_name};
+pub use models::{EngineModels, ModelChoice};
 pub use order::display_order;
 pub use restart::EngineModel;
 pub use sessions::{MAX_AGENT_SESSIONS, provider_id};

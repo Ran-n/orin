@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:09:57.213400
-+ Revised: 	2026/12/02 16:35:24.347663
++ Revised: 	2026/12/27 03:43:36.759390
 */
 
 //! The sessions probes are running, so quitting can end them: once closed, no probe starts again.
 
-use crate::AgentSession;
+use crate::{AgentSession, Words, texts::engines as texts};
 use anyhow::{Result, bail};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -44,7 +44,7 @@ impl ProbeSessions {
         if registry.closed {
             drop(registry);
             stop(&session);
-            bail!("Orin is quitting, so the models aren't looked at.");
+            bail!(Words::new(texts::look_while_quitting));
         }
         registry.sessions.push(session.clone());
         Ok(session)

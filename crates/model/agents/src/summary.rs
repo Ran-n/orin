@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.269802
-+ Revised: 	2026/12/02 16:35:24.881430
++ Revised: 	2026/12/27 03:43:37.335461
 */
 
 //! What a session needs from the developer at a glance: its group, its task, and one line about
@@ -10,6 +10,7 @@
 use crate::{
     model::{AgentSnapshot, AgentStatus, MessageRole},
     text::first_line,
+    texts::summary as texts,
 };
 
 use std::time::SystemTime;
@@ -34,9 +35,9 @@ impl AgentGroup {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::NeedsYou => "Needs you",
-            Self::Working => "Working",
-            Self::Ready => "Ready",
+            Self::NeedsYou => texts::group_needs_you(),
+            Self::Working => texts::group_working(),
+            Self::Ready => texts::group_ready(),
         }
     }
 }
@@ -48,14 +49,6 @@ impl AgentStatus {
             Self::Starting | Self::Working | Self::Cancelling => AgentGroup::Working,
             Self::Ready | Self::Stopped => AgentGroup::Ready,
         }
-    }
-}
-
-/// "1 file", "3 files".
-fn files(count: usize) -> String {
-    match count {
-        1 => "1 file".to_owned(),
-        count => format!("{count} files"),
     }
 }
 
@@ -97,24 +90,20 @@ impl AgentSnapshot {
         let changed = self.files_to_review();
         match self.status {
             AgentStatus::WaitingPermission => match self.pending_permissions.first() {
-                Some(permission) => {
-                    format!("Asks: {}", first_line(&permission.title, SUMMARY_LIMIT))
-                }
-                None => "Asks for permission".to_owned(),
+                Some(permission) => texts::asks(first_line(&permission.title, SUMMARY_LIMIT)),
+                None => texts::asks_permission().to_owned(),
             },
-            AgentStatus::AuthRequired => "Sign-in needed".to_owned(),
+            AgentStatus::AuthRequired => texts::sign_in_needed().to_owned(),
             AgentStatus::Failed => match &self.error {
-                Some(error) => format!("Stopped: {}", first_line(error, SUMMARY_LIMIT)),
-                None => "Stopped".to_owned(),
+                Some(error) => texts::stopped_because(first_line(error, SUMMARY_LIMIT)),
+                None => texts::stopped().to_owned(),
             },
             // An earlier session has its id before it is open again.
-            AgentStatus::Starting if self.session_id.is_some() => "Reopening…".to_owned(),
-            AgentStatus::Starting => "Starting…".to_owned(),
+            AgentStatus::Starting if self.session_id.is_some() => texts::reopening().to_owned(),
+            AgentStatus::Starting => texts::starting().to_owned(),
             AgentStatus::Working | AgentStatus::Cancelling => self.current_step(changed),
-            AgentStatus::Ready | AgentStatus::Stopped if changed > 0 => {
-                format!("{} to review", files(changed))
-            }
-            AgentStatus::Ready | AgentStatus::Stopped => "Waiting for your intention".to_owned(),
+            AgentStatus::Ready | AgentStatus::Stopped if changed > 0 => texts::to_review(changed),
+            AgentStatus::Ready | AgentStatus::Stopped => texts::waiting().to_owned(),
         }
     }
 
@@ -127,11 +116,11 @@ impl AgentSnapshot {
             .filter(|call| call.after_message >= self.turn_start())
             .map(|call| first_line(&call.title, usize::MAX))
             .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| "Thinking…".to_owned());
+            .unwrap_or_else(|| texts::thinking().to_owned());
         if changed == 0 {
             step
         } else {
-            format!("{step} · {}", files(changed))
+            texts::step_and_files(changed, step)
         }
     }
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:39.175452
-//+ Revised: 	2026/11/24 04:40:09.649583
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:39.175452
++ Revised: 	2026/12/27 04:04:00.893945
+*/
 
 //! The files an agent changed, each one click from its changes in Code.
 
@@ -11,6 +11,7 @@ use crate::{
     agent_view::{AgentAction, AgentView},
     controls::ControlSpec,
     file_icons::file_icon,
+    texts::changes as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
@@ -24,19 +25,12 @@ fn hidden_buttons(total: usize) -> usize {
     total.saturating_sub(MAX_REVIEW_BUTTONS)
 }
 
-fn summary(count: usize) -> String {
-    match count {
-        1 => "1 changed file · click to review".to_owned(),
-        count => format!("{count} changed files · click to review"),
-    }
-}
-
 /// "N changed files · click to review", above the buttons.
 fn count_line(count: usize) -> Div {
     div()
         .text_size(theme::scaled(theme::TINY_TEXT))
         .text_color(rgb(theme::colors().muted))
-        .child(summary(count))
+        .child(texts::changed_files(count))
 }
 
 /// Says how many files are left out of the buttons, and where to find them.
@@ -44,7 +38,7 @@ fn more_note(hidden: usize) -> Div {
     div()
         .text_size(theme::scaled(theme::SMALL_TEXT))
         .text_color(rgb(theme::colors().muted))
-        .child(format!("and {hidden} more in Changes"))
+        .child(texts::more_in_changes(hidden))
 }
 
 impl AgentView {
@@ -92,7 +86,7 @@ impl AgentView {
             &self.controls,
             cx,
         )
-        .tooltip(format!("Review {}", shown_path(path, &self.root)))
+        .tooltip(texts::review(shown_path(path, &self.root)))
         .icon_text(glyph, name, move |_, _, cx| {
             cx.emit(AgentAction::OpenFile(open.clone()))
         })
@@ -101,12 +95,12 @@ impl AgentView {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_REVIEW_BUTTONS, hidden_buttons, summary};
+    use super::{MAX_REVIEW_BUTTONS, hidden_buttons, texts::changed_files};
 
     #[test]
     fn unit_the_count_line_reads_singular_and_plural() {
-        assert_eq!(summary(1), "1 changed file · click to review");
-        assert_eq!(summary(3), "3 changed files · click to review");
+        assert_eq!(changed_files(1), "1 changed file · click to review");
+        assert_eq!(changed_files(3), "3 changed files · click to review");
     }
 
     #[test]

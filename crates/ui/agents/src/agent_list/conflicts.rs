@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.532682
-+ Revised: 	2026/12/02 16:35:20.532682
++ Revised: 	2026/12/27 04:11:52.936544
 */
 
 //! Asking an agent to resolve merge conflicts: the message names each conflicted file as an
@@ -16,11 +16,12 @@ use super::AgentList;
 use crate::shared::SharedAccess;
 use gpui::Context;
 use orin_agents::Provider;
+use orin_i18n::{Language, within};
 use std::path::Path;
 
-/// The message asking to resolve the conflicts in `paths` (relative to the project). The files
-/// come last, separated by spaces, since a mention runs to the next space: a comma or full stop
-/// after one would become part of its path.
+/// The message asking to resolve the conflicts in `paths` (relative to the project), in English as
+/// all Orin says to an agent. The files come last, separated by spaces, since a mention runs to the
+/// next space: a comma or full stop after one would become part of its path.
 pub fn conflicts_message(paths: &[&Path]) -> String {
     let mentions: Vec<String> = paths
         .iter()
@@ -51,11 +52,12 @@ impl AgentList {
             return;
         }
         let Some(provider) = self.orin_engine(cx) else {
-            self.fail(super::NO_ENGINE, cx);
+            self.fail(crate::texts::launch::no_engine(), cx);
             return;
         };
         if let Some(reason) = self.launch_block(provider, cx) {
-            tracing::warn!(target: "orin::agents", %reason, "no agent could start for a message");
+            let logged = within(Language::English, || self.launch_block(provider, cx));
+            tracing::warn!(target: "orin::agents", reason = logged, "no agent could start for a message");
             self.fail(reason, cx);
             return;
         }

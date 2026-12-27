@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:54:13.675222
-//+ Revised: 	2026/11/24 07:47:19.458170
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:54:13.675222
++ Revised: 	2026/12/27 03:43:36.585354
+*/
 
 //! How much of what an agent reports is kept, and cutting the rest with a mark where it was cut.
 //! Labels (titles, statuses, names) and tool output are cut; ids and paths, which a cut would turn
@@ -10,7 +10,7 @@
 //!
 //! Doesn't own: the limits of a whole conversation (`state.rs`).
 
-use crate::model::json_len;
+use crate::{model::json_len, texts::conversation::cut_mark};
 use serde_json::Value;
 
 /// The most of one tool call's shown content, and of each of its raw values, that is kept. A view
@@ -22,16 +22,13 @@ const MAX_RAW_STRING_BYTES: usize = 8 * 1_024;
 pub(crate) const MAX_LABEL_BYTES: usize = 1_024;
 /// The longest path an agent may name.
 pub(crate) const MAX_PATH_BYTES: usize = 4_096;
-/// What stands where text was cut.
-pub(crate) const CUT_MARK: &str = "… (shortened by Orin)";
-
 /// `text`, or its first `limit` bytes (never inside a character) and the mark.
 pub(crate) fn shorten(text: &str, limit: usize) -> String {
     if text.len() <= limit {
         return text.to_owned();
     }
     let kept = &text[..text.floor_char_boundary(limit)];
-    format!("{kept}{CUT_MARK}")
+    format!("{kept}{}", cut_mark())
 }
 
 /// A title, status or name as it is kept.
@@ -86,7 +83,7 @@ mod tests {
     fn unit_text_within_the_limit_is_kept_whole_and_longer_text_is_cut_on_a_character() {
         assert_eq!(shorten("abc", 3), "abc");
         // "ñ" is two bytes: the cut at byte 2 would fall inside the second one.
-        assert_eq!(shorten("aññ", 2), format!("a{CUT_MARK}"));
+        assert_eq!(shorten("aññ", 2), format!("a{}", cut_mark()));
         assert!(id_fits(&"x".repeat(MAX_LABEL_BYTES)));
         assert!(!id_fits(&"x".repeat(MAX_LABEL_BYTES + 1)));
     }
@@ -96,7 +93,7 @@ mod tests {
         let value = json!({"exit_code": 1, "stdout": "x".repeat(MAX_OUTPUT_BYTES)});
         let kept = shorten_value(&value);
         assert_eq!(kept["exit_code"], 1);
-        assert!(kept["stdout"].as_str().unwrap().ends_with(CUT_MARK));
+        assert!(kept["stdout"].as_str().unwrap().ends_with(cut_mark()));
         assert!(!is_oversized(&kept));
     }
 
@@ -104,7 +101,7 @@ mod tests {
     fn unit_a_value_of_many_short_strings_becomes_cut_text() {
         let value = json!(vec!["short"; MAX_OUTPUT_BYTES]);
         let kept = shorten_value(&value);
-        assert!(kept.as_str().unwrap().ends_with(CUT_MARK));
+        assert!(kept.as_str().unwrap().ends_with(cut_mark()));
     }
 
     proptest! {
@@ -113,8 +110,8 @@ mod tests {
             text in r"\PC{0,200}", limit in 0usize..64
         ) {
             let kept = shorten(&text, limit);
-            prop_assert!(kept.len() <= limit + CUT_MARK.len());
-            let body = kept.strip_suffix(CUT_MARK).unwrap_or(&kept);
+            prop_assert!(kept.len() <= limit + cut_mark().len());
+            let body = kept.strip_suffix(cut_mark()).unwrap_or(&kept);
             prop_assert!(text.starts_with(body));
         }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 04:27:13.783505
-+ Revised: 	2026/12/02 16:35:29.452998
++ Revised: 	2026/12/27 04:04:03.004838
 */
 
 //! Accept and Reject on one change in the conversation: one edit call's diff.
@@ -20,13 +20,13 @@ mod marks;
 mod tests;
 
 use super::{AgentAction, AgentView};
+use crate::texts::changes as texts;
 use gpui::Context;
 use orin_project::{Edit, Project, RevertError, UndoneEdit};
 use orin_ui_shared::project_errors::project_error_message;
 use std::path::{Path, PathBuf};
 
-pub use later::LATER;
-pub use marks::{ChangeKey, Decisions, Mark, ONLY_REMOVED, SHORTENED, WORKING, changes, edit_of};
+pub use marks::{ChangeKey, Decisions, Mark, changes, edit_of};
 
 /// The workspace's part of a Reject: the change, and its file as the agent reported it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +58,8 @@ impl AgentView {
         };
         let reported = PathBuf::from(&diff.path);
         if later::touched_later(&self.snapshot, &key, &self.decisions) {
-            self.decisions.set(key, Mark::Note(LATER.to_owned()));
+            self.decisions
+                .set(key, Mark::Note(texts::later_change().to_owned()));
         } else {
             self.decisions.set(key.clone(), Mark::Busy);
             cx.emit(AgentAction::UndoChange(ChangeUndo { key, reported }));
@@ -133,7 +134,7 @@ fn undo_on_disk(
 pub fn failure_text(error: &RevertError) -> String {
     match error {
         RevertError::Project(error) => project_error_message(error).to_owned(),
-        refusal => format!("Can't undo: {}", lowercase_first(&refusal.to_string())),
+        refusal => texts::not_undone(lowercase_first(&refusal.sentence())),
     }
 }
 

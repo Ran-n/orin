@@ -1,13 +1,16 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:29.250335
-//+ Revised: 	2026/11/26 22:50:39.188745
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:29.250335
++ Revised: 	2026/12/27 03:40:27.371031
+*/
 
 //! Coalesced native file notifications keep the tree fresh without polling disk.
 
 use super::{ProjectEvent, ProjectModel, Saving};
-use crate::shared::{SharedAccess, WATCH_DROP_THREAD};
+use crate::{
+    shared::{SharedAccess, WATCH_DROP_THREAD},
+    texts::errors as texts,
+};
 use gpui::{App, Context};
 use orin_project::{ProjectError, ProjectWatch};
 use std::time::{Duration, Instant};
@@ -16,10 +19,6 @@ use std::time::{Duration, Instant};
 const SETTLE: Duration = Duration::from_millis(250);
 /// Changes that never go quiet (a log being written) are read this long after the first.
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
-const WATCH_FAILED: &str =
-    "Automatic refresh could not read a folder change. Use Refresh to try again.";
-const WATCHER_UNAVAILABLE: &str =
-    "Automatic file refresh is unavailable. Use Refresh to see changes.";
 
 /// Changes noticed but not yet read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +97,7 @@ impl ProjectModel {
             Ok(false) => {}
             Err(error) => {
                 tracing::warn!(%error, "File notifications failed");
-                self.fail(WATCH_FAILED, cx);
+                self.fail(texts::watch_failed(), cx);
                 cx.notify();
             }
         }
@@ -118,7 +117,7 @@ impl ProjectModel {
             Ok(watch) => self.watch = Some(watch),
             Err(error) => {
                 tracing::warn!(%error, "Folder watcher could not start");
-                self.fail(WATCHER_UNAVAILABLE, cx);
+                self.fail(texts::watcher_unavailable(), cx);
             }
         }
     }

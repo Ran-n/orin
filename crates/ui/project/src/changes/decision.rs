@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 01:24:47.489770
-+ Revised: 	2026/12/02 16:35:29.706041
++ Revised: 	2026/12/27 04:09:28.279018
 */
 
 //! Accept and Reject for the chosen file in Changes.
@@ -21,13 +21,11 @@ use crate::{
     events::{Decided, Event},
     project_errors::project_error_message,
     shared::SharedAccess,
+    texts::{changes, decision as texts},
 };
 use gpui::Context;
 use orin_project::{Edit, Project, RevertError};
 use std::path::Path;
-
-pub(super) const WORKING: &str = "The agent is still working on this file";
-pub(super) const NOT_STARTED: &str = "Orin is busy. Try again in a moment.";
 
 /// Where the chosen file's decision stands.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -38,7 +36,7 @@ pub(in crate::changes) enum Decision {
     Asking,
     /// Staging or undoing is under way.
     Busy,
-    /// Why the last decision couldn't be carried out.
+    /// Why the last decision couldn't be carried out, in the words it was said with.
     Note(String),
 }
 
@@ -61,10 +59,10 @@ impl ChangesView {
             .as_ref()
             .is_some_and(|agent| agent.working.contains(&file.reported));
         if working {
-            return Err(WORKING);
+            return Err(texts::working());
         }
         if self.decision == Decision::Busy || self.closing(cx) {
-            return Err(NOT_STARTED);
+            return Err(texts::busy());
         }
         Ok(())
     }
@@ -127,7 +125,7 @@ impl ChangesView {
         cx: &mut Context<Self>,
     ) {
         let Some(project) = self.project.read(cx).project.clone() else {
-            return self.refuse(NOT_STARTED.to_owned(), cx);
+            return self.refuse(texts::busy().to_owned(), cx);
         };
         let generation = self.decision_generation + 1;
         let sender = self.sender.clone();
@@ -145,7 +143,7 @@ impl ChangesView {
             self.decision = Decision::Busy;
             self.pending = Some(pending);
         } else {
-            self.refuse(NOT_STARTED.to_owned(), cx);
+            self.refuse(texts::busy().to_owned(), cx);
         }
         cx.notify();
     }
@@ -230,21 +228,15 @@ fn log_failure(error: &dyn std::error::Error) {
 
 /// The note when the agent's edits can't be found as it made them.
 pub fn refused_text(path: &Path) -> String {
-    format!(
-        "Can't undo: {} changed after the agent's edit. Edit it by hand from Open file",
-        slashed(path)
-    )
+    texts::refused(slashed(path), changes::open_file())
 }
 
 /// The note when undoing would remove a file Git tracks as one the agent created.
 pub fn tracked_text(path: &Path) -> String {
-    format!(
-        "Can't undo: Git tracks {}, so Orin won't remove it. Edit it by hand from Open file",
-        slashed(path)
-    )
+    texts::tracked(slashed(path), changes::open_file())
 }
 
 /// The note when the file has unsaved edits in a tab.
 pub fn unsaved_text(path: &Path) -> String {
-    format!("Save or reload {} first", slashed(path))
+    texts::unsaved(slashed(path))
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:41:45.345217
-+ Revised: 	2026/12/02 16:35:32.644077
++ Revised: 	2026/12/27 04:09:34.886185
 */
 
 //! The history menu: the open project's past sessions, newest activity first, each with its title,
@@ -9,18 +9,13 @@
 //! selects it when it is open), and its × takes it out of the history.
 
 use super::entry::{Entry, Item, Remove};
-use crate::{agent_list::history::last_active, theme, workspace::Workspace};
+use crate::{agent_list::history::last_active, texts::menus as texts, theme, workspace::Workspace};
 use gpui::{AnyElement, App, div, prelude::*, rgb};
 use orin_agents::history::{SessionRecord, seconds};
 use std::time::SystemTime;
 
 /// The search row's control id.
 pub(crate) const HISTORY_SEARCH_ID: &str = "history-search";
-const EMPTY: &str = "No past sessions in this project yet";
-const NONE_MATCH: &str = "No past sessions match";
-const SEARCH_HINT: &str = "Type to search past sessions";
-/// A session the agent named nothing yet.
-const UNTITLED: &str = "Untitled session";
 
 /// Whether `record`'s title holds `query`, ignoring case; an empty query matches all.
 pub(crate) fn matches(record: &SessionRecord, query: &str) -> bool {
@@ -45,7 +40,7 @@ impl Workspace {
         let all = list.past_sessions();
         let mut entries = vec![Entry::Custom(search_row(query))];
         if all.is_empty() {
-            entries.push(Entry::Custom(note(EMPTY)));
+            entries.push(Entry::Custom(note(texts::no_past_sessions())));
             return entries;
         }
         let now = seconds(SystemTime::now());
@@ -56,7 +51,7 @@ impl Workspace {
             .map(|(index, record)| Entry::Item(session_item(index, record, now)))
             .collect();
         if shown.is_empty() {
-            entries.push(Entry::Custom(note(NONE_MATCH)));
+            entries.push(Entry::Custom(note(texts::none_match())));
         }
         entries.extend(shown);
         entries
@@ -66,7 +61,7 @@ impl Workspace {
 /// One past session's row: a click reopens it, its × forgets it.
 fn session_item(index: usize, record: &SessionRecord, now: u64) -> Item {
     let title = if record.title.is_empty() {
-        UNTITLED.to_owned()
+        texts::untitled().to_owned()
     } else {
         record.title.clone()
     };
@@ -87,7 +82,7 @@ fn session_item(index: usize, record: &SessionRecord, now: u64) -> Item {
     .detail(Some(detail))
     .removable(Remove {
         id: format!("history-remove-{index}"),
-        tooltip: "Remove from history".into(),
+        tooltip: texts::forget().into(),
         action: Box::new(move |view, _, cx| {
             let (provider, id) = (forgotten.provider, forgotten.session_id.clone());
             view.agent_list
@@ -100,7 +95,7 @@ fn session_item(index: usize, record: &SessionRecord, now: u64) -> Item {
 fn search_row(query: &str) -> AnyElement {
     let colors = theme::colors();
     let (text, color) = if query.is_empty() {
-        (SEARCH_HINT.to_owned(), colors.muted)
+        (texts::search_hint().to_owned(), colors.muted)
     } else {
         (format!("{query}▏"), colors.text)
     };

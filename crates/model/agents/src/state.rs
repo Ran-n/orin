@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.133681
-+ Revised: 	2026/12/02 16:35:24.852253
++ Revised: 	2026/12/27 03:43:37.294638
 */
 
 //! The live state of one agent session, shared between its threads.
@@ -12,8 +12,8 @@
 //! sent image's bytes wait in a file rather than here (`image_store.rs`).
 
 use super::{
-    AgentMessage, AgentSnapshot, AgentStatus, ConfigOption, ImageAttachment, MessageRole, Provider,
-    tool_status,
+    AgentMessage, AgentSnapshot, AgentStatus, ConfigOption, FailureCause, ImageAttachment,
+    MessageRole, Provider, texts::adapter, tool_status,
 };
 use std::{
     sync::{Arc, Mutex, MutexGuard},
@@ -52,6 +52,7 @@ impl AgentSnapshot {
             usage: None,
             reopen: crate::Reopen::None,
             replaying: false,
+            failure_cause: None,
             title: None,
             agent_title: None,
         }
@@ -62,6 +63,11 @@ impl AgentSnapshot {
             self.status,
             AgentStatus::Working | AgentStatus::WaitingPermission | AgentStatus::Cancelling
         )
+    }
+
+    /// The session failed because its agent can't open it again.
+    pub fn reopen_failed(&self) -> bool {
+        self.status == AgentStatus::Failed && self.failure_cause == Some(FailureCause::NotReopened)
     }
 
     /// The option that chooses the session's model, when the agent offers one.
@@ -182,7 +188,7 @@ pub(super) fn lock(state: &SharedState) -> MutexGuard<'_, AgentSnapshot> {
         // Recovered once: the next lock finds the failed session instead of failing it again.
         state.clear_poison();
         let mut state = poisoned.into_inner();
-        state.fail("Agent state was interrupted. Start a new session.".into());
+        state.fail(adapter::state_interrupted().into());
         state
     })
 }

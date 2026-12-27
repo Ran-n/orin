@@ -16,6 +16,7 @@ repository = "https://github.com/Ran-n/orin"
 # Orin's own crates.
 orin-agents = { path = "crates/model/agents" }
 orin-ui-agents = { path = "crates/ui/agents" }
+orin-i18n = { path = "crates/model/i18n" }
 orin-editor = { path = "crates/model/editor" }
 orin-ui-editor = { path = "crates/ui/editor" }
 orin-markdown = { path = "crates/model/markdown" }
@@ -55,6 +56,7 @@ jiff = "1"
 keyring = "4.2"
 # Below 0.2.190, which dropped Linux `ENOATTR`: GPUI's `xattr` 0.2.3 needs it and won't build.
 libc = ">=0.2, <0.2.190"
+sys-locale = "0.3"
 minisign-verify = "0.3.0"
 notify = "9"
 portable-pty = "=0.9.0"

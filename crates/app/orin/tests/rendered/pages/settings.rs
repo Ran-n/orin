@@ -1,15 +1,18 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 20:07:31.692813
-//+ Revised: 	2026/11/18 20:07:31.692813
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 20:07:31.692813
++ Revised: 	2026/12/27 04:48:51.854104
+*/
 
 //! The Settings page: its sections, the appearance choices, and resetting the layout.
 
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::rendered::{driver::AppDriver, state::first_control_with_prefix};
+use crate::rendered::{
+    driver::AppDriver,
+    state::{first_control_with_prefix, has_control},
+};
 
 pub struct Settings<'a> {
     pub(super) app: &'a mut AppDriver,
@@ -33,8 +36,25 @@ impl Settings<'_> {
             .wait_for("theme applied", |state| state["theme"] == theme)
     }
 
-    /// Appearance › Text size: one step larger.
+    /// Appearance › Language: open the list.
+    pub fn open_languages(&mut self) -> Result<Value> {
+        self.app.click("language-toggle")?;
+        self.app
+            .wait_for("the languages", |state| has_control(state, "language-gl"))
+    }
+
+    /// Appearance › Language: choose the one `code` names (such as `gl`) and wait for it to apply.
+    pub fn choose_language(&mut self, code: &str) -> Result<Value> {
+        self.open_languages()?;
+        self.app.click(&format!("language-{code}"))?;
+        self.app
+            .wait_for("language applied", |state| state["language"] == code)
+    }
+
+    /// Appearance › Text size: one step larger. It is the page's last setting, below the window's edge once
+    /// the text has grown.
     pub fn larger_text(&mut self) -> Result<()> {
+        self.app.scroll_below("font-code-toggle", 0., -20)?;
         self.app.click("text-larger")
     }
 

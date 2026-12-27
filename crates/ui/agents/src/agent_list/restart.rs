@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.306111
-+ Revised: 	2026/12/02 16:35:28.334682
++ Revised: 	2026/12/27 04:03:59.993761
 */
 
 //! Choosing another engine's model before the first message: a session on that engine starts with
@@ -21,9 +21,6 @@ use super::{
 use crate::shared::SharedAccess;
 use gpui::{Context, EntityId};
 use orin_agents::Provider;
-
-const IMAGES_ATTACHED: &str =
-    "Send or remove the attached images before choosing another engine's model.";
 
 /// A model of another engine than the session's: the engine, and the choice of its model option.
 #[derive(Clone, Copy, Debug)]
@@ -89,7 +86,7 @@ impl AgentList {
     ) -> Option<String> {
         let tab = &self.agents[index];
         if tab.view.read(cx).movable_draft(cx).is_none() {
-            Some(IMAGES_ATTACHED.to_owned())
+            Some(crate::texts::launch::images_attached().to_owned())
         } else {
             self.start_block(provider, Kind::from(&tab.place), cx)
         }

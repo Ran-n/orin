@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:29:21.390733
-+ Revised: 	2026/12/23 17:25:54.696725
++ Revised: 	2026/12/27 03:40:27.693098
 */
 
 //! One shell's screen: what it shows, and the input on its way to it.
@@ -15,7 +15,8 @@ pub(crate) mod tests;
 
 use super::{
     controls::{self, Controls},
-    theme,
+    sentence::Sentence,
+    texts, theme,
     widgets::error_strip,
 };
 use gpui::{Bounds, Context, FocusHandle, MouseButton, Pixels, Window, prelude::*, rgb};
@@ -26,12 +27,6 @@ use std::sync::{Arc, Mutex};
 const START_SIZE: (u16, u16) = (24, 80);
 /// The most typed or pasted input kept while the shell catches up.
 const MAX_PENDING_INPUT: usize = 4 * 1024 * 1024;
-const INPUT_FULL: &str = "The terminal is catching up. Wait before pasting more text.";
-const INPUT_TOO_LARGE: &str = "This text is larger than the 4 MiB a terminal takes at once. Paste it in parts, or put it in a file.";
-/// What a failure of the session itself means; its cause is in the log.
-const SESSION_FAILED: &str = "The terminal stopped working. Start a new shell.";
-const INPUT_FAILED: &str =
-    "Input could not be sent. The session may have ended or still be catching up.";
 
 pub struct TerminalView {
     pending_input: Vec<u8>,
@@ -43,7 +38,7 @@ pub struct TerminalView {
     pub error: Option<String>,
     /// That the shell couldn't take its pane's size, kept apart from [`Self::error`] so a key the
     /// shell takes doesn't clear it; only a size it takes does.
-    resize_notice: Option<&'static str>,
+    resize_notice: Option<Sentence>,
     pub controls: Controls,
     pub id: String,
     /// Where the screen was last taken from the session, and the size the shell was told.
@@ -153,9 +148,9 @@ impl TerminalView {
             tracing::warn!(bytes = bytes.len(), "Terminal input buffer is full");
             let too_large = bytes.len() > MAX_PENDING_INPUT;
             let refused = if too_large {
-                INPUT_TOO_LARGE
+                texts::input_too_large()
             } else {
-                INPUT_FULL
+                texts::input_full()
             };
             self.error = Some(refused.into());
             cx.notify();
@@ -180,13 +175,14 @@ impl TerminalView {
         }
     }
 
-    /// What is wrong, if anything: with the last input, the pane's size, or the session itself.
+    /// What is wrong, if anything: with the last input, the pane's size, or the session itself, whose
+    /// cause is in the log.
     fn notice(&self) -> Option<String> {
         let failed = self.snapshot.error.is_some();
         self.error
             .clone()
-            .or_else(|| self.resize_notice.map(str::to_owned))
-            .or_else(|| failed.then(|| SESSION_FAILED.into()))
+            .or_else(|| self.resize_notice.map(String::from))
+            .or_else(|| failed.then(|| texts::session_failed().into()))
     }
 
     /// Input, or the pane's new size, still waits for the shell, so the window should look again
@@ -222,7 +218,7 @@ impl TerminalView {
     fn input_failed(&mut self, error: impl std::fmt::Display, cx: &mut Context<Self>) {
         tracing::warn!(%error, "Terminal input failed");
         self.pending_input.clear();
-        self.error = Some(INPUT_FAILED.into());
+        self.error = Some(texts::input_failed().into());
         cx.notify();
     }
 }

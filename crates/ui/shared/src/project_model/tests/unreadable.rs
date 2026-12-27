@@ -1,12 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:28:54.818419
-//+ Revised: 	2026/11/26 23:09:58.600694
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:28:54.818419
++ Revised: 	2026/12/27 03:51:22.036999
+*/
 
 //! A folder that can't be read: the banner says so once, and lets go when it can be.
 
 use super::*;
+use orin_i18n::{Language, set_current, within};
+use std::path::Path;
 
 const LOCKED: &str = "locked";
 
@@ -121,4 +123,25 @@ fn regression_a_folder_gone_before_the_root_is_listed_takes_its_error_away(
     model.update(cx, |model, _| model.root_listed = false);
     listed(&model, LOCKED, Err(missing()), cx);
     assert_eq!(banner(&shared, cx), None);
+}
+
+#[gpui::test]
+fn regression_a_folder_said_unreadable_in_another_language_is_taken_back(cx: &mut TestAppContext) {
+    // The banner was compared with the words of the language in use, so it stayed for good.
+    within(Language::English, || {
+        let (model, shared) = model(cx);
+        listed(&model, LOCKED, Err(denied()), cx);
+        let reason = |cx: &mut TestAppContext| {
+            model.read_with(cx, |model, _| model.folder_state(Path::new(LOCKED)))
+        };
+        let before = reason(cx);
+        set_current(Language::Galician);
+        assert_ne!(
+            reason(cx),
+            before,
+            "its place in the tree follows the language"
+        );
+        listed(&model, LOCKED, Ok(Vec::new()), cx);
+        assert_eq!(banner(&shared, cx), None);
+    });
 }

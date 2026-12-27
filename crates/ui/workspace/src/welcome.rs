@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 08:39:25.884327
-//+ Revised: 	2026/11/27 01:40:53.652972
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 08:39:25.884327
++ Revised: 	2026/12/27 04:09:36.650238
+*/
 
 //! The Welcome page, like VS Code's: ways to start, recent folders, and a few first steps.
 //!
@@ -19,6 +19,7 @@ use super::{
     workspace::Workspace,
 };
 use crate::shared::SharedAccess;
+use crate::texts::welcome as texts;
 use gpui::{AnyElement, Context, Div, Point, Window, div, img, prelude::*, px, rgb};
 use orin_settings::Page;
 use std::path::Path;
@@ -107,7 +108,7 @@ impl Workspace {
         let tagline = div()
             .text_size(theme::scaled(TAGLINE_SIZE))
             .text_color(rgb(colors.muted))
-            .child("Supervise your coding agents");
+            .child(texts::tagline());
         theme::row()
             .gap_4()
             .child(img(mascot).size(theme::scaled(MASCOT_SIZE)))
@@ -118,9 +119,9 @@ impl Workspace {
     fn welcome_columns(&self, inner: f32, cx: &Context<Self>) -> Div {
         let width = ((inner - theme::metric(GAP)) / 2.).max(0.);
         let column = || theme::column().w(px(width)).flex_shrink_0();
-        let start = section("Start").children(self.start_links(cx));
-        let recent = section("Recent").children(self.recent_rows(width, cx));
-        let steps = section("Get started").children(self.get_started(width, cx));
+        let start = section(texts::start()).children(self.start_links(cx));
+        let recent = section(texts::recent()).children(self.recent_rows(width, cx));
+        let steps = section(texts::get_started()).children(self.get_started(width, cx));
         let left = column()
             .gap(theme::scaled(SECTION_GAP))
             .child(start)

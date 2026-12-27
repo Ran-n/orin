@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.348341
-//+ Revised: 	2026/11/24 07:50:38.847174
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.348341
++ Revised: 	2026/12/27 04:09:32.602932
+*/
 
 //! The review region's listing tabs: which one is open, and Files (Changes is in
 //! `changes_tab.rs`). The open tab has the editor's ground and an accent line on top.
@@ -14,6 +14,7 @@ use crate::{
     controls::{hint, icon, measured},
     keymap,
     shared::SharedAccess,
+    texts::regions as texts,
     theme,
     workspace::Workspace,
 };
@@ -41,13 +42,13 @@ impl Workspace {
             .flex_shrink_0()
             .pr_3()
             .tooltip(hint(keymap::with_keys(
-                "The project's files",
+                texts::files_hint(),
                 "show_files",
                 cx,
             )))
             .child(icon(Icon::Files, theme::colors().muted))
             .when(room == HeaderRoom::Full, |tab| {
-                tab.child(tab_name("Files".into(), open))
+                tab.child(tab_name(texts::files().into(), open))
             })
             .child(measured(FILES_TAB_ID, !self.closing(cx), &self.controls));
         press_row(tab, PLAIN_TAB_PADDING, cx, |view, _, cx| {

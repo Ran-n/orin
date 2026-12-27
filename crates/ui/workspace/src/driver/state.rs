@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:40.983223
-+ Revised: 	2026/12/24 16:12:53.395287
++ Revised: 	2026/12/27 04:09:31.812925
 */
 
 //! The window's state as the test driver reads it, one group of fields per concern.
 
-use super::agents_state::{accounts_state, draft_state, providers_state, switch_state};
+use super::agents_state::{accounts_state, draft_state, english, providers_state, switch_state};
 use crate::shared::SharedAccess;
 use crate::{project_model::GitAnswer, workspace::Workspace};
 use gpui::{App, Window};
@@ -108,6 +108,7 @@ impl Workspace {
     fn appearance_state(&self, cx: &App) -> Value {
         let appearance = &self.settings(cx).appearance;
         json!({
+            "language": orin_i18n::current().code(),
             "theme": appearance.theme.key(),
             "text_size": appearance.text_size,
             "interface_font": appearance.interface_font,
@@ -125,7 +126,7 @@ impl Workspace {
             .and_then(orin_update::check::UpdateStatus::offered);
         let installed = update.installed.as_ref();
         json!({"update": {
-            "status": bar.update_status_text(cx),
+            "status": english(|| bar.update_status_text(cx)),
             "checking": update.checking,
             "banner": update.banner_visible(),
             "offered": offered.map(ToString::to_string),
@@ -155,7 +156,7 @@ impl Workspace {
             "agent_change_notes": list.agents.iter().map(|tab| tab.view.read(cx).change_notes()).collect::<Vec<_>>(),
             "agent_switching": list.agents.iter().map(|tab| switch_state(tab.view.read(cx))).collect::<Vec<_>>(),
             "open_projects": list.project_rows(cx).iter().map(|row| json!({
-                "name": row.name, "state": row.state.label(), "unread": row.unread, "shown": row.shown,
+                "name": row.name, "state": english(|| row.state.label()), "unread": row.unread, "shown": row.shown,
             })).collect::<Vec<_>>(),
             "active_agent": self.settings(cx).active_session,
             "unread_agents": (0..list.agents.len()).filter(|index| list.is_unread(*index)).collect::<Vec<_>>(),

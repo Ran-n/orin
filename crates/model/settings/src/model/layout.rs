@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:20.355820
-//+ Revised: 	2026/11/24 04:30:09.423927
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:20.355820
++ Revised: 	2026/12/27 03:49:34.561135
+*/
 
 //! How the window is laid out: which layout, each layout's own regions, and the terminal.
 //!
@@ -17,6 +17,7 @@ use super::{
     supervisor::SupervisorLayout,
     workbench::WorkbenchLayout,
 };
+use crate::texts::choices as texts;
 use serde::{Deserialize, Serialize};
 
 /// The layouts Orin offers.
@@ -42,20 +43,18 @@ impl LayoutKind {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Supervisor => "Supervisor",
-            Self::Workbench => "Workbench",
-            Self::MissionControl => "Mission control",
+            Self::Supervisor => texts::layout_supervisor(),
+            Self::Workbench => texts::layout_workbench(),
+            Self::MissionControl => texts::layout_mission(),
         }
     }
 
     /// One line saying what the layout is for, under its card.
     pub fn summary(self) -> &'static str {
         match self {
-            Self::Supervisor => "Agents, conversation and review side by side",
-            Self::Workbench => {
-                "Explorer, split editors, an agent column and a terminal, like VS Code"
-            }
-            Self::MissionControl => "Every agent as a live tile",
+            Self::Supervisor => texts::supervisor_summary(),
+            Self::Workbench => texts::workbench_summary(),
+            Self::MissionControl => texts::mission_summary(),
         }
     }
 }

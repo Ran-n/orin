@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:50:00.412454
-+ Revised: 	2026/12/10 00:35:22.082472
++ Revised: 	2026/12/27 03:43:38.321138
 */
 
 //! The session's state in memory, with no adapter: what each message from an agent does to it.
@@ -21,6 +21,7 @@ mod commands;
 mod engine_panic;
 mod event_queue;
 mod images;
+mod languages;
 mod late_updates;
 mod plan_updates;
 mod refusals;

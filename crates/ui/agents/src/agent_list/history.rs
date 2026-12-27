@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:37:52.079479
-+ Revised: 	2026/12/23 17:25:51.342261
++ Revised: 	2026/12/27 04:03:59.066003
 */
 
 //! The open project's past sessions (the history button): read off the UI thread when the project
@@ -19,7 +19,7 @@ use super::AgentList;
 use crate::{events::Event, shared::SharedAccess, shell_data::ShellFolder};
 use gpui::{App, Context};
 use orin_agents::{
-    AgentStatus, Provider,
+    AgentStatus, Provider, full_sentence,
     history::{self, History, SessionRecord},
 };
 use std::{
@@ -171,7 +171,7 @@ impl AgentList {
             }
             Err(error) => {
                 tracing::error!(target: TARGET, error = %format!("{error:#}"), "session history could not be read");
-                self.fail(format!("{error:#}"), cx);
+                self.fail(full_sentence(&error), cx);
             }
         }
         cx.notify();
@@ -235,9 +235,8 @@ impl AgentList {
                 }
                 *written = number;
                 if let Err(error) = history.save() {
-                    let reason = format!("{error:#}");
-                    tracing::error!(target: TARGET, error = %reason, "session history could not be saved");
-                    if sender.send(Event::HistorySaved(Err(reason))).is_err() {
+                    tracing::error!(target: TARGET, error = %format!("{error:#}"), "session history could not be saved");
+                    if sender.send(Event::HistorySaved(Err(full_sentence(&error)))).is_err() {
                         tracing::debug!(target: TARGET, "Workspace closed while saving the session history");
                     }
                 }

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:53:02.841271
-+ Revised: 	2026/12/02 16:35:24.761777
++ Revised: 	2026/12/27 03:43:37.129673
 */
 
 //! The session's requests to the engine: each checks the state it needs, then queues one control.
 
 use super::*;
-use crate::{AttachError, OptionTicket, Prompt, attachments};
+use crate::{AttachError, OptionTicket, Prompt, attachments, texts::requests as texts};
 
 impl AgentSession {
     pub fn prompt(&self, text: &str) -> Result<()> {
@@ -20,16 +20,16 @@ impl AgentSession {
         let Prompt { text, images, .. } = &prompt;
         ensure!(
             !text.trim().is_empty() || !images.is_empty(),
-            "Write a message before sending it."
+            Words::new(texts::empty_message)
         );
         ensure!(
             text.len() <= MAX_PROMPT_BYTES,
-            "This message is over the 128 KiB limit. Shorten it, or put the text in a file and name the file."
+            Words::new(texts::message_too_long)
         );
         let mut state = lock(&self.state);
         ensure!(
             state.status == AgentStatus::Ready,
-            "The agent is not ready for a new message."
+            Words::new(texts::not_ready_for_message)
         );
         if !images.is_empty() && !state.prompt_images {
             bail!(AttachError::NotTaken(state.provider.label().to_owned()));
@@ -48,7 +48,7 @@ impl AgentSession {
         let mut state = lock(&self.state);
         ensure!(
             state.status == AgentStatus::Ready,
-            "The agent is not ready for the conversation so far."
+            Words::new(texts::not_ready_for_conversation)
         );
         self.enqueue(Control::Handoff(text.to_owned()))?;
         state.status = AgentStatus::Working;
@@ -58,10 +58,10 @@ impl AgentSession {
 
     pub fn cancel(&self) -> Result<()> {
         let mut state = lock(&self.state);
-        ensure!(state.is_busy(), "There is no active agent turn to cancel.");
+        ensure!(state.is_busy(), Words::new(texts::nothing_to_cancel));
         ensure!(
             state.status != AgentStatus::Cancelling,
-            "Cancellation is already pending."
+            Words::new(texts::already_cancelling)
         );
         self.enqueue(Control::Cancel)?;
         state.status = AgentStatus::Cancelling;
@@ -74,7 +74,7 @@ impl AgentSession {
             .pending_permissions
             .iter()
             .find(|request| request.request_id == request_id)
-            .context("This permission is no longer pending.")?;
+            .context(Words::new(texts::permission_gone))?;
         if let Some(option) = option_id {
             crate::permissions::ensure_offered(permission, option)?;
         }
@@ -88,19 +88,13 @@ impl AgentSession {
     /// ticket finds how it ended in [`AgentSnapshot::option_outcome`].
     pub fn set_config_option(&self, option_id: &str, value: &str) -> Result<OptionTicket> {
         let state = lock(&self.state);
-        ensure!(
-            state.session_id.is_some(),
-            "The agent session is not ready yet."
-        );
+        ensure!(state.session_id.is_some(), Words::new(texts::not_ready_yet));
         let option = state
             .config_options
             .iter()
             .find(|option| option.id == option_id)
-            .context("The agent does not offer this option.")?;
-        ensure!(
-            option.offers(value),
-            "The agent does not offer this choice."
-        );
+            .context(Words::new(texts::option_not_offered))?;
+        ensure!(option.offers(value), Words::new(texts::choice_not_offered));
         let ticket = OptionTicket(self.next_option.fetch_add(1, Ordering::Relaxed));
         self.enqueue(Control::SetConfig(OptionChange {
             ticket,
@@ -114,14 +108,14 @@ impl AgentSession {
         let mut state = lock(&self.state);
         ensure!(
             state.status == AgentStatus::AuthRequired,
-            "This agent is not waiting for authentication."
+            Words::new(texts::not_waiting_for_sign_in)
         );
         ensure!(
             state
                 .auth_methods
                 .iter()
                 .any(|method| method.id == method_id),
-            "The agent did not offer this authentication method."
+            Words::new(texts::method_not_offered)
         );
         self.enqueue(Control::Authenticate(method_id.into()))?;
         state.status = AgentStatus::Starting;
@@ -133,12 +127,12 @@ impl AgentSession {
     fn enqueue(&self, control: Control) -> Result<()> {
         ensure!(
             !self.shutdown.load(Ordering::Acquire),
-            "This agent session has stopped."
+            Words::new(texts::stopped)
         );
         match self.events.try_send(Event::Control(control)) {
             Ok(()) => Ok(()),
-            Err(TrySendError::Full(_)) => bail!("Agent input is busy; retry after it catches up."),
-            Err(TrySendError::Disconnected(_)) => bail!("The agent session has ended."),
+            Err(TrySendError::Full(_)) => bail!(Words::new(texts::busy)),
+            Err(TrySendError::Disconnected(_)) => bail!(Words::new(texts::ended)),
         }
     }
 }
@@ -147,10 +141,8 @@ impl AgentSession {
 /// fits the selection limit, embedded or quoted; anything else is refused, never dropped.
 fn ensure_selection_taken(state: &AgentSnapshot, prompt: &Prompt) -> Result<()> {
     if !prompt.embedded.is_empty() && !state.prompt_embedded {
-        bail!(
-            "{} doesn't take file text in a message; the selected lines can't be sent this way.",
-            state.provider.label()
-        );
+        let engine = state.provider.label();
+        bail!(Words::new(move || texts::selection_not_taken(engine)));
     }
     let longest_embedded = prompt.embedded.iter().map(|block| block.text.len());
     // A quoted selection adds its heading and fences to the text.
@@ -162,7 +154,7 @@ fn ensure_selection_taken(state: &AgentSnapshot, prompt: &Prompt) -> Result<()> 
         longest_embedded
             .chain(longest_quoted)
             .all(|length| length <= crate::mentions::MAX_SELECTION_BYTES),
-        "The selection is over the 64 KiB limit; send its line numbers instead."
+        Words::new(texts::selection_too_long)
     );
     Ok(())
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 03:18:51.971702
-+ Revised: 	2026/12/10 00:35:22.261582
++ Revised: 	2026/12/27 03:43:36.448602
 */
 
 //! Moving a conversation to another engine: the new engine's session, once started, is given the
@@ -19,8 +19,11 @@ mod step_tests;
 #[cfg(test)]
 mod tests;
 
-use crate::{AgentSession, AgentSnapshot, AgentStatus, OptionOutcome, OptionTicket, handoff};
-use anyhow::{Result, anyhow, bail};
+use crate::{
+    AgentSession, AgentSnapshot, AgentStatus, OptionOutcome, OptionTicket, Words, full_sentence,
+    handoff, texts::engines as texts,
+};
+use anyhow::{Result, bail};
 use std::{
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
@@ -43,7 +46,7 @@ pub enum SwitchStep {
     Waiting,
     /// The new session has the model and the conversation: it can take the old one's place.
     Ready,
-    /// It can't go on, for the reason given; the new session is to be ended.
+    /// It can't go on, for the reason given in the language in use; the new session is to be ended.
     Failed(String),
 }
 
@@ -100,7 +103,7 @@ impl EngineSwitch {
                 self.stage = stage;
                 SwitchStep::Waiting
             }
-            Err(error) => SwitchStep::Failed(format!("{error:#}")),
+            Err(error) => SwitchStep::Failed(full_sentence(&error)),
         }
     }
 
@@ -139,11 +142,12 @@ impl EngineSwitch {
     fn chosen(&self, snapshot: &AgentSnapshot, ticket: OptionTicket) -> Result<Stage> {
         match snapshot.option_outcome(ticket) {
             Some(OptionOutcome::Taken) => self.hand_off(snapshot),
-            Some(OptionOutcome::Refused) => bail!(
-                "{} didn't take the model: {}",
-                snapshot.provider.label(),
-                snapshot.error.as_deref().unwrap_or("no reason given")
-            ),
+            Some(OptionOutcome::Refused) => {
+                bail!(with_reason(
+                    snapshot,
+                    |engine, reason| texts::model_refused(engine, reason)
+                ))
+            }
             None => Ok(Stage::Choosing(ticket)),
         }
     }
@@ -160,10 +164,7 @@ impl EngineSwitch {
     /// `stage`, unless the switch has run out of time before getting there.
     fn in_time(&self, stage: Stage) -> Result<Stage> {
         if stage != Stage::Ready && Instant::now() >= self.deadline {
-            bail!(
-                "The other engine wasn't ready within {} s.",
-                SWITCH_LIMIT.as_secs()
-            );
+            bail!(Words::new(|| texts::switch_late(SWITCH_LIMIT.as_secs())));
         }
         Ok(stage)
     }
@@ -177,25 +178,33 @@ impl EngineSwitch {
 
 /// The handoff's turn ended: well, or with the engine's refusal.
 fn handed_off(snapshot: &AgentSnapshot) -> Result<Stage> {
-    match &snapshot.error {
-        Some(error) => Err(anyhow!(
-            "{} couldn't take the conversation: {error}",
-            snapshot.provider.label()
-        )),
-        None => Ok(Stage::Ready),
+    if snapshot.error.is_none() {
+        return Ok(Stage::Ready);
     }
+    bail!(with_reason(snapshot, |engine, reason| {
+        texts::conversation_refused(engine, reason)
+    }))
 }
 
 /// Why the new session can't go on; `None` while it can.
 fn ended(snapshot: &AgentSnapshot) -> Option<anyhow::Error> {
     let label = snapshot.provider.label();
-    let reason = snapshot.error.as_deref().unwrap_or("no reason given");
-    match snapshot.status {
-        AgentStatus::Failed => Some(anyhow!("{label} could not start: {reason}")),
-        AgentStatus::AuthRequired => Some(anyhow!(
-            "{label} isn't signed in. Sign in in Settings › Accounts, then try again."
-        )),
-        AgentStatus::Stopped => Some(anyhow!("{label} stopped before it was ready.")),
-        _ => None,
-    }
+    let words = match snapshot.status {
+        AgentStatus::Failed => with_reason(snapshot, |engine, reason| {
+            texts::not_started(engine, reason)
+        }),
+        AgentStatus::AuthRequired => Words::new(move || texts::sign_in_first(label)),
+        AgentStatus::Stopped => Words::new(move || texts::stopped_early(label)),
+        _ => return None,
+    };
+    Some(words.into())
+}
+
+/// What `say` makes of the session's engine and of its error, or that it gave none.
+pub(crate) fn with_reason(
+    snapshot: &AgentSnapshot,
+    say: impl Fn(&str, &str) -> String + Send + Sync + 'static,
+) -> Words {
+    let (engine, error) = (snapshot.provider.label(), snapshot.error.clone());
+    Words::new(move || say(engine, error.as_deref().unwrap_or(texts::no_reason())))
 }

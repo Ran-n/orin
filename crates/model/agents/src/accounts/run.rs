@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:37.499458
-+ Revised: 	2026/12/10 00:35:22.350672
++ Revised: 	2026/12/27 03:43:34.966170
 */
 
 //! Running an agent's CLI to ask for its sign-in status.
 
 use super::{CliOutput, Environment};
+use crate::{Words, texts::accounts as texts};
 use orin_process::{capture, launch};
 use std::{ffi::OsString, path::Path, process::Command, time::Duration};
 
@@ -19,11 +20,11 @@ pub(super) fn run(
     cli: &Path,
     args: &[&str],
     environment: &Environment,
-) -> Result<CliOutput, String> {
+) -> Result<CliOutput, Words> {
     let mut command = prepare(cli, args, environment)?;
     let output = capture::output(&mut command, STATUS_TIMEOUT, OUTPUT_LIMIT).map_err(|error| {
         tracing::warn!(target: "orin::accounts", %error, "status command could not complete");
-        "The status check could not finish. Try again after checking the CLI.".to_owned()
+        Words::new(texts::check_unfinished)
     })?;
     Ok(CliOutput {
         success: output.status.success(),
@@ -34,11 +35,11 @@ pub(super) fn run(
     })
 }
 
-fn prepare(cli: &Path, args: &[&str], environment: &Environment) -> Result<Command, String> {
+fn prepare(cli: &Path, args: &[&str], environment: &Environment) -> Result<Command, Words> {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let mut command = launch::command(cli, &args).map_err(|error| {
         tracing::warn!(target: "orin::accounts", %error, "status command could not be prepared");
-        "The status command could not be started.".to_owned()
+        Words::new(texts::check_not_started)
     })?;
     if let Some(path) = &environment.path {
         command.env("PATH", path);
@@ -46,10 +47,10 @@ fn prepare(cli: &Path, args: &[&str], environment: &Environment) -> Result<Comma
     Ok(command)
 }
 
-fn decode(bytes: Vec<u8>) -> Result<String, String> {
+fn decode(bytes: Vec<u8>) -> Result<String, Words> {
     String::from_utf8(bytes).map_err(|_| {
         tracing::warn!(target: "orin::accounts", "status output was not valid text");
-        "The status command returned unreadable text.".to_owned()
+        Words::new(texts::check_unreadable)
     })
 }
 
@@ -88,7 +89,7 @@ mod decoding {
         assert_eq!(decode(b"logged in".to_vec()), Ok("logged in".to_owned()));
         assert_eq!(
             decode(vec![0xff, 0xfe]),
-            Err("The status command returned unreadable text.".to_owned())
+            Err("The status command returned unreadable text.".into())
         );
     }
 }
@@ -111,7 +112,7 @@ mod failures {
         let error = run(Path::new("orin-no-such-status-cli"), &[], &no_path()).unwrap_err();
         assert_eq!(
             error,
-            "The status check could not finish. Try again after checking the CLI."
+            "The status check could not finish. Try again after checking the CLI.".into()
         );
     }
 
@@ -119,6 +120,6 @@ mod failures {
     #[test]
     fn unit_a_batch_status_command_with_unsafe_arguments_is_refused_before_it_runs() {
         let error = run(Path::new("orin-status.cmd"), &["a%PATH%b"], &no_path()).unwrap_err();
-        assert_eq!(error, "The status command could not be started.");
+        assert_eq!(error, "The status command could not be started.".into());
     }
 }

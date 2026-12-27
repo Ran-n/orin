@@ -1,41 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 22:43:37.535812
-//+ Revised: 	2026/11/24 07:48:18.682580
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 22:43:37.535812
++ Revised: 	2026/12/27 03:49:35.033968
+*/
 
 //! A published release as the forges describe it, parsed without touching the network.
 
+pub use crate::error::UpdateError;
 use serde_json::Value;
-
-/// Why an update step failed, in words the status line and the error banner can show.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum UpdateError {
-    #[error("{0}")]
-    Network(String),
-    #[error("the server answered {0}")]
-    Status(u16),
-    #[error("the answer was missing {0}")]
-    Parse(&'static str),
-    #[error("{0:?} is not a version number")]
-    Version(String),
-    #[error("the download didn't match its checksum")]
-    Checksum,
-    #[error("the download isn't signed with Orin's release key")]
-    Signature,
-    #[error("the download is larger than {0} MiB")]
-    TooLarge(u64),
-    #[error("the download was cancelled")]
-    Cancelled,
-    /// The running executable couldn't be replaced; the previous version is still in place.
-    #[error("Orin couldn't replace itself at {path}: {reason}")]
-    Replace { path: String, reason: String },
-    /// The file this process runs from was replaced or moved since it started.
-    #[error("this copy of Orin was already updated or moved since it started")]
-    ReplacedMeanwhile,
-    #[error("{0}")]
-    Io(String),
-}
 
 /// One downloadable file of a release.
 #[derive(Clone, Debug, PartialEq, Eq)]

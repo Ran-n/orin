@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:43:35.350775
-+ Revised: 	2026/12/02 16:35:28.952958
++ Revised: 	2026/12/27 04:04:01.545270
 */
 
 //! Structured conversation state; the agent's terminal screen is never parsed.
@@ -59,7 +59,7 @@ pub mod undo;
 mod undo_disk_tests;
 #[cfg(all(test, feature = "test-support"))]
 mod undo_tests;
-pub use sending::{QUEUE_FULL, waits_in_queue};
+pub use sending::waits_in_queue;
 pub use status::{status_color, status_label};
 pub use switching::{Switch, SwitchTarget};
 
@@ -214,7 +214,7 @@ impl AgentView {
         controls: Controls,
         cx: &mut Context<Self>,
     ) -> Entity<TextEditor> {
-        let placeholder = status::placeholder(snapshot.status);
+        let placeholder = status::placeholder(snapshot.status, orin_settings::SendKey::default());
         let composer = cx.new(|cx| {
             let mut editor = TextEditor::prompt("agent-prompt", controls, cx);
             editor.placeholder = placeholder;
@@ -237,6 +237,8 @@ impl AgentView {
 
     pub fn poll(&mut self, cx: &mut Context<Self>) {
         self.sync_chat(cx);
+        // On every look, not only with news: the language may have changed.
+        self.sync_placeholder(cx);
         self.redraw_at_midnight(cx);
         let Ok(session) = self.session.try_lock() else {
             return;
@@ -292,9 +294,9 @@ impl AgentView {
         let result = match self.session.try_lock() {
             Ok(session) => action(&session).map_err(|error| {
                 tracing::warn!(%error, "{}", request.log);
-                error.to_string()
+                orin_agents::sentence(&error)
             }),
-            Err(_) => Err(request.busy.to_owned()),
+            Err(_) => Err((request.busy)().to_owned()),
         };
         // A request that was taken makes the last refusal old news.
         self.error = result.err();

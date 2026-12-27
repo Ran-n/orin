@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 06:40:50.278427
-//+ Revised: 	2026/11/29 18:34:14.471820
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 06:40:50.278427
++ Revised: 	2026/12/27 04:04:02.901210
+*/
 
 //! Tool calls in a drawn conversation, as the extension for VS Code draws them: finished reads in
 //! a row share one line, a command and a change are drawn open and a read folded, and the keyboard
@@ -147,6 +147,7 @@ fn change(lines: usize) -> ToolCall {
             path: "src/a.rs".to_owned(),
             old_text: "old".to_owned(),
             new_text: vec!["new"; lines].join("\n"),
+            shortened: false,
         }],
         ..call("e", "")
     }

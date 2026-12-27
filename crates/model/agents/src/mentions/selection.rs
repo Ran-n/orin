@@ -1,7 +1,14 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 03:44:46.814257
++ Revised: 	2026/12/27 03:44:46.814257
+*/
+
 //! Lines of a file sent with a message: named in a mention's `#5-10` suffix, embedded as an ACP
 //! `resource` block for an agent that takes embedded context, or quoted in a text block for one
 //! that doesn't.
 
+use crate::texts::conversation as texts;
 use serde_json::{Value, json};
 
 /// The longest selection sent with a message; a longer one goes as its line numbers only.
@@ -40,6 +47,15 @@ impl Lines {
 
     /// How the message box names them: "lines 5–10", or "line 5".
     pub fn label(self) -> String {
+        if self.first == self.last {
+            texts::line(self.first)
+        } else {
+            texts::lines(self.first, self.last)
+        }
+    }
+
+    /// How a message names them to an agent, which is told in English whatever the screen speaks.
+    fn named_to_agent(self) -> String {
         if self.first == self.last {
             format!("line {}", self.first)
         } else {
@@ -106,7 +122,7 @@ impl SelectedLines {
         let end = if self.text.ends_with('\n') { "" } else { "\n" };
         format!(
             "Selected {} of {}:\n\n{fence}\n{}{end}{fence}",
-            self.lines.label(),
+            self.lines.named_to_agent(),
             self.name,
             self.text
         )

@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:49.122133
-//+ Revised: 	2026/11/29 23:28:02.173596
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:49.122133
++ Revised: 	2026/12/27 03:49:35.107682
+*/
 
 //! Tests of the forge sources and the HTTP client against a local server.
 
 use super::*;
+use crate::error::NetworkFault;
 use crate::testing::release_server::{FixtureServer, Reply};
 use std::{io::Read, time::Duration};
 
@@ -33,7 +34,7 @@ fn unit_real_sources_refuse_plain_http() {
     let (_, http) = sources_from(None, quick());
     assert_eq!(
         http.text("http://127.0.0.1:9/latest", "application/json", 10),
-        Err(UpdateError::Network("the server didn't use HTTPS".into()))
+        Err(UpdateError::Network(NetworkFault::NotHttps))
     );
 }
 
@@ -69,6 +70,7 @@ fn unit_refused_connections_and_oversized_answers_have_plain_reasons() {
     let Err(UpdateError::Network(reason)) = http.text(&url, "application/json", 10) else {
         panic!("a closed port must fail")
     };
+    let reason = reason.to_string();
     assert!(
         // Windows retries a refused localhost connection until the connect timeout.
         reason == "the connection failed"
@@ -79,7 +81,7 @@ fn unit_refused_connections_and_oversized_answers_have_plain_reasons() {
     let server = FixtureServer::start(vec![("/big", Reply::ok(vec![b'x'; 100]))]);
     assert_eq!(
         http.text(&server.url("/big"), "text/plain", 10),
-        Err(UpdateError::Network("the answer was too large".into()))
+        Err(UpdateError::Network(NetworkFault::AnswerTooLarge))
     );
 }
 

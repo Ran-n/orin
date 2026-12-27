@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:58:11.457036
-+ Revised: 	2026/12/02 16:35:31.106881
++ Revised: 	2026/12/27 03:40:27.452735
 */
 
 //! The shared state, and what it does itself: start work on the pool, save edited settings soon,
 //! and show or clear the error banner.
 
+use super::Refusal;
+use crate::sentence::Said;
 use gpui::Context;
 use orin_process::{background::Workers, own_thread};
 use orin_settings::{Page, WorkspaceSettings};
@@ -16,8 +18,6 @@ use std::{
     time::Instant,
 };
 
-const CLOSING: &str = "The workspace is closing.";
-const NO_WORKERS: &str = "Orin's background workers aren't running. Close Orin and start it again.";
 /// The thread that drops a spare folder watcher when no worker takes it.
 pub const WATCH_DROP_THREAD: &str = "orin-watch-drop";
 
@@ -70,7 +70,7 @@ impl Shared {
     /// Run `job` on the worker pool, or say why not, without showing it: for a caller that has
     /// another way to run it.
     #[track_caller]
-    pub fn try_submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), &'static str> {
+    pub fn try_submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), Refusal> {
         self.try_submit_from(Location::caller(), job)
     }
 
@@ -79,11 +79,17 @@ impl Shared {
         &self,
         asked_at: &'static Location<'static>,
         job: impl FnOnce() + Send + 'static,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), Refusal> {
         // No workers means either shutdown took them or they never started.
-        let missing = if self.closing { CLOSING } else { NO_WORKERS };
+        let missing = if self.closing {
+            Refusal::Closing
+        } else {
+            Refusal::NoWorkers
+        };
         let workers = self.workers.as_ref().ok_or(missing)?;
-        workers.submit_from(asked_at, job)
+        // A pool still here takes work until its queue is full.
+        let queued = workers.submit_from(asked_at, job);
+        queued.map_err(|_| Refusal::Busy)
     }
 
     /// Run `work` on a worker, or on a thread named `thread` when no worker takes it; here only
@@ -94,10 +100,10 @@ impl Shared {
         let work = Arc::new(Mutex::new(Some(Box::new(work) as own_thread::Work)));
         let queued = work.clone();
         let queued = move || own_thread::run_once(&queued);
-        let Err(message) = self.try_submit_from(Location::caller(), queued) else {
+        let Err(refusal) = self.try_submit_from(Location::caller(), queued) else {
             return;
         };
-        tracing::info!(target: "orin::project", message, thread, "no worker took the work; it gets a thread of its own");
+        tracing::info!(target: "orin::project", %refusal, thread, "no worker took the work; it gets a thread of its own");
         own_thread::run_on_own_thread(thread, move || own_thread::run_once(&work));
     }
 
@@ -114,9 +120,9 @@ impl Shared {
         job: impl FnOnce() + Send + 'static,
         cx: &mut Context<Self>,
     ) -> bool {
-        if let Err(message) = self.try_submit_from(asked_at, job) {
-            tracing::warn!(target: "orin::desktop", message, "Background job refused");
-            self.fail(message, cx);
+        if let Err(refusal) = self.try_submit_from(asked_at, job) {
+            tracing::warn!(target: "orin::desktop", %refusal, "Background job refused");
+            self.fail(refusal.sentence(), cx);
             return false;
         }
         true
@@ -164,9 +170,9 @@ impl Shared {
     }
 
     /// Whether `message` lost the banner to a newer one since it was last shown; asked once.
-    pub fn take_displaced(&mut self, message: &str) -> bool {
+    pub fn take_displaced(&mut self, message: impl Said) -> bool {
         let kept = self.displaced.len();
-        self.displaced.retain(|said| said != message);
+        self.displaced.retain(|said| !message.is(said));
         self.displaced.len() != kept
     }
 

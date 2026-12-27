@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:44.296340
-//+ Revised: 	2026/11/25 19:51:10.673011
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:44.296340
++ Revised: 	2026/12/27 04:09:34.607131
+*/
 
 //! The editor's menu: save, undo, redo and reload for the open file, and in Workbench the
 //! two ways to split the editor.
@@ -13,6 +13,7 @@ use crate::{
     controls::Availability,
     keymap::{self, KeyStyle},
     shared::SharedAccess,
+    texts::menus as texts,
     workspace::Workspace,
 };
 use gpui::{Context, Window};
@@ -59,7 +60,7 @@ impl EditingKey {
 /// One row of the menu: what it is called and what it runs.
 struct EditorCommand {
     id: &'static str,
-    label: &'static str,
+    label: fn() -> &'static str,
     shortcut: Option<EditingKey>,
     run: Command,
 }
@@ -68,7 +69,7 @@ struct EditorCommand {
 const COMMANDS: [EditorCommand; 4] = [
     EditorCommand {
         id: "editor-save",
-        label: "Save",
+        label: orin_i18n::common::save,
         shortcut: Some(EditingKey {
             mac: "cmd-s",
             others: "ctrl-s",
@@ -77,7 +78,7 @@ const COMMANDS: [EditorCommand; 4] = [
     },
     EditorCommand {
         id: "editor-undo",
-        label: "Undo",
+        label: texts::undo,
         shortcut: Some(EditingKey {
             mac: "cmd-z",
             others: "ctrl-z",
@@ -86,7 +87,7 @@ const COMMANDS: [EditorCommand; 4] = [
     },
     EditorCommand {
         id: "editor-redo",
-        label: "Redo",
+        label: texts::redo,
         shortcut: Some(EditingKey {
             mac: "cmd-y",
             others: "ctrl-y",
@@ -95,7 +96,7 @@ const COMMANDS: [EditorCommand; 4] = [
     },
     EditorCommand {
         id: "editor-reload",
-        label: "Reload from disk",
+        label: texts::reload,
         shortcut: None,
         run: CodeView::reload_editor,
     },
@@ -108,7 +109,7 @@ impl Workspace {
         let mut entries: Vec<Entry> = rows
             .map(|(command, available)| {
                 let run = command.run;
-                let item = Item::new(command.id, command.label, move |view, window, cx| {
+                let item = Item::new(command.id, (command.label)(), move |view, window, cx| {
                     view.run_editor_command(run, window, cx)
                 });
                 let enabled = available && !self.closing(cx);
@@ -128,13 +129,13 @@ impl Workspace {
         let availability = Availability::from(self.can_split_editor(cx));
         let right = SplitCommand {
             id: "editor-split-right",
-            label: "Split right",
+            label: texts::split_right(),
             shortcut: keymap::shortcut_text("split_editor_right", cx),
             direction: SplitDirection::Right,
         };
         let down = SplitCommand {
             id: "editor-split-down",
-            label: "Split down",
+            label: texts::split_down(),
             shortcut: None,
             direction: SplitDirection::Down,
         };

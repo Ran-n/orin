@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:21.271627
-+ Revised: 	2026/12/02 16:35:24.204631
++ Revised: 	2026/12/27 03:43:36.675426
 */
 
 //! What a session's conversation is made of: messages, tool calls, the plan, the approvals and
@@ -32,6 +32,13 @@ pub enum AgentStatus {
     AuthRequired,
     Failed,
     Stopped,
+}
+
+/// A cause of a session's failure that Orin does something about, beyond showing its error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FailureCause {
+    /// The agent can't open the earlier session again.
+    NotReopened,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +127,9 @@ pub struct ToolDiff {
     pub path: String,
     pub old_text: String,
     pub new_text: String,
+    /// Orin kept only the start of one of its texts, so the edit can't be reversed.
+    #[serde(default)]
+    pub shortened: bool,
 }
 
 impl ToolDiff {
@@ -223,6 +233,9 @@ pub struct AgentSnapshot {
     /// come from it rather than from what Orin sent.
     #[serde(default)]
     pub replaying: bool,
+    /// What made the session fail, where Orin acts on it; `error` says it to the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_cause: Option<FailureCause>,
     /// The name the user gave the session, shown in place of any other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,

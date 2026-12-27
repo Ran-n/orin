@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 19:20:56.921204
-//+ Revised: 	2026/11/24 07:48:54.819876
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 19:20:56.921204
++ Revised: 	2026/12/27 04:17:07.517521
+*/
 
 //! The tree's rows as a virtual list: only the rows on screen are drawn, whatever the tree holds,
 //! and it keeps its place while the tree is read again.
@@ -10,6 +10,7 @@
 //! The rows aren't all one height (a note wraps), so this is GPUI's variable-height list. Doesn't
 //! own: which rows there are (`explorer.rs`) or how one is drawn (`row.rs`).
 
+use super::absent::Absent;
 use crate::theme;
 use gpui::{AnyElement, App, ListAlignment, ListOffset, ListState, Window, list, prelude::*, px};
 use orin_project::Entry;
@@ -29,7 +30,7 @@ pub(super) enum TreeRow<E> {
     /// Why an open folder shows nothing, or not everything.
     Note(&'static str),
     /// [`TreeRow::Note`] as short as an entry, set in like the folder's entries would be.
-    EntryNote(&'static str, usize),
+    EntryNote(Absent, usize),
 }
 
 impl<E> TreeRow<E> {
@@ -37,7 +38,7 @@ impl<E> TreeRow<E> {
         match self {
             Self::Entry(entry, depth) => TreeRow::Entry(entry, *depth),
             Self::Note(text) => TreeRow::Note(text),
-            Self::EntryNote(text, depth) => TreeRow::EntryNote(text, *depth),
+            Self::EntryNote(why, depth) => TreeRow::EntryNote(*why, *depth),
         }
     }
 }
@@ -47,7 +48,7 @@ impl TreeRow<&Entry> {
         match self {
             Self::Entry(entry, depth) => TreeRow::Entry(entry.clone(), depth),
             Self::Note(text) => TreeRow::Note(text),
-            Self::EntryNote(text, depth) => TreeRow::EntryNote(text, depth),
+            Self::EntryNote(why, depth) => TreeRow::EntryNote(why, depth),
         }
     }
 }

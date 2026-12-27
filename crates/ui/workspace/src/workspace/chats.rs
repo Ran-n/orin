@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 05:58:36.605741
-+ Revised: 	2026/12/02 16:35:33.733518
++ Revised: 	2026/12/27 04:09:37.464525
 */
 
 //! What the main window does for the chats: start one (New chat, Ctrl+Shift+N), give each one a
@@ -17,12 +17,12 @@ use crate::{
     menus::{Menu, MenuPress},
     shared::SharedAccess,
     test_window::Runner,
+    texts::closing as texts,
 };
 use gpui::{App, Context, Window, WindowId};
 use orin_agents::chat_store;
 use std::path::{Path, PathBuf};
 
-const NO_CHAT_WINDOW: &str = "The chat's window could not open, so the chat was ended.";
 /// With `--test-driver`: the folder the chats work in, never the user's data folder.
 const TEST_CHATS_ENV: &str = "ORIN_TEST_CHATS";
 
@@ -106,7 +106,7 @@ impl Workspace {
                 tracing::error!(target: "orin::desktop", %error, "a chat window could not open");
                 self.agent_list
                     .update(cx, |list, cx| list.end_chat(&folder, cx));
-                self.fail(NO_CHAT_WINDOW, cx);
+                self.fail(texts::no_chat_window(), cx);
             }
         }
     }

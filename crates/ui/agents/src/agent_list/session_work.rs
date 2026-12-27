@@ -1,31 +1,27 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:53:06.427259
-+ Revised: 	2026/12/02 16:35:28.503020
++ Revised: 	2026/12/27 04:11:52.820763
 */
 
 //! Starting and stopping an agent session: the work the list hands to a background thread.
+
+mod failures;
+
+pub(super) use failures::start_failure;
 
 use crate::{
     events::{Event, EventSender},
     shell_data::Workplace,
 };
 use anyhow::Context as _;
+use failures::{ChatFolderNotMade, LeftBehind};
 use orin_agents::{AgentSession, Provider, chat_store};
 use orin_process::{outcome, own_thread};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-
-const STOP_FAILED: &str = "The agent could not stop cleanly. Close Orin before starting more work.";
-
-/// Why a session with a message typed in its box isn't closed.
-pub(super) const UNSENT_DRAFT: &str =
-    "This session has an unsent message. Send it or clear the box before closing the session.";
-
-const CHAT_FOLDER_LEFT: &str =
-    "The chat's folder could not be deleted. Orin deletes it at its next start.";
 
 /// What starting an agent needs: which agent, the place it works in, and how it is found.
 pub(super) struct Start {
@@ -48,7 +44,7 @@ fn start_session(start: &Start) -> anyhow::Result<AgentSession> {
     let Some(folder) = start.place.chat() else {
         return spawn(start);
     };
-    chat_store::create(folder).context("The chat's folder could not be made")?;
+    chat_store::create(folder).context(ChatFolderNotMade)?;
     let started = spawn(start);
     if started.is_err() {
         remove_chat_folder(folder);
@@ -90,8 +86,8 @@ pub(super) fn report_start(start: &Start, sender: &EventSender) {
 
 /// Stop a session no list shows, so nobody is waiting to be told; a chat's folder goes with it.
 pub(super) fn stop_unlisted(session: &Arc<Mutex<AgentSession>>, chat: Option<&Path>) {
-    if let Err(message) = end_session(std::slice::from_ref(session), chat) {
-        tracing::error!(message, "Stale agent cleanup failed");
+    if let Err(left) = end_session(std::slice::from_ref(session), chat) {
+        tracing::error!(?left, "Stale agent cleanup failed");
     }
 }
 
@@ -120,23 +116,23 @@ pub(super) fn remove_chat_folder(folder: &Path) -> bool {
 pub(super) fn end_session(
     sessions: &[Arc<Mutex<AgentSession>>],
     chat: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<(), LeftBehind> {
     let stopped: Vec<_> = sessions
         .iter()
         .map(|session| stop_session(session))
         .collect();
     let removed = match chat {
-        Some(folder) if !remove_chat_folder(folder) => Err(CHAT_FOLDER_LEFT.to_owned()),
+        Some(folder) if !remove_chat_folder(folder) => Err(LeftBehind::ChatFolder),
         _ => Ok(()),
     };
     stopped.into_iter().chain([removed]).collect()
 }
 
-pub(super) fn stop_session(session: &Mutex<AgentSession>) -> Result<(), String> {
+pub(super) fn stop_session(session: &Mutex<AgentSession>) -> Result<(), LeftBehind> {
     let mut session = session.lock().unwrap_or_else(|poison| poison.into_inner());
     session.stop().map_err(|error| {
         tracing::error!(%error, "Agent stop failed");
-        STOP_FAILED.into()
+        LeftBehind::Agent
     })
 }
 

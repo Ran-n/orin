@@ -1,23 +1,19 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 12:53:06.069935
-//+ Revised: 	2026/11/18 12:57:19.863376
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 12:53:06.069935
++ Revised: 	2026/12/27 03:43:37.253511
+*/
 
 //! Where the agent works and the path it is told: a real directory, in the form ACP accepts.
 
+use crate::{Words, texts::adapter};
 use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
 
 /// The folder the agent works in, as a real directory in the system's own form.
 pub(super) fn working_directory(cwd: &Path) -> Result<PathBuf> {
-    let cwd = cwd
-        .canonicalize()
-        .context("The agent working directory does not exist.")?;
-    ensure!(
-        cwd.is_dir(),
-        "The agent working directory is not a directory."
-    );
+    let cwd = cwd.canonicalize().context(Words::new(adapter::no_folder))?;
+    ensure!(cwd.is_dir(), Words::new(adapter::not_a_folder));
     Ok(orin_process::launch::native_path(&cwd))
 }
 
@@ -26,7 +22,7 @@ pub(super) fn protocol_cwd(cwd: &Path) -> Result<String> {
         .into_os_string()
         .into_string()
         .ok()
-        .context("The project path must be valid Unicode for ACP.")
+        .context(Words::new(adapter::not_unicode))
 }
 
 #[cfg(all(test, windows))]

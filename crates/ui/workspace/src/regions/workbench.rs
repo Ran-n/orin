@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 16:03:25.632933
-//+ Revised: 	2026/11/24 07:51:27.641385
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 16:03:25.632933
++ Revised: 	2026/12/27 04:09:36.042116
+*/
 
 //! The Workbench layout: the sidebar view, the editor groups, an agents column and a terminal
 //! column, like VS Code without its activity bar. The sidebar's … menu and Ctrl+Shift+E, G and A
@@ -12,7 +12,9 @@ use super::strategy::{LayoutStrategy, Toggle};
 use crate::{
     assets::Icon,
     layout::{NEW_AGENT_ID, NEW_AGENT_VIEW_ID},
+    sentence::Sentence,
     shared::SharedAccess,
+    texts::title_bar as texts,
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context};
@@ -28,12 +30,16 @@ impl LayoutStrategy for Workbench {
                 region: RegionId::Sidebar,
                 control: "toggle-sidebar",
                 icon: Icon::PanelLeft,
+                hide: Sentence(texts::hide_sidebar),
+                show: Sentence(texts::show_sidebar),
                 action: Some("toggle_agents"),
             },
             Toggle {
                 region: RegionId::Agents,
                 control: "toggle-agents",
                 icon: Icon::PanelRight,
+                hide: Sentence(texts::hide_agents),
+                show: Sentence(texts::show_agents),
                 action: None,
             },
         ]

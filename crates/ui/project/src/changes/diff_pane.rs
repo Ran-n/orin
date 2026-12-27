@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:53:55.068452
-+ Revised: 	2026/12/02 16:35:29.808794
++ Revised: 	2026/12/27 04:09:28.840988
 */
 
 //! The chosen changed file's diff under its path, with the button that opens the file to edit, and
@@ -13,13 +13,13 @@ use crate::{
     assets::Icon,
     controls::{Availability, ControlSpec, focus_by_tab, scroll_for},
     keymap::{KeyStyle, label_for},
+    texts::changes as texts,
     theme,
     widgets::empty_state,
 };
 use gpui::{AnyElement, Context, Div, KeyDownEvent, Window, div, prelude::*, rgb};
 use std::path::{Path, PathBuf};
 
-const MATCHES_HEAD: &str = "No changes left: the file matches the last commit.";
 const OPEN_ID: &str = "changes-open";
 /// The list's key to open the marked file, in GPUI's form; Ctrl on macOS too.
 const OPEN_KEY: &str = "ctrl-enter";
@@ -59,18 +59,18 @@ impl ChangesView {
             .enabled(openable)
             .single_press()
             .tooltip(open_hint(KeyStyle::current()))
-            .text("Open file", move |_, _, cx| {
+            .text(texts::open_file(), move |_, _, cx| {
                 cx.emit(ChangesEvent::Open(path.clone()))
             })
     }
 
     /// The diff; the reason it couldn't be read; or a note when nothing is left to show.
     pub(super) fn diff_body(&self, cx: &Context<Self>) -> AnyElement {
-        if let Some(error) = &self.error {
-            return error_note(error);
+        if let Some(error) = self.error {
+            return error_note(error.text());
         }
         if self.diff_text.is_empty() {
-            return empty_state(Icon::Check, MATCHES_HEAD);
+            return empty_state(Icon::Check, texts::matches_head());
         }
         self.diff_view(cx)
     }
@@ -114,8 +114,7 @@ impl ChangesView {
 
 /// What the button says of itself, with the key that does the same from the list, in `style`.
 fn open_hint(style: KeyStyle) -> String {
-    let key = label_for(OPEN_KEY, style);
-    format!("Open the file to edit it ({key})")
+    texts::open_file_help(label_for(OPEN_KEY, style))
 }
 
 /// The chosen file's path, in the muted colour when it can be opened and dimmed when it can't.
@@ -133,13 +132,13 @@ fn diff_title(path: &Path, openable: Availability) -> Div {
 }
 
 /// The reason the chosen file's diff couldn't be read, in the error colour.
-fn error_note(error: &str) -> AnyElement {
+fn error_note(error: &'static str) -> AnyElement {
     div()
         .id("changes-error")
         .p_3()
         .whitespace_normal()
         .text_color(rgb(theme::colors().error))
-        .child(error.to_owned())
+        .child(error)
         .into_any_element()
 }
 

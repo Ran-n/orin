@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/25 11:47:00.505516
++ Revised: 	2026/12/27 04:49:01.657327
 -->
 
 
@@ -39,6 +39,7 @@ orin/
 │   │   ├── account/        The optional Orin account: the service's client, field rules, errors and their sentences, the worker that keeps the token in the credential store, and the sign-in's state machine; its `test-support` feature has `testing::FakeService`, the stand-in service the tests share; `tests/golden/` holds the service's contract files
 │   │   ├── agents/         ACP sessions (protocol, transport, permissions, engine), session options, adapter discovery (PATH, then npx), agent sign-in status, and the offline ACP fixture agent (`agent-fixture` feature)
 │   │   ├── editor/         Text buffers, undo history, and save checkpoints
+│   │   ├── i18n/           The languages: the one in use, the `texts!` macro every shown text is written with, the words several crates share, and the check of a text's placeholders
 │   │   ├── markdown/       Markdown parsing into the blocks the preview and agent replies draw
 │   │   ├── project/        Project root confinement, file reading and saving, Git diffs and status, and file watching
 │   │   ├── settings/       Versioned workspace settings (schema 3: region layout, page, recent folders, agent choices, update choices, scroll places, the window's place and its display's scale), migrations, atomic saves
@@ -64,6 +65,7 @@ orin/
 ├── assets/
 │   ├── branding/orin-mascot.png  Logo and mascot, embedded and resampled for each display scale
 │   ├── branding/breren-logo.svg  Breren's logo, shown in the README footer
+│   ├── flags/              The languages' flags, shown where one is chosen
 │   └── icons/              Lucide interface icons (ISC) and Lobe Icons agent logos (MIT); both licenses in LICENSE
 ├── docs/                   Vision, user guide, this guide, and design decisions
 ├── packaging/              Installers and their tests, per platform
@@ -349,6 +351,11 @@ gives Orin 10 s to log its exit and Windows up to 60 s to end the process, an an
 `orin.exe` to an SSD and name it in `ORIN_TEST_BINARY`. Set `$env:ORIN_SHOW_TEST_WINDOW = "1"`
 to watch a run.
 
+**In Galician**, `language_flow` draws every page at 1000 px, where its longer words have the least room, in Orin Dark and
+Orin Light, and checks that no control is cut. Only the dark ones are baselines (`galician-*`), since the words are the
+same in both; the light ones are left in `artifacts/`. The other scenarios run in English, and the test driver always starts Orin in
+English, whatever the system's language, unless the settings name another. A new page goes in this flow too.
+
 **On Linux and macOS** the same tests run against each system's own images, in `baselines/linux/` and `baselines/macos/`.
 What differs is behind one type, `AppWindow` (`rendered/window.rs`): `window/windows.rs`, or `window/driven.rs` over
 `window/x11.rs` and `window/macos.rs`. Keys and typed text go through the driver there (`key` and `type`). A test names a
@@ -473,7 +480,10 @@ Every change follows these standards.
 - Remember every setting and UI state between runs.
 - A new setting goes in exactly one of the lists in `crates/model/account/src/preferences/fields.rs`: synced with the Orin account (and read and applied in `preferences/document.rs`), or never synced. A unit test fails until it is listed ([ADR-014](design-decisions.md#adr-014-preferences-follow-the-account)).
 - Edit in place where content has a natural in-place form. Unavailable actions are visibly disabled.
-- Keep every supported translation complete.
+- Write every text shown on screen with `orin_i18n::texts!`, in the crate's `src/texts/`, in English and Galician together
+  ([ADR-018](design-decisions.md#adr-018-english-and-galician-written-side-by-side)). Look it up when it is drawn, never in a
+  `const` or a field: the language changes while Orin runs. Write whole sentences, with a form per number (`count: number`), and
+  don't compare or search shown texts in code. Logs, `--help` and what an agent is sent stay in English.
 
 **Tests**
 

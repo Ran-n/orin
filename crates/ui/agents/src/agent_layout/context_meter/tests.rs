@@ -1,15 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 08:24:31.743344
-+ Revised: 	2026/12/02 16:35:26.961600
++ Revised: 	2026/12/27 04:03:55.101256
 */
 
 //! The meter's colour, its tooltip's words, and the thresholds that show it.
 
-use super::{
-    words::{grouped, money},
-    *,
-};
+use super::{words::money, *};
 use orin_agents::AvailableCommand;
 use orin_agents::Cost;
 
@@ -48,10 +45,6 @@ fn unit_the_tooltip_gives_tokens_and_rounds_the_share_down() {
         tooltip(&usage(53_000, None), &[]),
         "53,000 of 200,000 tokens of context used (26%)"
     );
-    assert_eq!(grouped(0), "0");
-    assert_eq!(grouped(999), "999");
-    assert_eq!(grouped(1_000), "1,000");
-    assert_eq!(grouped(1_234_567), "1,234,567");
 }
 
 #[test]

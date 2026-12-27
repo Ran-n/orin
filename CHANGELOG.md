@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/27 04:06:45.994755
++ Revised: 	2026/12/27 04:55:14.858564
 -->
 
 
@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Orin speaks Galician as well as English: it starts in the system's language, and Settings › Appearance › Language opens a list, each language with its flag and its own name, that changes every window at once; the choice stays on the computer and is never synced; the model, effort and mode options have Galician names too, and what an agent writes itself stays as it wrote it
+- Every text shown on screen is written in both languages side by side, so one without its translation doesn't compile, and the rendered tests draw the pages in Galician in a narrow window
 - The rendered UI tests run on Linux and macOS too, each against its own images (Ubuntu 24.04 and macOS 26, whose fonts they hold), for every pull request and release (the long diff they scroll has a tenth of the lines on Linux, whose virtual display turns the wheel one notch at a time); `gh workflow run ci.yml -f record=true` records the images again
 - The rendered tests wait for a slow computer: a control is clicked once it is drawn where it is, a picture is taken once Git has answered, and a program the system is slow to open or end is waited for, and it is always ten in the morning, so the times in the pictures match (those of a switched model were recorded again); on Linux, one that opens no window has what each of its threads waits for in the error
 - The rendered tests' window on macOS answers as one in use would, beside the screen where nobody sees it: it keeps drawing, over other tests' windows and at the scale of the main screen, and its fields learn that they lost the keyboard
@@ -30,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fixed the terminal's own test failing now and then: it read a file the shell had made but not yet written
 - Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more
 - Fixed undoing or saving a file failing on Windows when another program opened it at the wrong moment: the replacement is now tried again
 - Fixed the session history, the agents' model list, the profile picture and the recovery copy of unsaved edits not being saved on Windows when another program had the file open at that moment: the replacement is tried again there too

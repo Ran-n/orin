@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.575673
-//+ Revised: 	2026/11/24 07:51:47.964692
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.575673
++ Revised: 	2026/12/27 04:09:36.869402
+*/
 
 //! The Get started section: a few first steps, each opening the settings it is about.
 
@@ -11,6 +11,7 @@ use crate::{
     assets::Icon,
     controls::{icon, measured},
     layout::press_card,
+    texts::welcome as texts,
     theme,
     workspace::Workspace,
 };
@@ -27,8 +28,8 @@ const CARD_CHROME: f32 = 56.0;
 struct Step {
     id: &'static str,
     glyph: Icon,
-    title: &'static str,
-    description: &'static str,
+    title: fn() -> &'static str,
+    description: fn() -> &'static str,
     target: SettingsSection,
 }
 
@@ -36,22 +37,22 @@ const STEPS: [Step; 3] = [
     Step {
         id: "welcome-step-theme",
         glyph: Icon::Preview,
-        title: "Make it yours",
-        description: "Pick a theme, the interface and code fonts, and the text size.",
+        title: texts::theme,
+        description: texts::theme_about,
         target: SettingsSection::Appearance,
     },
     Step {
         id: "welcome-step-agents",
         glyph: Icon::Account,
-        title: "Connect your agents",
-        description: "Sign in to Claude Code and Codex with their own tools; Orin starts them for you.",
+        title: texts::agents,
+        description: texts::agents_about,
         target: SettingsSection::Accounts,
     },
     Step {
         id: "welcome-step-layout",
         glyph: Icon::ResetLayout,
-        title: "Arrange the window",
-        description: "Drag headers to move the agents, conversation, and review; drag dividers to resize.",
+        title: texts::layout,
+        description: texts::layout_about,
         target: SettingsSection::Layout,
     },
 ];
@@ -105,13 +106,13 @@ fn step_text(step: &Step, width: f32) -> Div {
     let title = div()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(colors.text))
-        .child(step.title);
+        .child((step.title)());
     let description = div()
         .w_full()
         .whitespace_normal()
         .text_size(theme::scaled(theme::SMALL_TEXT))
         .text_color(rgb(colors.muted))
-        .child(step.description);
+        .child((step.description)());
     theme::column()
         .w(px((width - theme::metric(CARD_CHROME)).max(0.)))
         .gap_1()

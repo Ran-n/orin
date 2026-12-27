@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 12:23:28.634762
-//+ Revised: 	2026/11/26 22:40:10.547656
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 12:23:28.634762
++ Revised: 	2026/12/27 03:40:23.428446
+*/
 
 //! The open file as a component: its editor, a Markdown preview, or its unstaged or staged Git
 //! diff, read from the [`ProjectModel`] it observes.
@@ -29,7 +29,9 @@ use super::{
     events::EventSender,
     markdown_view::PreviewList,
     project_model::{ProjectEvent, ProjectModel},
+    sentence::Sentence,
     shared::{Shared, SharedAccess},
+    texts,
 };
 use gpui::{App, Context, Entity, FocusHandle};
 use orin_markdown::ParseCache;
@@ -38,8 +40,7 @@ use orin_settings::ViewerMode;
 use std::{path::PathBuf, rc::Rc};
 
 /// Said when what the view shows can't change under unsaved edits.
-const MOVE_REFUSED: &str =
-    "Save the edited file or reload it to discard changes before this editor shows another file.";
+const MOVE_REFUSED: Sentence = Sentence(texts::move_refused);
 
 /// Whether the view followed the settings to the document they name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +58,8 @@ pub(crate) enum Answer {
     Awaited,
     NoChanges,
     Arrived,
-    Failed,
+    /// It couldn't be read, or the read not started, and why.
+    Failed(Sentence),
 }
 
 /// Which editor group and file this view shows, and the counters that tell a late answer from a
@@ -81,16 +83,16 @@ pub struct Showing {
     pub reloading: bool,
     /// The file the last check of the disk could not read, and why: said once, not at every change
     /// on disk, until it can be read again.
-    pub unreadable: Option<(PathBuf, &'static str)>,
+    pub unreadable: Option<(PathBuf, Sentence)>,
     /// What the file held on disk when its unsaved edits were last said to be in conflict with it:
     /// said once, not at every change on disk, until it holds something else.
     pub conflict: Option<FileContent>,
     /// Why the last save failed, until no unsaved edits are left (saved, undone, the disk's text
     /// taken) or the folder closes. A save refused for a change on disk is the conflict, said as one.
-    pub failed_save: Option<&'static str>,
+    pub failed_save: Option<Sentence>,
     /// The change this view last refused (another file, a reload), until what held it back is
     /// settled: another group's refusal says the same words, and stays.
-    pub refused: Option<&'static str>,
+    pub refused: Option<Sentence>,
 }
 
 pub struct CodeView {
@@ -247,7 +249,7 @@ impl CodeView {
         let text = text.into();
         match answer {
             Answer::Arrived => self.diff.show(text.clone()),
-            Answer::Awaited | Answer::NoChanges | Answer::Failed => {
+            Answer::Awaited | Answer::NoChanges | Answer::Failed(_) => {
                 self.diff.show_plain(text.clone());
             }
         }
@@ -255,15 +257,28 @@ impl CodeView {
         self.answer = answer;
     }
 
-    /// Whether `message` is already shown in place of what could not be read.
-    pub(crate) fn shows_failure(&self, message: &str) -> bool {
-        self.answer == Answer::Failed && &*self.content == message
+    /// Say `why` in place of what could not be read.
+    pub(crate) fn show_failure(&mut self, why: Sentence) {
+        self.set_content(why.text(), Answer::Failed(why));
+    }
+
+    /// Whether `why` is already shown in place of what could not be read.
+    pub(crate) fn shows_failure(&self, why: Sentence) -> bool {
+        self.failure() == Some(why)
+    }
+
+    /// What is shown in place of what could not be read.
+    pub(crate) fn failure(&self) -> Option<Sentence> {
+        match self.answer {
+            Answer::Failed(why) => Some(why),
+            Answer::Awaited | Answer::NoChanges | Answer::Arrived => None,
+        }
     }
 
     /// What could not be read is being read again, or was: the banner stops saying it can't.
     pub(crate) fn failure_over(&self, cx: &mut Context<Self>) {
-        if self.answer == Answer::Failed {
-            self.clear_error_saying(&self.content, cx);
+        if let Some(why) = self.failure() {
+            self.clear_error_saying(why, cx);
         }
     }
 

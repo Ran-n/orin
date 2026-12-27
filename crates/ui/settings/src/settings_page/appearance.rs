@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/15 21:40:54.603429
-//+ Revised: 	2026/11/29 18:09:38.463773
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/15 21:40:54.603429
++ Revised: 	2026/12/27 04:09:32.818292
+*/
 
 //! Settings › Appearance: the themes and the text size, around the font pickers.
 
@@ -13,6 +13,7 @@ use crate::{
     controls::{ControlSpec, Emphasis},
     keymap,
     settings_page::SettingsPage,
+    texts::appearance as texts,
     theme,
 };
 use gpui::{AnyElement, App, Context, div, prelude::*, rgb};
@@ -33,26 +34,31 @@ impl SettingsPage {
 
     pub(super) fn appearance_settings(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         vec![
+            self.language_setting(cx),
             self.theme_setting(cx),
             setting(
-                "Interface font",
-                "Used for menus, buttons, conversations, and the Markdown preview.",
+                texts::interface_font(),
+                texts::interface_font_help(),
                 self.font_picker_control(FontSlot::Interface, cx),
             ),
             setting(
-                "Code font",
-                "Used for the editor, the terminal, diffs, and code blocks.",
+                texts::code_font(),
+                texts::code_font_help(),
                 self.font_picker_control(FontSlot::Code, cx),
             ),
-            setting("Text size", text_size_keys(cx), self.text_size_control(cx)),
+            setting(
+                texts::text_size(),
+                text_size_keys(cx),
+                self.text_size_control(cx),
+            ),
         ]
     }
 
     /// The theme cards, in a row that wraps when the window is narrow.
     fn theme_setting(&self, cx: &Context<Self>) -> AnyElement {
         setting(
-            "Theme",
-            "Colours for the whole window. Gruvbox Dark Hard is the default.",
+            texts::theme(),
+            texts::theme_help(Theme::default().label()),
             div()
                 .flex()
                 .flex_wrap()
@@ -85,8 +91,8 @@ impl SettingsPage {
         ControlSpec::new("text-smaller", &self.controls, cx)
             .enabled(!self.closing(cx) && size > Appearance::MIN_TEXT_SIZE)
             .emphasis(Emphasis::Normal)
-            .tooltip(keymap::with_keys("Smaller text", "smaller_text", cx))
-            .icon_text(Icon::SmallerText, "Smaller", |view, _, cx| {
+            .tooltip(keymap::with_keys(texts::smaller_help(), "smaller_text", cx))
+            .icon_text(Icon::SmallerText, texts::smaller(), |view, _, cx| {
                 view.step_text_size(-1., cx)
             })
     }
@@ -94,8 +100,8 @@ impl SettingsPage {
     fn larger_text_button(&self, size: f32, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new("text-larger", &self.controls, cx)
             .enabled(!self.closing(cx) && size < Appearance::MAX_TEXT_SIZE)
-            .tooltip(keymap::with_keys("Larger text", "larger_text", cx))
-            .icon_text(Icon::LargerText, "Larger", |view, _, cx| {
+            .tooltip(keymap::with_keys(texts::larger_help(), "larger_text", cx))
+            .icon_text(Icon::LargerText, texts::larger(), |view, _, cx| {
                 view.step_text_size(1., cx)
             })
     }
@@ -104,12 +110,12 @@ impl SettingsPage {
         ControlSpec::new("text-default", &self.controls, cx)
             .enabled(!self.closing(cx) && size != Appearance::DEFAULT_TEXT_SIZE)
             .tooltip(keymap::with_keys(
-                "Default text size",
+                texts::default_size_help(),
                 "default_text_size",
                 cx,
             ))
             .text(
-                format!("Default ({:.0} px)", Appearance::DEFAULT_TEXT_SIZE),
+                texts::default_size(format!("{:.0}", Appearance::DEFAULT_TEXT_SIZE)),
                 |view, _, cx| view.default_text_size(cx),
             )
     }
@@ -117,9 +123,8 @@ impl SettingsPage {
 
 /// What the text size setting says about its keys, from the keys bound now.
 fn text_size_keys(cx: &App) -> String {
-    let key = |action| keymap::shortcut_text(action, cx).unwrap_or_else(|| "No key".into());
-    format!(
-        "Everything grows with it. {} and {} change it anywhere; {} resets it.",
+    let key = |action| keymap::shortcut_text(action, cx).unwrap_or_else(|| texts::no_key().into());
+    texts::text_size_help(
         key("smaller_text"),
         key("larger_text"),
         key("default_text_size"),

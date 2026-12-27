@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:35:22.063603
-+ Revised: 	2026/12/02 16:35:24.692043
++ Revised: 	2026/12/27 03:43:37.087074
 */
 
 //! One agent session: the adapter process, the threads that talk to it, and the state they share.
@@ -27,7 +27,9 @@ use super::{
     engine::{Control, Engine, EngineParts, Event, OptionChange},
     image_store::{ImageFolder, SessionImages},
     state::{SharedState, lock},
+    texts::adapter,
     transport,
+    words::Words,
 };
 use orin_process::ProcessTree;
 

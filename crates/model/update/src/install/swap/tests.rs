@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:49:42.925745
-//+ Revised: 	2026/11/24 07:48:18.069858
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:49:42.925745
++ Revised: 	2026/12/27 03:49:34.964878
+*/
 
 //! Tests that a swap which fails at any point leaves an executable that can be started.
 
@@ -124,7 +124,7 @@ fn unit_a_version_that_cannot_be_put_back_is_kept_and_named() {
     fs::create_dir(&scene.executable).unwrap();
     fs::write(scene.executable.join("in the way"), "").unwrap();
     let failed = backup.persist(&scene.executable).unwrap_err();
-    let reason = keep(failed, &io::Error::other("the disk is full"));
+    let reason = keep(failed, &io::Error::other("the disk is full")).to_string();
     let kept = reason
         .strip_prefix("the disk is full; a copy of it is at ")
         .expect("the copy is named");

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 13:56:39.343697
-//+ Revised: 	2026/11/25 19:50:56.874001
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 13:56:39.343697
++ Revised: 	2026/12/27 03:49:34.900070
+*/
 
 //! Putting the new executable in the old one's place.
 //!
@@ -29,11 +29,12 @@ pub(super) fn replace(new: &Path, executable: &Path) -> io::Result<()> {
 #[cfg(any(not(windows), test))]
 fn rename_over(new: &Path, executable: &Path) -> io::Result<()> {
     use super::leftovers::REPLACE_PREFIX;
+    use crate::error::ReplaceFault;
     use std::fs::{self, File};
 
     let folder = executable
         .parent()
-        .ok_or_else(|| io::Error::other("it is in no folder"))?;
+        .ok_or_else(|| io::Error::other(ReplaceFault::NoFolder))?;
     let stem = executable.file_stem().unwrap_or_default().to_string_lossy();
     let mut staged = tempfile::Builder::new()
         .prefix(&format!(".{stem}.{REPLACE_PREFIX}"))

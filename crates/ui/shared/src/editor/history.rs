@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 22:27:51.508258
-+ Revised: 	2026/12/02 16:35:30.525170
++ Revised: 	2026/12/27 03:40:24.864234
 */
 
 //! Undo, redo, setting the selection, and taking a save's acknowledgement.
 
 use super::{CaretEnd, DiskState, TextEditor, TextValue, WrapSide, reload::adopt_disk};
+use crate::texts::editor as texts;
 use gpui::Context;
 use orin_project::FileContent;
 use std::ops::Range;
@@ -55,7 +56,7 @@ impl TextEditor {
         {
             tracing::error!(%error, "Save acknowledgement refused");
             self.disk = self.disk.with_divergence();
-            self.error = Some(DIVERGED.into());
+            self.error = Some(texts::diverged().into());
         }
         self.disk = self.disk.without_conflict();
         cx.notify();
@@ -85,7 +86,7 @@ impl TextEditor {
         };
         if let Err(error) = adopted {
             tracing::error!(target: "orin::editor", %error, "Reload from disk refused");
-            self.error = Some(RELOAD_REFUSED.into());
+            self.error = Some(texts::reload_refused().into());
             cx.notify();
             return;
         }
@@ -109,8 +110,3 @@ impl TextEditor {
         self.marked = None;
     }
 }
-
-const DIVERGED: &str =
-    "The saved file did not match the open document. Reload it before editing further.";
-const RELOAD_REFUSED: &str =
-    "The file could not be reloaded over your edits. They are still here; save them or try again.";

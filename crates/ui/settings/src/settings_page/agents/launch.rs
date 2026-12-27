@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.063928
-+ Revised: 	2026/12/02 16:35:21.063928
++ Revised: 	2026/12/27 04:09:32.419371
 */
 
 //! Settings › Agents › Launch, drawn: a block per agent with its variables (Name, Value, ×),
@@ -15,17 +15,10 @@ use super::super::setting;
 use super::launch_fields::{AGENTS, AgentFields, VariableRow, text_of};
 use crate::{
     assets::Icon, controls::ControlSpec, editor::TextEditor, settings_page::SettingsPage,
-    shared::SharedAccess, theme,
+    shared::SharedAccess, texts::launch as texts, theme,
 };
 use gpui::{AnyElement, Context, Div, Entity, div, prelude::*, px, rgb};
 use orin_settings::{MAX_LAUNCH_VARIABLES, name_problem};
-
-const LAUNCH_HELP: &str = "Environment variables each agent starts with, and a program to start it \
-                           through, such as a sandbox or direnv exec. Used the next time this \
-                           agent starts. Kept in plain text in the settings file and never synced; \
-                           keep API keys in the agent's own settings.";
-/// What a wrapper that isn't there says.
-const NO_SUCH_PROGRAM: &str = "No such program";
 
 /// A field in its box, outlined in the error colour when it has a `problem`.
 fn boxed(field: &Entity<TextEditor>, problem: Option<&'static str>) -> Div {
@@ -63,8 +56,8 @@ impl SettingsPage {
             .enumerate()
             .map(|(index, fields)| self.launch_block(index, fields, cx));
         setting(
-            "Launch",
-            LAUNCH_HELP,
+            texts::launch(),
+            texts::launch_help(),
             theme::column().gap_4().children(blocks).into_any_element(),
         )
     }
@@ -82,7 +75,7 @@ impl SettingsPage {
             cx,
         )
         .enabled(!self.closing(cx) && !full)
-        .text("Add variable", move |page, _, cx| {
+        .text(texts::add_variable(), move |page, _, cx| {
             page.add_launch_variable(index, cx)
         });
         theme::column()
@@ -110,7 +103,7 @@ impl SettingsPage {
         let id = format!("agents-launch-{}-remove-{row}", AGENTS[index].0);
         let remove = ControlSpec::new(&id, &self.controls, cx)
             .enabled(!self.closing(cx))
-            .tooltip("Remove this variable")
+            .tooltip(texts::remove_variable())
             .icon(Icon::Close, move |page, _, cx| {
                 page.remove_launch_variable((index, row), cx)
             });
@@ -132,8 +125,8 @@ impl SettingsPage {
             .w(px(120.))
             .text_size(theme::scaled(theme::SMALL_TEXT))
             .text_color(rgb(theme::colors().muted))
-            .child("Launch through");
-        let missing = fields.wrapper_missing.then_some(NO_SUCH_PROGRAM);
+            .child(texts::launch_through());
+        let missing = fields.wrapper_missing.then(texts::no_such_program);
         theme::column()
             .gap_1()
             .child(

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.291050
-+ Revised: 	2026/12/02 16:35:20.291050
++ Revised: 	2026/12/27 03:49:34.487837
 */
 
 //! Settings › Agents › Launch: the environment variables each agent starts with, and a program it
 //! is started through (a sandbox, `direnv exec`). Kept on this computer only, since a value may
 //! be a secret; the log and `Debug` name the variables, never their values.
 
+use crate::texts::launch as texts;
 use serde::{Deserialize, Serialize};
 use std::{fmt, path::PathBuf};
 
@@ -15,10 +16,6 @@ use std::{fmt, path::PathBuf};
 pub const MAX_LAUNCH_VARIABLES: usize = 32;
 /// The longest a variable's name or value can be, in characters.
 pub const MAX_LAUNCH_TEXT: usize = 4096;
-/// Why a typed name isn't used.
-pub const NOT_A_NAME: &str = "Not a variable name";
-/// Why `PATH` isn't taken from the list.
-pub const PATH_REFUSED: &str = "Orin sets PATH; add tool folders in Settings › Accounts instead";
 
 /// One variable as typed: a name and its value.
 #[derive(Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -51,10 +48,10 @@ pub fn name_problem(name: &str) -> Option<&'static str> {
         .next()
         .is_some_and(|first| first.is_ascii_alphabetic() || first == '_');
     if !starts || !characters.all(|rest| rest.is_ascii_alphanumeric() || rest == '_') {
-        return Some(NOT_A_NAME);
+        return Some(texts::not_a_name());
     }
     // Windows reads `Path` and `PATH` as one variable.
-    name.eq_ignore_ascii_case("PATH").then_some(PATH_REFUSED)
+    name.eq_ignore_ascii_case("PATH").then(texts::path_refused)
 }
 
 impl AgentLaunch {
@@ -109,7 +106,7 @@ impl fmt::Debug for AgentLaunch {
 
 #[cfg(test)]
 mod tests {
-    use super::{AgentLaunch, LaunchVariable, NOT_A_NAME, PATH_REFUSED, name_problem};
+    use super::{AgentLaunch, LaunchVariable, name_problem, texts};
 
     fn variable(name: &str, value: &str) -> LaunchVariable {
         LaunchVariable {
@@ -124,10 +121,10 @@ mod tests {
             assert_eq!(name_problem(good), None, "{good}");
         }
         for bad in ["1A", "A-B", "A B", "É", "A=B"] {
-            assert_eq!(name_problem(bad), Some(NOT_A_NAME), "{bad}");
+            assert_eq!(name_problem(bad), Some(texts::not_a_name()), "{bad}");
         }
         for path in ["PATH", "Path", "path"] {
-            assert_eq!(name_problem(path), Some(PATH_REFUSED), "{path}");
+            assert_eq!(name_problem(path), Some(texts::path_refused()), "{path}");
         }
     }
 

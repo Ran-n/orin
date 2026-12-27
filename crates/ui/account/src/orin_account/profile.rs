@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 03:59:35.814979
-//+ Revised: 	2026/11/30 03:59:35.814979
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 03:59:35.814979
++ Revised: 	2026/12/27 04:09:24.840281
+*/
 
 //! The profile's steps in the window: choosing or dropping a picture, removing it, the display
 //! name, Retry, and each answer; the face the avatar draws; and the profile following the
@@ -13,15 +13,13 @@ use crate::{
     avatar::{Busy, Face},
     folders::pick_file,
     shared::SharedAccess,
+    texts::{card, profile as texts},
 };
 use gpui::{AsyncApp, Context, WeakEntity};
 use orin_account::{
     Profile, ProfileAnswer, ProfileCall, ProfileJob, ProfileOutcome, profile, wire::Account,
 };
 use std::path::PathBuf;
-
-const PICKER_FAILED: &str =
-    "The file picker could not open. Try again, or drop a picture on the avatar.";
 
 impl OrinAccount {
     pub fn profile(&self) -> &Profile {
@@ -63,7 +61,7 @@ impl OrinAccount {
         if self.closing(cx) || self.profile.busy().is_some() {
             return;
         }
-        let picked = pick_file("Choose picture", cx);
+        let picked = pick_file(texts::picker_title(), cx);
         cx.spawn(async move |account: WeakEntity<Self>, cx: &mut AsyncApp| {
             let picked = picked.await;
             let taken = account.update(cx, |account, cx| match picked {
@@ -71,7 +69,7 @@ impl OrinAccount {
                 Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(target: "orin::account", %error, "The picture picker failed");
-                    account.fail(PICKER_FAILED, cx);
+                    account.fail(texts::picker_failed(), cx);
                 }
             });
             if taken.is_err() {
@@ -178,7 +176,7 @@ impl OrinAccount {
                 cache: orin_account::profile::CacheState::Fine,
             };
             self.profile.answered(generation, failed);
-            self.fail(super::NO_THREAD, cx);
+            self.fail(card::no_thread(), cx);
         }
         cx.notify();
     }

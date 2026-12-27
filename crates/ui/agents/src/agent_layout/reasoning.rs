@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:04.613745
-//+ Revised: 	2026/11/24 07:48:35.691899
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:04.613745
++ Revised: 	2026/12/27 04:03:56.080704
+*/
 
 //! The agent's reasoning, folded to one line as VS Code shows it: "Thought for 4s" (or
 //! "Thinking…" while it still is), a click shows the text.
@@ -11,6 +11,7 @@ use super::{press::fold_line, timeline::timeline_row};
 use crate::{
     agent_view::AgentView,
     controls::{Availability, measured},
+    texts::conversation as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, rgb};
@@ -37,10 +38,10 @@ pub fn thinking_in(snapshot: &AgentSnapshot, index: usize, message: &AgentMessag
 /// The words on a reasoning run's line.
 pub fn thought_label(message: &AgentMessage, thinking: Thinking) -> String {
     match message.thought_seconds() {
-        Some(seconds) => format!("Thought for {seconds}s"),
-        None if thinking == Thinking::Ongoing => "Thinking…".to_owned(),
+        Some(seconds) => texts::thought_for(seconds),
+        None if thinking == Thinking::Ongoing => texts::thinking().to_owned(),
         // Saved before Orin timed reasoning, or ended without a closing update.
-        None => "Thought".to_owned(),
+        None => texts::thought().to_owned(),
     }
 }
 

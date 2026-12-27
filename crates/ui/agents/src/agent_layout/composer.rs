@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.887471
-+ Revised: 	2026/12/02 16:35:26.884455
++ Revised: 	2026/12/27 04:03:54.892730
 */
 
 //! The message box: the draft, what the agent is doing, and the one action that fits it.
 
 use crate::{
-    agent_view::{AgentView, QUEUE_FULL, status_color, status_label},
+    agent_view::{AgentView, status_color, status_label},
     assets::Icon,
     controls::{ControlSpec, Emphasis},
+    texts::{conversation, message_box as texts},
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
@@ -123,7 +124,7 @@ impl AgentView {
         if let Some(target) = self.switching_to() {
             return status_line(
                 AgentStatus::Working,
-                format!("Switching to {}…", target.label()),
+                conversation::switching(target.label()),
             );
         }
         let status = self.snapshot.status;
@@ -173,9 +174,9 @@ impl AgentView {
     fn send_tooltip(&self, queues: Queues) -> String {
         let key = crate::agent_view::send_keys::send_key_label(self.chat.send_key);
         match queues {
-            Queues::No => format!("Send ({key})"),
-            Queues::Yes if self.queue.is_full() => QUEUE_FULL.to_owned(),
-            Queues::Yes => format!("Queue ({key}): sent when the agent is ready"),
+            Queues::No => texts::send(key),
+            Queues::Yes if self.queue.is_full() => texts::queue_full().to_owned(),
+            Queues::Yes => texts::queue(key),
         }
     }
 
@@ -195,9 +196,9 @@ impl AgentView {
     fn stop_control(&self, cx: &Context<Self>) -> AnyElement {
         let stopping = self.snapshot.status == AgentStatus::Cancelling;
         let (label, hint) = if stopping {
-            ("Stopping…", "The agent is ending this turn")
+            (texts::stopping(), texts::about_stopping())
         } else {
-            ("Stop", "Stop this turn")
+            (texts::stop(), texts::about_stop())
         };
         ControlSpec::new("agent-cancel", &self.controls, cx)
             .enabled(!stopping)

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 15:12:36.872262
-+ Revised: 	2026/12/23 17:25:48.793976
++ Revised: 	2026/12/27 03:49:34.447538
 */
 
 //! Stable schema for workspace choices that survive restarts.
@@ -41,8 +41,7 @@ pub use agent_chat::{
     MessageTimes, PinPrompt, SendKey, SendScroll,
 };
 pub use agent_launch::{
-    AgentLaunch, LaunchVariable, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES, NOT_A_NAME, PATH_REFUSED,
-    name_problem,
+    AgentLaunch, LaunchVariable, MAX_LAUNCH_TEXT, MAX_LAUNCH_VARIABLES, name_problem,
 };
 pub use agents::AGENT_IDS;
 pub use appearance::{Appearance, Theme};

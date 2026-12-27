@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 00:13:04.838555
-//+ Revised: 	2026/11/29 03:04:34.954146
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 00:13:04.838555
++ Revised: 	2026/12/27 04:03:56.785120
+*/
 
 //! A tool call on the timeline, as the Claude Code extension for VS Code draws it: its dot, the
 //! tool in bold and what it worked on in the code font. A command or a change shows its IN and
@@ -20,6 +20,7 @@ use crate::{
     agent_details::{shown_path, tool_label},
     agent_view::AgentView,
     controls::{Availability, hint, measured},
+    texts::tools as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, rgb};
@@ -62,7 +63,7 @@ impl AgentView {
             .child(measured(key, Availability::Enabled, &self.controls))
             .flex_wrap()
             .gap_1()
-            .child(bold("Read"))
+            .child(bold(texts::read()))
             .child(secondary(targets.join(", "), theme::colors().muted));
         fold_line(line, id, cx)
     }

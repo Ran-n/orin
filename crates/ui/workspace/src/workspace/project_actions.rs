@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/23 17:25:59.927150
++ Revised: 	2026/12/27 04:09:38.664137
 */
 
 //! Opening and closing the project folder, away from the UI thread.
@@ -16,15 +16,14 @@ use crate::{
     events::{Event, EventSender, ProjectLoad},
     folders::{Picked, pick_folder},
     project_errors::answered,
+    texts::projects as texts,
+    workspace::Blocked,
     workspace::Workspace,
 };
 use gpui::{App, Context, Window};
 use orin_process::launch::native_path;
 use orin_project::{Project, ProjectError, ProjectWatch};
 use std::path::{Path, PathBuf};
-
-const PICKER_FAILED: &str =
-    "The folder picker could not open. Try again or start Orin with --project PATH.";
 
 /// Loads `path` on a worker and hands the result back for `generation`.
 fn send_loaded(path: &Path, generation: u64, sender: &EventSender) {
@@ -58,7 +57,7 @@ impl Workspace {
         if self.refuse_project_change(cx) {
             return;
         }
-        let picked = pick_folder("Open project", cx);
+        let picked = pick_folder(texts::pick(), cx);
         cx.spawn(async move |view, cx| {
             let picked = picked.await;
             let delivered = view.update(cx, |view, cx| view.project_picked(picked, cx));
@@ -76,7 +75,7 @@ impl Workspace {
             Ok(None) => {}
             Err(result) => {
                 tracing::warn!(result, "Project picker failed");
-                self.fail(PICKER_FAILED, cx);
+                self.fail(texts::picker_failed(), cx);
                 cx.notify();
             }
         }
@@ -84,13 +83,13 @@ impl Workspace {
 
     /// Why another folder can't be opened now, if it can't. Every Open control is disabled with
     /// this as its tooltip, and `open_project` refuses with it, so the two never disagree.
-    pub fn project_switch_blocked(&self, cx: &App) -> Option<&'static str> {
+    pub fn project_switch_blocked(&self, cx: &App) -> Option<Blocked> {
         if self.closing(cx) {
-            Some("Orin is closing.")
+            Some(Blocked::Closing)
         } else if self.editor_busy(cx) {
-            Some("Save or reload the edited file before changing projects.")
+            Some(Blocked::Edited)
         } else if self.project_model.read(cx).loading {
-            Some("Wait for the current folder to finish opening.")
+            Some(Blocked::Opening)
         } else {
             None
         }
@@ -103,17 +102,16 @@ impl Workspace {
 
     /// Show why the folder can't change now; `true` when it can't.
     fn refuse_project_change(&mut self, cx: &mut Context<Self>) -> bool {
-        let reason = self.project_switch_blocked(cx).map(str::to_owned);
-        self.refuse_with(reason, cx)
+        self.refuse_with(self.project_switch_blocked(cx), cx)
     }
 
-    /// Show `reason`, when there is one; `true` when there is.
-    fn refuse_with(&mut self, reason: Option<String>, cx: &mut Context<Self>) -> bool {
-        let Some(reason) = reason else {
+    /// Show why `blocked` refuses, when it does; `true` when it does.
+    fn refuse_with(&mut self, blocked: Option<Blocked>, cx: &mut Context<Self>) -> bool {
+        let Some(blocked) = blocked else {
             return false;
         };
-        tracing::info!(target: "orin::project", reason, "Project change refused");
-        self.fail(reason, cx);
+        tracing::info!(target: "orin::project", reason = %blocked, "Project change refused");
+        self.fail(blocked.text(), cx);
         cx.notify();
         true
     }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 01:04:22.338213
-//+ Revised: 	2026/11/27 00:13:37.152869
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 01:04:22.338213
++ Revised: 	2026/12/27 04:09:34.966799
+*/
 
 //! One shortcut in Settings › Keyboard: what it does, its keys (click to record new ones), what
 //! a recorded key clashes with, and Reset when it differs from the default.
@@ -12,12 +12,11 @@ use crate::{
     controls::{ControlSpec, Emphasis},
     keymap::{self, Resolved, Shortcut},
     settings_page::SettingsPage,
+    texts::keyboard as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, div, prelude::*, rgb};
-
-const RECORDING: &str = "Press the new keys… (Esc to cancel, Backspace for no key)";
-const NO_KEY: &str = "No key";
+use orin_i18n::common;
 
 /// What the shortcut does, in the text colour, taking the space the row leaves.
 fn shortcut_name(entry: &'static Shortcut) -> Div {
@@ -25,7 +24,7 @@ fn shortcut_name(entry: &'static Shortcut) -> Div {
         .flex_1()
         .min_w_0()
         .text_color(rgb(theme::colors().text))
-        .child(entry.name)
+        .child(entry.name())
 }
 
 impl SettingsPage {
@@ -49,7 +48,7 @@ impl SettingsPage {
     fn shortcut_reset_button(&self, entry: &'static Shortcut, cx: &Context<Self>) -> AnyElement {
         ControlSpec::new(format!("key-reset-{}", entry.key), &self.controls, cx)
             .enabled(!self.closing(cx))
-            .text("Reset", move |page, _, cx| {
+            .text(texts::reset(), move |page, _, cx| {
                 page.reset_shortcut(entry.key, cx)
             })
     }
@@ -71,7 +70,7 @@ impl SettingsPage {
             .single_press()
             .enabled(!self.closing(cx))
             .emphasis(emphasis)
-            .tooltip("Click, then press the new keys")
+            .tooltip(texts::change_keys())
             .text(self.keys_text(entry, keys), move |page, _, cx| {
                 page.start_recording(entry.key, cx)
             })
@@ -85,14 +84,13 @@ impl SettingsPage {
     /// What the keys button reads: the prompt while recording, else the keys or "No key".
     fn keys_text(&self, entry: &Shortcut, keys: &[String]) -> String {
         match (self.is_recording(entry), self.keyboard.refused) {
-            (true, Some(why)) => format!("{}. {RECORDING}", why.reason()),
-            (true, None) => RECORDING.to_owned(),
-            _ if keys.is_empty() => NO_KEY.to_owned(),
+            (true, Some(why)) => texts::recording_again(why.reason()),
+            (true, None) => texts::recording().to_owned(),
             _ => keys
                 .iter()
                 .map(|key| keymap::label(key))
-                .collect::<Vec<_>>()
-                .join("  or  "),
+                .reduce(texts::either_key)
+                .unwrap_or_else(|| texts::no_key().to_owned()),
         }
     }
 
@@ -109,7 +107,7 @@ impl SettingsPage {
         let (key, names) = self
             .pending_clash(entry)
             .or_else(|| bound_clash(entry, current))?;
-        let text = format!("{} is also {}", keymap::label(&key), names.join(", "));
+        let text = texts::also(keymap::label(&key), names.join(", "));
         Some(div().text_color(rgb(theme::colors().warning)).child(text))
     }
 
@@ -127,7 +125,7 @@ impl SettingsPage {
         let shortcuts = others.into_iter().filter_map(keymap::shortcut);
         Some((
             clash.key.clone(),
-            shortcuts.map(|other| other.name).collect(),
+            shortcuts.map(|other| other.name()).collect(),
         ))
     }
 
@@ -138,10 +136,10 @@ impl SettingsPage {
                 ControlSpec::new("key-use-here", &self.controls, cx)
                     .emphasis(Emphasis::Primary)
                     .enabled(!self.closing(cx))
-                    .text("Use here", |page, _, cx| page.use_here(cx)),
+                    .text(texts::use_here(), |page, _, cx| page.use_here(cx)),
             )
             .child(ControlSpec::new("key-cancel", &self.controls, cx).text(
-                "Cancel",
+                common::cancel(),
                 |page, _, cx| {
                     page.keyboard.settle();
                     cx.notify();
@@ -154,7 +152,7 @@ impl SettingsPage {
 fn bound_clash(entry: &Shortcut, current: &Resolved) -> Option<(String, Vec<&'static str>)> {
     current[entry.key].iter().find_map(|key| {
         let others = keymap::clashes(current, entry.key, key);
-        let names: Vec<_> = others.iter().map(|other| other.name).collect();
+        let names: Vec<_> = others.iter().map(|other| other.name()).collect();
         (!names.is_empty()).then(|| (key.clone(), names))
     })
 }

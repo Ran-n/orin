@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:52:26.389588
-+ Revised: 	2026/12/25 11:47:00.393386
++ Revised: 	2026/12/27 04:03:59.262194
 */
 
 //! The project's past sessions in the list: a finished turn records its session and writes the
@@ -136,6 +136,7 @@ fn component_the_x_and_a_failed_reopen_forget_the_session(cx: &mut TestAppContex
     list.update(cx, |list, cx| {
         list.agents[0].view.update(cx, |view, _| {
             view.snapshot.status = AgentStatus::Failed;
+            view.snapshot.failure_cause = Some(orin_agents::FailureCause::NotReopened);
             view.snapshot.error = Some(format!("{REOPEN_FAILED}the agent no longer has it."));
         });
         list.forget_unreopenable(cx);

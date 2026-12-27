@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 10:31:30.046143
-+ Revised: 	2026/12/02 16:35:24.409202
++ Revised: 	2026/12/27 04:19:14.886756
 */
 
 //! Session options an agent offers (model, reasoning effort, mode), read from ACP.
@@ -14,7 +14,11 @@ mod results;
 
 pub use results::{OptionOutcome, OptionResult, OptionTicket};
 
-use crate::limits::{id_fits, label};
+use crate::{
+    limits::{id_fits, label},
+    texts::conversation,
+};
+use orin_i18n::{Language, current};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -23,10 +27,12 @@ const MAX_OPTIONS: usize = 32;
 const MAX_CHOICES: usize = 500;
 /// The category of the option that chooses the model.
 pub const MODEL: &str = "model";
+/// The category of the option that chooses how long the agent thinks.
+const EFFORT: &str = "thought_level";
 /// The category of the option that chooses how freely the agent acts (its mode).
 pub const MODE: &str = "mode";
 /// Option categories shown as pickers, in display order.
-pub const SHOWN_CATEGORIES: [&str; 3] = [MODEL, "thought_level", MODE];
+pub const SHOWN_CATEGORIES: [&str; 3] = [MODEL, EFFORT, MODE];
 /// The modes in which a tool that changes files asks first, as each engine names it: Claude Code's
 /// and Gemini CLI's `default`, Codex's `read-only`, and the test fixture's `ask`.
 const ASKING_MODES: [&str; 3] = ["default", "read-only", "ask"];
@@ -60,6 +66,20 @@ impl ConfigOption {
 
     pub fn offers(&self, value: &str) -> bool {
         self.choices.iter().any(|choice| choice.value == value)
+    }
+
+    /// Its name as shown: the agent's own, or Orin's for a model option that came without one. Agents
+    /// name theirs in English, so in another language the options Orin knows have Orin's names.
+    pub fn shown_name(&self) -> &str {
+        if current() == Language::English && !self.legacy_model {
+            return &self.name;
+        }
+        match self.category.as_deref() {
+            Some(MODEL) => conversation::model(),
+            Some(EFFORT) => conversation::effort(),
+            Some(MODE) => conversation::mode(),
+            _ => &self.name,
+        }
     }
 
     /// The option that chooses the model.

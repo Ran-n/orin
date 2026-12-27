@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:01.081863
-+ Revised: 	2026/12/02 16:35:26.482423
++ Revised: 	2026/12/27 04:09:26.977345
 */
 
 //! Signed in: the card's rows, each with one job and split by hairlines: the profile with Sign
@@ -20,13 +20,13 @@ use super::{
 };
 use crate::{
     controls::{ControlSpec, Emphasis},
+    texts::{card, profile as profile_texts, security as texts},
     theme,
 };
 use gpui::{AnyElement, Context, Div, Window, prelude::*, px};
 use orin_account::{Job, Keeping};
+use orin_i18n::common;
 
-const THIS_RUN: &str = "The system's credential store isn't available, so this sign-in lasts until \
-    Orin quits.";
 /// A row's name keeps at least this much room before its button goes under it.
 const TITLE_ROOM: f32 = 160.0;
 
@@ -38,7 +38,7 @@ impl OrinAccountSection {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let kept_for_run = self.account(cx).flow().keeping() == Keeping::ThisRun;
-        let warning = small(THIS_RUN, theme::colors().warning).into_any_element();
+        let warning = small(card::this_run_only(), theme::colors().warning).into_any_element();
         let mut rows: Vec<AnyElement> = kept_for_run.then_some(warning).into_iter().collect();
         rows.push(self.profile_row(window, cx).into_any_element());
         rows.extend([
@@ -54,12 +54,15 @@ impl OrinAccountSection {
         let username = self.account(cx).flow().username().unwrap_or_default();
         let retry = self
             .button("orin-account-retry", cx)
-            .text("Try again", |view, window, cx| {
+            .text(common::retry(), |view, window, cx| {
                 view.start(Job::Check, window, cx)
             });
         theme::column()
             .gap_3()
-            .child(small(unreachable(username), theme::colors().soft_text))
+            .child(small(
+                card::unreachable(username),
+                theme::colors().soft_text,
+            ))
             .child(
                 theme::row()
                     .gap_2()
@@ -81,7 +84,7 @@ impl OrinAccountSection {
     fn sign_out_button(&self, cx: &Context<Self>) -> AnyElement {
         self.button("orin-account-sign-out", cx)
             .single_press()
-            .text("Sign out", |view, window, cx| {
+            .text(profile_texts::sign_out(), |view, window, cx| {
                 view.start(Job::SignOut, window, cx)
             })
     }
@@ -92,12 +95,12 @@ impl OrinAccountSection {
         let change = self
             .button("orin-account-change-password", cx)
             .emphasis(self.opens(Panel::ChangePassword, Emphasis::Normal))
-            .text("Change password", |view, _, cx| {
+            .text(texts::change_password(), |view, _, cx| {
                 view.open(Panel::ChangePassword, cx)
             });
         theme::column()
             .gap_3()
-            .child(title_row("Password", change))
+            .child(title_row(texts::password(), change))
             .children((self.panel == Panel::ChangePassword).then(|| self.password_panel(cx)))
     }
 
@@ -108,14 +111,14 @@ impl OrinAccountSection {
             .button("orin-account-sync-delete", cx)
             .emphasis(Emphasis::Destructive)
             .single_press()
-            .text("Delete synced preferences", |view, _, cx| {
+            .text(texts::delete_synced(), |view, _, cx| {
                 view.account
                     .update(cx, crate::orin_account::OrinAccount::delete_synced)
             });
         let delete = self
             .button("orin-account-delete", cx)
             .emphasis(self.opens(Panel::Delete, Emphasis::Destructive))
-            .text("Delete account…", |view, _, cx| {
+            .text(texts::delete_account_ask(), |view, _, cx| {
                 view.open(Panel::Delete, cx)
             });
         theme::column()
@@ -149,14 +152,6 @@ impl OrinAccountSection {
             closed
         }
     }
-}
-
-/// What the card says while the service can't be reached.
-fn unreachable(username: &str) -> String {
-    format!(
-        "Orin's account service can't be reached, so @{username} isn't checked. Orin works \
-         without it."
-    )
 }
 
 /// A row's name with `button` at its right end; the button goes under the name when the row is

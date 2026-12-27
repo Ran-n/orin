@@ -1,17 +1,20 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 19:08:23.860214
-//+ Revised: 	2026/11/26 20:06:55.752460
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 19:08:23.860214
++ Revised: 	2026/12/27 04:09:29.362131
+*/
 
 //! Work the background queue refused, as the Changes tab tells it: a count or diff that couldn't
 //! start, said in the panel, asked again, and taken back once it starts.
 
 use super::{
-    ChangesView,
+    ChangesView, DiffWords,
     tests::{agent, changed, view},
 };
-use crate::project_model::{GitAnswer, Saving};
+use crate::{
+    project_model::{GitAnswer, Saving},
+    sentence::Sentence,
+};
 use gpui::{Entity, TestAppContext};
 use orin_process::background::Workers;
 use orin_project::Project;
@@ -33,7 +36,7 @@ fn regression_a_refused_count_is_said_and_retried(cx: &mut TestAppContext) {
     let session = view.entity_id();
     view.update(cx, |view, cx| {
         view.set_agent(Some(agent(session, &["a.rs"])), cx);
-        let error = view.error.clone().unwrap_or_default();
+        let error = view.error.map(Sentence::text).unwrap_or_default();
         assert!(error.contains("Refresh the project"), "{error}");
     });
     shared.update(cx, |shared, _| {
@@ -159,7 +162,7 @@ fn regression_a_refused_diff_says_so_in_place_of_the_one_shown_without_a_banner(
     set_workers(&view, None, cx);
     view.update(cx, |view, cx| {
         view.read_diff(cx);
-        let error = view.error.clone().unwrap_or_default();
+        let error = view.error.map(Sentence::text).unwrap_or_default();
         assert!(error.contains("Choose the file again"), "{error}");
     });
     let shared = view.read_with(cx, |view, _| view.shared.clone());
@@ -211,7 +214,7 @@ fn regression_a_diff_or_count_that_fails_is_read_once_more(cx: &mut TestAppConte
     let failed = || orin_project::ProjectError::Git("Git could not finish.".into());
     view.update(cx, |view, cx| {
         read_again(view, cx);
-        view.show_diff(Some("a.rs".into()), String::new());
+        view.show_diff(Some("a.rs".into()), DiffWords::None, "");
         view.diff_loaded(Err(failed()), cx);
         assert!(read_again(view, cx), "the diff is asked for again");
         view.diff_loaded(Err(failed()), cx);

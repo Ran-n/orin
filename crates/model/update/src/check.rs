@@ -1,15 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 22:43:37.806031
-//+ Revised: 	2026/11/24 07:48:15.124543
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 22:43:37.806031
++ Revised: 	2026/12/27 03:49:34.703806
+*/
 
 //! Deciding, from the sources' answers, whether this copy of Orin has an update.
 
 use super::{
+    error::NetworkFault,
     release::{Asset, Release, UpdateError},
     source::ReleaseSource,
     target::{asset_name, checksum_name, signature_name},
+    texts::check as texts,
 };
 use semver::Version;
 
@@ -31,26 +33,18 @@ pub enum UpdateStatus {
     /// A newer release the user chose to skip; it stays quiet until a newer one appears.
     Skipped(Version),
     /// Every source failed, with each one's reason, in the order they were asked.
-    Failed(Vec<(&'static str, String)>),
+    Failed(Vec<(&'static str, UpdateError)>),
 }
 
 impl UpdateStatus {
     /// The Settings status line; `checked` is the local time of the check, like `14:02`.
     pub fn message(&self, checked: &str) -> String {
         match self {
-            Self::SourceBuild => {
-                "This copy was built from source. Update it with git pull and a new build.".into()
-            }
-            Self::UpToDate => format!("Orin is up to date (checked {checked})."),
-            Self::Available { release, .. } => {
-                format!("Orin {} is available (checked {checked}).", release.version)
-            }
-            Self::NoBuild(version) => {
-                format!("Orin {version} is out, but has no build for this system yet.")
-            }
-            Self::Skipped(version) => {
-                format!("Orin {version} is available; you chose to skip it (checked {checked}).")
-            }
+            Self::SourceBuild => texts::source_build().into(),
+            Self::UpToDate => texts::up_to_date(checked),
+            Self::Available { release, .. } => texts::available(&release.version, checked),
+            Self::NoBuild(version) => texts::no_build(version),
+            Self::Skipped(version) => texts::skipped(version, checked),
             Self::Failed(reasons) => failure_message(reasons),
         }
     }
@@ -114,7 +108,7 @@ pub fn check(
 fn newest_release(
     sources: &[Box<dyn ReleaseSource + Send + Sync>],
     current: &Version,
-) -> Result<Option<Release>, Vec<(&'static str, String)>> {
+) -> Result<Option<Release>, Vec<(&'static str, UpdateError)>> {
     let mut failures = Vec::new();
     let mut newest: Option<Release> = None;
     let mut answered = false;
@@ -129,7 +123,7 @@ fn newest_release(
             }
             Err(error) => {
                 tracing::debug!(target: "orin::update", source = source.name(), %error, "release source failed");
-                failures.push((source.name(), error.to_string()));
+                failures.push((source.name(), error));
             }
         }
     }
@@ -145,13 +139,13 @@ fn newer_of(held: Option<Release>, candidate: Release) -> Option<Release> {
 }
 
 /// The Settings text for every source's reason the check failed.
-fn failure_message(reasons: &[(&'static str, String)]) -> String {
+fn failure_message(reasons: &[(&'static str, UpdateError)]) -> String {
     let joined = reasons
         .iter()
-        .map(|(source, reason)| format!("{source}: {reason}"))
+        .map(|(source, reason)| format!("{source}: {}", reason.sentence()))
         .collect::<Vec<_>>()
         .join("; ");
-    format!("Couldn't check for updates: {joined}.")
+    texts::failed(joined)
 }
 
 /// Every source's answer, in the order of `sources`, asked at the same time so a slow or
@@ -167,9 +161,7 @@ fn ask_all(sources: &[Box<dyn ReleaseSource + Send + Sync>]) -> Vec<Result<Relea
             .map(|answer| {
                 answer.join().unwrap_or_else(|_| {
                     tracing::error!(target: "orin::update", "A release source panicked");
-                    Err(UpdateError::Network(
-                        "the check stopped unexpectedly".into(),
-                    ))
+                    Err(UpdateError::Network(NetworkFault::Stopped))
                 })
             })
             .collect()

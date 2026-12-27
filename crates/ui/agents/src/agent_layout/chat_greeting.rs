@@ -1,18 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 06:12:53.103205
-+ Revised: 	2026/12/02 16:35:26.858059
++ Revised: 	2026/12/27 04:03:54.623244
 */
 
 //! What an empty chat shows before anything is said: Orin's mascot, "Ask Orin anything", and a
 //! line on where it works and that it asks before changing a file. A project's conversation says
 //! to give the agent a task instead.
 
-use crate::{agent_view::AgentView, assets, theme};
+use crate::{agent_view::AgentView, assets, texts::conversation as texts, theme};
 use gpui::{Div, FontWeight, div, img, prelude::*, px, rgb};
 
-const ASK: &str = "Ask Orin anything";
-const NOTE: &str = "This chat belongs to no project. Orin works in a scratch folder of its own and asks before it changes any file.";
 const MASCOT_SIZE: f32 = 48.0;
 /// The space above the greeting, so it sits in the upper third of the window, not in its corner.
 const GREETING_TOP: f32 = 96.0;
@@ -38,14 +36,14 @@ impl AgentView {
             .text_size(theme::scaled(theme::HEADING_TEXT))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(colors.text))
-            .child(ASK);
+            .child(texts::ask_anything());
         let note = div()
             .max_w(theme::scaled(NOTE_WIDTH))
             .text_center()
             .whitespace_normal()
             .text_size(theme::scaled(theme::SMALL_TEXT))
             .text_color(rgb(colors.muted))
-            .child(NOTE);
+            .child(texts::about_chat());
         theme::column()
             .w_full()
             .items_center()

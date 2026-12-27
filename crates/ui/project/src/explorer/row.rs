@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:42.294768
-//+ Revised: 	2026/11/26 15:30:45.253601
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:42.294768
++ Revised: 	2026/12/27 04:09:31.284159
+*/
 
 //! One row of the project tree: a file or folder, with its Git change, or a note in their place.
 //!
@@ -120,7 +120,7 @@ impl Explorer {
                 self.tree_row(TreeEntry { entry, depth, git }, cursor, cx)
             }
             Some(TreeRow::Note(text)) => empty_hint(text),
-            Some(TreeRow::EntryNote(text, depth)) => entry_note(text, *depth),
+            Some(TreeRow::EntryNote(text, depth)) => entry_note(text.text(), *depth),
             None => gpui::Empty.into_any_element(),
         }
     }

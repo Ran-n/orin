@@ -1,15 +1,19 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 04:04:11.199629
++ Revised: 	2026/12/27 04:04:11.199629
+*/
+
 //! The chip above the draft that shows what goes with the next message besides its text: the
 //! open file's icon and name, "lines 5–10" when lines are selected, and an × that leaves it out of
 //! that message. A selection too long to send is said beside it.
 
 use crate::{
-    agent_view::{
-        AgentView,
-        context::{SentContext, TOO_LONG},
-    },
+    agent_view::{AgentView, context::SentContext},
     assets::Icon,
     controls::{Availability, ControlSpec, hint, icon, measured},
     file_icons::file_icon,
+    texts::message_box as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, rgb};
@@ -24,7 +28,7 @@ impl AgentView {
         let colors = theme::colors();
         let name = short_name(&context);
         let remove = ControlSpec::new("context-chip-remove", &self.controls, cx)
-            .tooltip(format!("Don't send {name} with this message"))
+            .tooltip(texts::leave_out(name))
             .icon(Icon::Close, |view, _, cx| view.leave_out_open_document(cx));
         let chip = theme::row()
             .flex_shrink_0()
@@ -77,7 +81,7 @@ fn short_name(context: &SentContext) -> &str {
 /// What the box says when only the selection's line numbers go.
 fn too_long_note(context: &SentContext) -> Option<Div> {
     context.too_long().then(|| {
-        theme::clipped(TOO_LONG)
+        theme::clipped(texts::selection_too_long())
             .text_size(theme::scaled(theme::TINY_TEXT))
             .text_color(rgb(theme::colors().muted))
     })

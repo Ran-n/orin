@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/15 23:51:56.038204
-+ Revised: 	2026/12/23 17:25:55.096050
++ Revised: 	2026/12/27 04:09:31.857211
 */
 
 //! Apply the results of opening and closing the project folder.
@@ -12,21 +12,20 @@ use crate::{
     events::ProjectLoad,
     shared::{SharedAccess, WATCH_DROP_THREAD},
     terminal_panel::TerminalPanel,
-    workspace::{CLEANUP_FAILED, Workspace},
+    texts::projects as texts,
+    workspace::Workspace,
 };
 use gpui::Context;
 use orin_project::{Entry, Project, ProjectError, ProjectWatch};
 use orin_settings::Page;
 use std::path::PathBuf;
 
-const SWITCH_REFUSED: &str = "Save or reload the edited file, then open the other folder again.";
-
 impl Workspace {
     pub(super) fn project_closed(&mut self, result: std::io::Result<()>, cx: &mut Context<Self>) {
         self.set_loading(LoadState::Ready, cx);
         if let Err(error) = result {
             tracing::error!(%error, "Project cleanup failed");
-            self.fail(CLEANUP_FAILED, cx);
+            self.fail(texts::cleanup_failed(), cx);
         }
     }
 
@@ -55,7 +54,7 @@ impl Workspace {
             Ok((_, _, watch)) if self.editor_busy(cx) => {
                 tracing::warn!(target: "orin::project", "Project switch refused: the open file has unsaved edits");
                 self.drop_watch(watch, cx);
-                self.fail(SWITCH_REFUSED, cx);
+                self.fail(texts::switch_refused(), cx);
             }
             Ok(loaded) => self.switch_project(loaded, cx),
             Err(error) => self.project_failed(error, cx),

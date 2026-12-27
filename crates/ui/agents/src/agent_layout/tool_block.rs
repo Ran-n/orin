@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 16:03:24.799411
-+ Revised: 	2026/12/02 16:35:27.169141
++ Revised: 	2026/12/27 04:03:56.680804
 */
 
 //! What a tool call took and gave back, under its line: an IN row with the command or input and
@@ -13,12 +13,15 @@ use crate::{
     agent_details::tool_text::{Fold, Hidden, collapse, relative_to, tool_input, tool_output},
     agent_view::AgentView,
     controls::{Availability, measured},
+    texts::tools as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, rgb};
 use orin_agents::ToolCall;
 
-const LABEL_WIDTH: f32 = 40.0;
+/// The room a label's column gives each letter of the longer label, and the space around it.
+const LABEL_LETTER: f32 = 8.0;
+const LABEL_PADDING: f32 = 16.0;
 
 /// The status as a colour: done, failed, running, or (faint) waiting or left unfinished.
 pub(super) fn status_color(status: &str) -> u32 {
@@ -42,10 +45,16 @@ fn labelled(label: &'static str, text: String) -> Div {
         .child(text_cell(text))
 }
 
+/// The labels' column, as wide for both rows so their texts line up.
+fn label_width() -> f32 {
+    let longest = [Label::In, Label::Out].map(|label| label.word().chars().count());
+    longest[0].max(longest[1]) as f32 * LABEL_LETTER + LABEL_PADDING
+}
+
 fn label_cell(label: &'static str) -> Div {
     div()
         .flex_shrink_0()
-        .w(theme::scaled(LABEL_WIDTH))
+        .w(theme::scaled(label_width()))
         .whitespace_nowrap()
         .px_2()
         .py_1()
@@ -137,8 +146,8 @@ enum Label {
 impl Label {
     fn word(self) -> &'static str {
         match self {
-            Self::In => "IN",
-            Self::Out => "OUT",
+            Self::In => texts::input(),
+            Self::Out => texts::output(),
         }
     }
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/27 02:22:18.677552
++ Revised: 	2026/12/27 04:18:10.386519
 -->
 
 
@@ -31,6 +31,7 @@ Architecture decision records (ADRs) for Orin. **Accepted** decisions are bindin
 | [015](#adr-015-orin-is-the-agent-the-clis-are-engines) | Orin is the one agent; the CLIs are engines behind its model picker | Accepted: built |
 | [016](#adr-016-chats-outside-a-project-get-their-own-window) | Chats outside a project, each in a window of its own | Accepted: built |
 | [017](#adr-017-several-projects-open-one-shown) | Several projects open with their agents running, one shown at a time | Accepted: built |
+| [018](#adr-018-english-and-galician-written-side-by-side) | English and Galician, written side by side in code | Accepted: built |
 
 ## ADR-001: Rust + GPUI Desktop Application
 
@@ -821,6 +822,46 @@ in nine projects still needed nine terminal windows, which is what Orin is meant
 - A quit stops every project's sessions and shells, and saves each project's history with its open sessions.
 - Many agents can run at once; each is its own CLI process, and their memory is the user's to spend.
 
+## ADR-018: English and Galician, Written Side by Side
+
+**Status:** Accepted: built · **Date:** 2026-12-27
+
+### Context
+
+Orin was in English only. Breren's apps ship in Galician and English, and the owner wants the language changed the same
+way in all of them: a button with a flag that opens a list of languages, each with its flag and its name in its own
+language.
+
+### Decision
+
+- **Every text has its languages side by side in code.** `orin_i18n::texts!` takes the English and the Galician of a text
+  together and makes a function of it, so a missing translation doesn't compile, and a test compares the placeholders. The
+  texts live in the crate that shows them (`src/texts/`), beside the code they belong to.
+- **The language in use is process-wide, like the theme,** and each text is looked up when it is drawn. A change
+  therefore shows at once in every window, with nothing to restart.
+- **The system's language until one is chosen,** English when Orin doesn't have it. "System" is not in the list: after a
+  choice there is nothing left to follow.
+- **The choice stays on the device** and never syncs with the Orin account: two computers may be set in two languages.
+- **The list is only in Settings › Appearance.** Apps that open on a sign-in also put it in the window's corner, for
+  whoever can't get in; Orin opens without one.
+- **Some things stay in English:** the log, `--help`, what is sent to an agent or matched in a program's output, and what
+  agents and other programs write themselves. A log is read by whoever fixes the fault, and an agent's prompt isn't a
+  text for the user.
+- **The flags are drawings Orin carries** (`assets/flags/`), because Windows has no flag emoji.
+
+### Alternatives Not Taken
+
+- **Files of keys (Fluent, gettext):** a missing or misspelt key shows only when that text is drawn, and each text is far
+  from the code that uses it. They pay off when translators work outside the code, which nobody does here.
+
+### Consequences
+
+- A new text is written in both languages from the start. A third language is one more column, which the compiler asks
+  for in every text.
+- A text kept in a field stays in the language it was made in, so state keeps what happened, not its sentence.
+  A few errors that come from a chain of causes are still kept as their sentence: the error banner, and why a conversation
+  stayed on its model, which the log then has in the language in use.
+
 ## Implementation Status of Open Areas
 
 The first implementation settled several areas in code. They can still be revisited; the remaining items are open.
@@ -835,4 +876,4 @@ The first implementation settled several areas in code. They can still be revisi
 | 6 | Privacy and connectivity | No telemetry; network use is `npx` fetching a missing adapter, and an update check against GitHub and GitLab at each start and each hour, which you can turn off in Settings › Updates; neither sends any personal data. Only after the user signs in to the optional Orin account, requests to `api.orin.breren.com`, including the synced preferences ([ADR-013](#adr-013-an-optional-orin-account), [ADR-014](#adr-014-preferences-follow-the-account)) | A written privacy policy for releases |
 | 7 | Platform support | Verified on Windows; CI builds and tests Windows, Linux, and macOS | Minimum OS versions, CPU architectures, graphics requirements |
 | 8 | Performance | Budgets on the Windows release build, checked by `crates/app/orin/tests/rendered/resources/` before each release (`docs/development.md`, Tests and Releases): idle CPU within 0.5% of one core of an empty GPUI window (0.83% against 0.92%), idle private bytes under 140 MiB (112.0 MiB), start-up under 0.93 s (0.62 s), opening a 1,000-line Rust file under 0.032 s (0.021 s), one agent streaming 2,000 lines under 15% of one core (11.6%) and 50 MiB of growth (7.3 MiB), and resizing beside a long Markdown preview within 1.5× the CPU of one that just fills the screen (1.0×); medians measured 2026-11-26. Signed in to the Orin account (against the stand-in, after its start-up check) the same idle limits hold: idle private bytes 113.0 MiB (112.7 MiB signed out in the same session) and idle CPU 0.31% to 1.25% of one core against limits of 1.44% to 1.65% over three runs; measured 2026-11-30. The conversation is a virtual list, re-parses only a streaming reply's last blocks and redraws at most 20 times a second | Several agents streaming at once; Linux and macOS; a single paragraph thousands of lines long still costs about 17% while it streams |
-| 9 | UI and distribution | English only; four themes; native rendered UI tests on Windows, Linux and macOS, each with its own images; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Other locales and themes, operating-system code signing, and rollback |
+| 9 | UI and distribution | English and Galician ([ADR-018](#adr-018-english-and-galician-written-side-by-side)); four themes; native rendered UI tests on Windows, Linux and macOS, each with its own images; a Windows installer (Linux and macOS ones are built, not yet proven by a tag build) and portable release binaries with BLAKE3 checksums, release-key signatures and in-app updates ([ADR-009](#adr-009-self-updating-portable-binaries)) | Other themes, operating-system code signing, and rollback |

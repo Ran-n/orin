@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 10:40:00.000000
-+ Revised: 	2026/12/02 16:35:32.013540
++ Revised: 	2026/12/27 04:09:32.230174
 */
 
 //! Mission control's tab strip: the All agents tab, one tab per open agent, and + New agent.
@@ -23,6 +23,7 @@ use crate::{
     menus::{Menu, MenuPress},
     shared::SharedAccess,
     shell_data::RenameSpot,
+    texts::tabs as texts,
     theme,
     workspace::Workspace,
 };
@@ -35,7 +36,7 @@ const ALL_AGENTS_ID: &str = "mission-tab-all";
 
 /// What the All agents tab says: every agent, as a live tile.
 fn all_agents_tooltip(cx: &App) -> String {
-    keymap::with_keys("Every agent as a live tile", "show_all_agents", cx)
+    keymap::with_keys(texts::all_agents_hint(), "show_all_agents", cx)
 }
 
 impl Workspace {
@@ -79,8 +80,8 @@ impl Workspace {
         ControlSpec::new(MISSION_NEW_AGENT_ID, &self.controls, cx)
             .enabled(!self.closing(cx))
             .emphasis(Emphasis::Ghost)
-            .tooltip(keymap::with_keys("Start an agent", "new_agent", cx))
-            .icon_text(Icon::Plus, "New agent", |view, window, cx| {
+            .tooltip(keymap::with_keys(texts::start_an_agent(), "new_agent", cx))
+            .icon_text(Icon::Plus, texts::new_agent(), |view, window, cx| {
                 view.toggle_menu(
                     MenuPress::new(Menu::NewAgent, MISSION_NEW_AGENT_ID),
                     window,
@@ -96,7 +97,7 @@ impl Workspace {
             .flex_shrink_0()
             .pr_3()
             .tooltip(hint(all_agents_tooltip(cx)))
-            .child(tab_name(format!("All agents ({count})"), open))
+            .child(tab_name(texts::all_agents(count), open))
             .child(measured(ALL_AGENTS_ID, !self.closing(cx), &self.controls));
         press_row(tab, PLAIN_TAB_PADDING, cx, |view, _, cx| {
             view.show_all_agents(cx)
@@ -170,7 +171,7 @@ impl Workspace {
         ControlSpec::new(format!("close-mission-tab-{index}"), &self.controls, cx)
             .single_press()
             .enabled(!self.closing(cx))
-            .tooltip("Close the tab (the agent keeps running)")
+            .tooltip(texts::close_agent())
             .icon(Icon::Close, move |view, _, cx| {
                 cx.stop_propagation();
                 view.mission.tabs.retain(|open| *open != agent);

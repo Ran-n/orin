@@ -1,25 +1,23 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 22:27:51.044629
-//+ Revised: 	2026/11/25 19:51:06.223681
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 22:27:51.044629
++ Revised: 	2026/12/27 03:40:24.317301
+*/
 
 //! Applying an editing command from `orin-editor` as one undo step, and the auto-closing pairs
 //! typed characters go through in a file.
 
 use super::{CaretEnd, TextEditor, WrapSide};
+use crate::texts::editor as texts;
 use gpui::Context;
 use orin_editor::{EditorError, TextEdit, auto_close, step_over};
 use std::ops::Range;
 
-const TOO_LARGE: &str = "The edit could not be applied. Text must stay within the 1 MiB limit.";
-const OUT_OF_PLACE: &str = "The edit could not be applied where the text was selected. Select it again and repeat the edit.";
-
 /// What the person can do about a refused edit.
 fn refusal(error: &EditorError) -> &'static str {
     match error {
-        EditorError::TooLarge => TOO_LARGE,
-        EditorError::InvalidRange | EditorError::WrongDocument => OUT_OF_PLACE,
+        EditorError::TooLarge => texts::edit_too_large(),
+        EditorError::InvalidRange | EditorError::WrongDocument => texts::edit_out_of_place(),
     }
 }
 

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:28:21.583390
-//+ Revised: 	2026/11/26 20:30:36.976267
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:28:21.583390
++ Revised: 	2026/12/27 03:51:21.980583
+*/
 
 //! An open file or diff that can't be read: said once, and taken back when it can be.
 
@@ -82,7 +82,7 @@ fn regression_a_diff_that_cannot_be_read_is_said_once(cx: &mut TestAppContext) {
         .update(cx, |code, cx| code.diff_loaded(failed(), cx));
     assert_eq!(opened.banner(cx), None);
     opened.shared.update(cx, |shared, cx| {
-        let said = project_error_message(&ProjectError::Git(String::new()));
+        let said = project_error_message(&ProjectError::Git(String::new().into()));
         shared.fail(said, cx);
     });
     opened

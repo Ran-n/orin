@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:50.692294
-//+ Revised: 	2026/11/30 05:41:50.692294
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:50.692294
++ Revised: 	2026/12/27 04:04:02.168218
+*/
 
 //! The `@` mention menu at work: reading the project's files off the UI thread (once, then again
 //! after the folder changes or the setting does), which rows it shows, and what picking one does.
@@ -30,7 +30,7 @@ pub enum FileList {
     Finding,
     Found(Arc<Mentionable>),
     /// Why they couldn't be read, shown in the menu.
-    Failed(String),
+    Failed(Arc<ProjectError>),
 }
 
 /// What the mention menu keeps: the files, how they were read, and the menu's own choices.
@@ -61,7 +61,7 @@ impl Default for Mentions {
 /// What the open menu shows.
 pub enum MentionRows<'a> {
     Finding,
-    Failed(&'a str),
+    Failed(&'a ProjectError),
     Found {
         list: &'a Mentionable,
         rows: Vec<usize>,
@@ -200,7 +200,7 @@ impl AgentView {
             }
             Err(error) => {
                 tracing::warn!(target: "orin::agents", %error, "the project's files could not be listed for mentions");
-                FileList::Failed(error.to_string())
+                FileList::Failed(Arc::new(error))
             }
         };
         cx.notify();

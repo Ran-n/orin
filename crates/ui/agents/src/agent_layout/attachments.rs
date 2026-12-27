@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:33.333159
-+ Revised: 	2026/12/02 16:35:26.830088
++ Revised: 	2026/12/27 04:03:54.425018
 */
 
 //! Images in the message box and in sent messages: 48 px thumbnails with rounded corners, the
@@ -13,6 +13,7 @@ use crate::{
     agent_view::AgentView,
     assets::Icon,
     controls::{Availability, ControlSpec, hint, icon, measured},
+    texts::message_box as texts,
     theme,
 };
 use gpui::{
@@ -26,8 +27,6 @@ pub const THUMBNAIL: f32 = 48.0;
 /// The side of a sent image opened in the conversation.
 pub const OPENED: f32 = 320.0;
 const THUMBNAIL_RADIUS: f32 = 6.0;
-/// What an opened sent image whose file is gone says.
-const UNAVAILABLE: &str = "Image unavailable";
 
 impl AgentView {
     /// What goes with the draft in a row above its text, when anything does: the open file's chip,
@@ -61,7 +60,7 @@ impl AgentView {
         cx: &Context<Self>,
     ) -> AnyElement {
         let remove = ControlSpec::new(format!("attached-remove-{index}"), &self.controls, cx)
-            .tooltip(format!("Remove {}", image.name))
+            .tooltip(texts::remove_image(&image.name))
             .icon(Icon::Close, move |view, _, cx| {
                 view.remove_attached(index, cx)
             });
@@ -161,7 +160,7 @@ impl AgentView {
             return None;
         }
         let control = ControlSpec::new("agent-attach", &self.controls, cx)
-            .tooltip("Attach images (or paste, or drop them here)")
+            .tooltip(texts::attach_images())
             .icon(Icon::Paperclip, |view, _, cx| view.pick_images(cx));
         Some(control)
     }
@@ -181,7 +180,7 @@ impl AgentView {
 /// image is opened.
 fn unavailable(side: f32) -> AnyElement {
     let colors = theme::colors();
-    let words = (side > THUMBNAIL).then(|| div().child(UNAVAILABLE));
+    let words = (side > THUMBNAIL).then(|| div().child(texts::image_unavailable()));
     theme::column()
         .size_full()
         .items_center()

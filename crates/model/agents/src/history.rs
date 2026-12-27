@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:08:09.939742
-+ Revised: 	2026/12/25 11:47:00.015782
++ Revised: 	2026/12/27 03:43:36.495317
 */
 
 //! A project's past agent sessions, as Orin records them so one can be reopened later: one line
@@ -15,7 +15,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Provider, Reopen};
+use crate::{Provider, Reopen, Words, texts::history as texts};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -112,7 +112,7 @@ impl History {
             Ok(bytes) => parse_or_set_aside(&path, &bytes)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Stored::default(),
             Err(error) => {
-                return Err(error).with_context(|| "The session history could not be read");
+                return Err(error).context(Words::new(texts::unread));
             }
         };
         Ok(Self { path, stored })
@@ -188,18 +188,15 @@ impl History {
     /// Write the record atomically: a temporary file beside it, then renamed over it, so a crash
     /// mid-write leaves the old record whole.
     pub fn save(&self) -> Result<()> {
-        let parent = self
-            .path
-            .parent()
-            .context("The session history has no folder")?;
-        fs::create_dir_all(parent).context("The session history's folder could not be made")?;
+        let parent = self.path.parent().context(Words::new(texts::no_folder))?;
+        fs::create_dir_all(parent).context(Words::new(texts::folder_not_made))?;
         let bytes = serde_json::to_vec_pretty(&self.stored)?;
-        let mut temporary = tempfile::NamedTempFile::new_in(parent)
-            .context("The session history could not be written")?;
+        let mut temporary =
+            tempfile::NamedTempFile::new_in(parent).context(Words::new(texts::unwritten))?;
         temporary.write_all(&bytes)?;
         temporary.as_file().sync_all()?;
         orin_process::sharing::persist(temporary, &self.path)
-            .context("The session history could not be saved")?;
+            .context(Words::new(texts::unsaved))?;
         Ok(())
     }
 }
@@ -211,8 +208,7 @@ fn parse_or_set_aside(path: &Path, bytes: &[u8]) -> Result<Stored> {
         Err(error) => {
             let aside = path.with_extension(format!("json.{SET_ASIDE}"));
             tracing::warn!(target: TARGET, %error, file = %aside.display(), "damaged session history set aside; starting a fresh one");
-            fs::rename(path, &aside)
-                .context("The damaged session history could not be set aside")?;
+            fs::rename(path, &aside).context(Words::new(texts::not_set_aside))?;
             Ok(Stored::default())
         }
     }

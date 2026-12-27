@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.737455
-//+ Revised: 	2026/11/27 02:29:55.895329
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.737455
++ Revised: 	2026/12/27 04:09:39.494632
+*/
 
 //! Remembering the workspace: saving settings when they change, and recovering when that fails.
 
@@ -16,7 +16,9 @@ use crate::agent_list::AccountsSection;
 use crate::events::{Event, EventSender};
 use crate::placement::{self, Placement, Shown};
 use crate::project_model::Saving;
-use crate::shared::SharedAccess;
+use crate::sentence::Sentence;
+use crate::shared::{Refusal, SharedAccess};
+use crate::texts::saving as texts;
 use gpui::{Context, Window};
 use merge::session_over_stored;
 pub use notices::unread_at_start;
@@ -26,9 +28,6 @@ pub use retry::SaveRetry;
 use std::time::{Duration, Instant};
 pub use writer::SettingsWriter;
 use writer::send_save;
-
-/// What a save says when the workspace has no workers to write them.
-const NO_WORKERS: &str = "The workspace could not start its background work.";
 
 /// Changes are saved once they have been quiet this long, so a drag is one write.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(350);
@@ -157,14 +156,14 @@ impl Workspace {
         let (settings, writer) = (self.settings(cx).clone(), self.settings_writer());
         let sender = self.sender.clone();
         let job = move || send_save(&writer, generation, &settings, &sender);
-        let workers = self.shared.read(cx).workers.as_ref().ok_or(NO_WORKERS);
-        match workers.and_then(|workers| workers.submit(job)) {
+        let taken = self.shared.read(cx).try_submit(job);
+        match taken {
             Ok(()) => {
                 self.settings_saves.state = Saving::InFlight;
                 self.shared.as_mut(cx).dirty = None;
                 self.settings_saves.retry.accepted();
             }
-            Err(message) => self.refused_for_now(message, cx),
+            Err(refusal) => self.refused_for_now(refusal, cx),
         }
     }
 
@@ -181,21 +180,25 @@ impl Workspace {
 
     /// The queue refused the save: it is kept, tried again after a short wait, and named in the
     /// banner only once the refusal has lasted.
-    fn refused_for_now(&mut self, message: &'static str, cx: &mut Context<Self>) {
+    fn refused_for_now(&mut self, refusal: Refusal, cx: &mut Context<Self>) {
         let now = Instant::now();
+        let notice = match refusal {
+            Refusal::NoWorkers => Sentence(texts::no_workers),
+            Refusal::Busy | Refusal::Closing => refusal.sentence(),
+        };
         self.settings_saves.retry.refused(now);
         if self.settings_saves.retry.notice_due(now)
-            && self.settings_saves.retry.show_notice(message)
+            && self.settings_saves.retry.show_notice(notice)
         {
-            tracing::warn!(target: "orin::desktop", message, "Settings save still waiting for the workers");
-            self.fail(message, cx);
+            tracing::warn!(target: "orin::desktop", %refusal, "Settings save still waiting for the workers");
+            self.fail(notice, cx);
         }
     }
 
     /// A save reached the file: a busy notice this save was waiting under is no longer true.
     pub(crate) fn settings_written(&mut self, cx: &mut Context<Self>) {
-        if let Some(message) = self.settings_saves.retry.written() {
-            self.clear_error_saying(message, cx);
+        if let Some(notice) = self.settings_saves.retry.written() {
+            self.clear_error_saying(notice, cx);
         }
     }
 }
@@ -203,7 +206,7 @@ impl Workspace {
 /// Reads the settings file on a worker and hands the result back to the window.
 fn send_reread(store: &SettingsStore, sender: &EventSender) {
     let result = outcome("settings read", || reread(store))
-        .unwrap_or_else(|_| Err(notices::READ_PANICKED.into()));
+        .unwrap_or_else(|_| Err(texts::read_panicked().into()));
     if sender
         .send(Event::SettingsReread(Box::new(result)))
         .is_err()

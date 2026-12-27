@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 23:28:00.547956
-//+ Revised: 	2026/11/30 03:59:40.176846
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 23:28:00.547956
++ Revised: 	2026/12/27 04:09:24.739056
+*/
 
 //! The Orin account's state in the window: the sign-in's [`Flow`], the [`Profile`] (display name
 //! and picture), the thread their requests run on, and what the settings keep so the first frame
@@ -25,6 +25,7 @@ pub use thread::AccountThread;
 use crate::{
     events::EventSender,
     shared::{Shared, SharedAccess},
+    texts::card as texts,
 };
 use gpui::{App, Context, Entity, Subscription, Task};
 use orin_account::{
@@ -127,7 +128,7 @@ impl OrinAccount {
             .is_some_and(|thread| thread.send(generation, job));
         if !sent {
             self.flow.cancel();
-            self.fail(NO_THREAD, cx);
+            self.fail(texts::no_thread(), cx);
         }
         cx.notify();
         sent
@@ -207,5 +208,3 @@ impl OrinAccount {
         self.thread.as_ref()
     }
 }
-
-const NO_THREAD: &str = "Orin couldn't start its account requests. Try again.";

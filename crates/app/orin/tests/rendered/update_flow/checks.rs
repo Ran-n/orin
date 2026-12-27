@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:50.508494
-//+ Revised: 	2026/11/26 10:09:43.272281
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:50.508494
++ Revised: 	2026/12/27 03:58:21.557608
+*/
 
 //! Checking for updates: the banner, Settings › Updates, and a check that hangs.
 
@@ -25,7 +25,7 @@ fn updates_page(server: &FixtureServer) -> Result<(AppDriver, Value)> {
 }
 
 /// As [`updates_page`], once Check now has brought the offer.
-fn offered_update(server: &FixtureServer) -> Result<(AppDriver, Value)> {
+pub fn offered_update(server: &FixtureServer) -> Result<(AppDriver, Value)> {
     let (mut app, _) = updates_page(server)?;
     app.updates().check_now()?;
     let state = app.updates().wait_for_offer(&next_version())?;

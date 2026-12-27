@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:35:23.444418
-//+ Revised: 	2026/11/29 18:34:13.249640
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:35:23.444418
++ Revised: 	2026/12/27 03:43:36.841826
+*/
 
 //! The approvals an agent asks for: which it may ask, what it offers, and the answer sent back.
 
@@ -13,7 +13,10 @@ use std::collections::HashSet;
 use super::{
     AgentSnapshot, AgentStatus, PendingPermission, PermissionOption,
     limits::{id_fits, label},
-    protocol, updates,
+    protocol,
+    texts::{conversation, requests},
+    updates,
+    words::Words,
 };
 
 /// Limits on what an adapter may ask at once, so a faulty one can't grow the UI without bound.
@@ -22,7 +25,6 @@ const MAX_PERMISSION_OPTIONS: usize = 64;
 
 /// The kinds of answer ACP lets an agent offer.
 const OPTION_KINDS: [&str; 4] = ["allow_once", "allow_always", "reject_once", "reject_always"];
-const DEFAULT_TITLE: &str = "Agent operation requires permission";
 
 pub(super) fn receive(state: &mut AgentSnapshot, id: &Value, params: &Value) -> Result<()> {
     let request_id = admit(state, id, params)?;
@@ -60,7 +62,7 @@ fn title(state: &AgentSnapshot, tool: &Value, tool_call_id: &str) -> String {
         .as_str()
         .map(label)
         .or_else(announced)
-        .unwrap_or_else(|| DEFAULT_TITLE.to_owned())
+        .unwrap_or_else(|| conversation::permission_title().to_owned())
 }
 
 /// Whether the session can take this request now; its id as text when it can.
@@ -168,7 +170,7 @@ fn pending_index(state: &AgentSnapshot, request_id: &str) -> Result<usize> {
         .pending_permissions
         .iter()
         .position(|request| request.request_id == request_id)
-        .context("This permission request is no longer pending.")
+        .context(Words::new(requests::permission_request_gone))
 }
 
 pub(super) fn ensure_offered(request: &PendingPermission, option: &str) -> Result<()> {
@@ -177,7 +179,7 @@ pub(super) fn ensure_offered(request: &PendingPermission, option: &str) -> Resul
             .options
             .iter()
             .any(|candidate| candidate.option_id == option),
-        "This permission option was not offered by the agent."
+        Words::new(requests::permission_not_offered)
     );
     Ok(())
 }

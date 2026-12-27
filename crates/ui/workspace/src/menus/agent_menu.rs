@@ -1,21 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 13:47:18.859737
-+ Revised: 	2026/12/02 16:35:32.432810
++ Revised: 	2026/12/27 04:09:34.249359
 */
 
 //! The menu of + New agent: Orin, the one agent, a chat with Orin in its own window, then the
 //! way to set up the engines it runs on.
 
 use super::entry::{Entry, Item};
-use crate::{agent_list::ORIN, shared::SharedAccess, workspace::Workspace};
+use crate::{agent_list::ORIN, shared::SharedAccess, texts::menus as texts, workspace::Workspace};
 use gpui::App;
 use orin_settings::SettingsSection;
 
 pub(crate) const NEW_ORIN_ID: &str = "new-agent-orin";
 pub(crate) const NEW_CHAT_ID: &str = "new-agent-chat";
-/// The entry that starts a chat, in + New agent and the account menu.
-pub(crate) const NEW_CHAT: &str = "New chat";
 
 impl Workspace {
     pub(super) fn new_agent_entries(&self, cx: &App) -> Vec<Entry> {
@@ -41,16 +39,18 @@ impl Workspace {
     /// reason when it can't.
     pub(super) fn new_chat_item(&self, id: &'static str, cx: &App) -> Item {
         let block = self.agent_list.read(cx).chat_block(cx);
-        Item::new(id, NEW_CHAT, |view, _, cx| view.new_chat(cx))
+        Item::new(id, texts::new_chat(), |view, _, cx| view.new_chat(cx))
             .enabled(block.is_none())
             .tooltip(block)
     }
 
     /// Opens the Accounts settings, where agents are set up.
     fn setup_item(&self, cx: &App) -> Item {
-        Item::new("new-agent-setup", "Set up agents…", |view, window, cx| {
-            view.open_settings(SettingsSection::Accounts, window, cx)
-        })
+        Item::new(
+            "new-agent-setup",
+            texts::set_up_agents(),
+            |view, window, cx| view.open_settings(SettingsSection::Accounts, window, cx),
+        )
         .enabled(!self.closing(cx))
     }
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 00:11:24.066755
-//+ Revised: 	2026/11/29 03:45:41.216904
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 00:11:24.066755
++ Revised: 	2026/12/27 04:04:02.259222
+*/
 
 //! The message queue as a component: Enter queues while the agent works, Send keeps its place,
 //! Edit and Remove act on one message, and nothing is lost when sending is refused or the session
@@ -13,7 +13,8 @@ use super::{
     component_tests::{conversation, show, snapshot},
     queue::MAX_QUEUED,
 };
-use crate::agent_layout::queued::{NOT_SENT, PAUSED, QUEUE_MAX_HEIGHT, queue_note};
+use crate::agent_layout::queued::{QUEUE_MAX_HEIGHT, queue_note};
+use crate::texts::message_box as texts;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use orin_agents::AgentStatus;
 use orin_editor::EditorBuffer;
@@ -109,7 +110,10 @@ fn component_a_refused_queued_send_stays_first_and_pauses(cx: &mut TestAppContex
     view.read_with(cx, |view, _| {
         assert!(view.queue.is_paused());
         assert!(view.error.is_some(), "the refusal is shown");
-        assert_eq!(queue_note(view.snapshot.status, &view.queue), Some(PAUSED));
+        assert_eq!(
+            queue_note(view.snapshot.status, &view.queue),
+            Some(texts::queue_paused())
+        );
     });
     assert_eq!(queued(&view, cx), ["first", "second"]);
 }
@@ -146,7 +150,7 @@ fn component_an_ended_session_keeps_the_queue_with_its_note(cx: &mut TestAppCont
         assert!(view.has_draft(cx), "closing would lose the queued message");
         assert_eq!(
             queue_note(view.snapshot.status, &view.queue),
-            Some(NOT_SENT)
+            Some(texts::not_sent())
         );
     });
 }
@@ -162,7 +166,7 @@ fn component_a_full_queue_refuses_with_its_reason(cx: &mut TestAppContext) {
     assert_eq!(queued(&view, cx).len(), MAX_QUEUED);
     assert_eq!(draft(&view, cx), "one too many", "kept in the box");
     view.read_with(cx, |view, _| {
-        assert_eq!(view.error.as_deref(), Some(super::QUEUE_FULL));
+        assert_eq!(view.error.as_deref(), Some(texts::queue_full()));
         assert!(!view.controls.borrow()["agent-send"].enabled);
     });
 }

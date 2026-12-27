@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:39.811744
-+ Revised: 	2026/12/02 16:35:27.567367
++ Revised: 	2026/12/27 04:03:58.740830
 */
 
 //! The selected session's model, effort and mode, as drop-down chips on the bottom row of the
@@ -17,6 +17,7 @@ use crate::{
     controls::{ControlSpec, Controls, Emphasis},
     shared::{Shared, SharedAccess},
     shell_data::Menu,
+    texts::{conversation, launch},
     theme,
 };
 use gpui::{AnyElement, App, Context, Entity, WeakEntity, Window, div, prelude::*};
@@ -176,12 +177,12 @@ fn option_menu(session: usize, option: &ConfigOption) -> Menu {
 fn chip_tooltip(chip: &Chip) -> String {
     let option = chip.option;
     if let Some(target) = chip.switching {
-        return format!("Switching to {}", target.label());
+        return conversation::switching_to(target.label());
     }
     match chip.changes {
-        _ if chip.changes.opens(option) => format!("Choose the {}", option.name.to_lowercase()),
-        Changes::Over => "This session has ended".to_owned(),
-        _ => format!("{} can change once the agent is ready", option.name),
+        _ if chip.changes.opens(option) => launch::choose(option.shown_name().to_lowercase()),
+        Changes::Over => launch::session_over().to_owned(),
+        _ => launch::change_once_ready(option.shown_name()),
     }
 }
 

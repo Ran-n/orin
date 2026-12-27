@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:01.431422
-+ Revised: 	2026/12/02 16:35:26.779556
++ Revised: 	2026/12/27 04:09:28.085896
 */
 
 //! While a request runs: what it is doing, and Cancel (or Esc).
@@ -12,19 +12,21 @@ use crate::{
     controls::{ControlSpec, icon},
     orin_account::OrinAccount,
     shared::SharedAccess,
+    texts::card as texts,
     theme,
 };
 use gpui::{AnyElement, Context, prelude::*};
 use orin_account::Call;
+use orin_i18n::common;
 
 impl OrinAccountSection {
     pub(super) fn working(&self, call: Call, cx: &Context<Self>) -> AnyElement {
         let colors = theme::colors();
         let cancel = ControlSpec::new("orin-account-cancel", &self.controls, cx)
-            .tooltip("Stop waiting for the account service (Esc)")
+            .tooltip(texts::stop_waiting())
             .single_press()
             .enabled(!self.closing(cx))
-            .text("Cancel", |view, _, cx| {
+            .text(common::cancel(), |view, _, cx| {
                 view.account.update(cx, OrinAccount::cancel)
             });
         theme::column()
@@ -43,14 +45,14 @@ impl OrinAccountSection {
 /// What the card says while `call` runs.
 pub fn doing(call: Call) -> &'static str {
     match call {
-        Call::Register => "Creating the account…",
-        Call::SignIn => "Signing in…",
-        Call::Recover => "Recovering the account…",
-        Call::SignOut => "Signing out…",
-        Call::SignOutOthers => "Signing out the other devices…",
-        Call::Sessions => "Listing the signed-in devices…",
-        Call::ChangePassword => "Changing the password…",
-        Call::DeleteAccount => "Deleting the account…",
-        Call::Check => "Checking the sign-in…",
+        Call::Register => texts::creating(),
+        Call::SignIn => texts::signing_in(),
+        Call::Recover => texts::recovering(),
+        Call::SignOut => texts::signing_out(),
+        Call::SignOutOthers => texts::signing_out_others(),
+        Call::Sessions => texts::listing_devices(),
+        Call::ChangePassword => texts::changing_password(),
+        Call::DeleteAccount => texts::deleting(),
+        Call::Check => texts::checking(),
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.968157
-+ Revised: 	2026/12/02 16:35:20.968157
++ Revised: 	2026/12/27 04:09:30.532106
 */
 
 //! Resolve with agent above the Changes list: drawn while any project file is in conflict, it
@@ -10,7 +10,7 @@
 //! Doesn't own: the sending (`orin-ui-workspace` `layout/conflict_resolve.rs`).
 
 use super::{ChangesEvent, ChangesView};
-use crate::{controls::ControlSpec, shared::SharedAccess};
+use crate::{controls::ControlSpec, shared::SharedAccess, texts::changes as texts};
 use gpui::{AnyElement, Context};
 use orin_project::FileStatus;
 
@@ -25,8 +25,8 @@ impl ChangesView {
         conflicts.then(|| {
             ControlSpec::new("changes-resolve-conflicts", &self.controls, cx)
                 .enabled(!self.closing(cx))
-                .tooltip("Ask the agent to resolve the merge conflicts")
-                .text("Resolve with agent", |_, _, cx| {
+                .tooltip(texts::resolve_help())
+                .text(texts::resolve(), |_, _, cx| {
                     cx.emit(ChangesEvent::ResolveConflicts)
                 })
         })

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 13:03:44.309190
-//+ Revised: 	2026/11/24 07:48:16.678877
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 13:03:44.309190
++ Revised: 	2026/12/27 03:49:34.807206
+*/
 
 //! Downloads that succeed or stop early: the bytes, the size and time limits, cancel, and the
 //! cleanup of a file that doesn't finish.
@@ -88,7 +88,7 @@ fn unit_a_download_slower_than_the_limit_is_abandoned_and_cleaned() {
     let dir = tempfile::tempdir().unwrap();
     let result = fetch_within(&server, dir.path(), Duration::from_millis(1));
     assert!(
-        matches!(&result, Err(UpdateError::Network(reason)) if reason.contains("took longer")),
+        matches!(&result, Err(UpdateError::Network(reason)) if reason.to_string().contains("took longer")),
         "{result:?}"
     );
     assert_eq!(files_in(dir.path()), 0);
@@ -152,7 +152,7 @@ fn regression_a_server_that_stops_sending_is_reported_as_timed_out() {
     let result = fetch(&server, dir.path(), &Cancel::default(), |_, _| {});
     assert_eq!(
         result.unwrap_err(),
-        UpdateError::Network("the request timed out".into())
+        UpdateError::Network(crate::error::NetworkFault::TimedOut)
     );
     assert_eq!(files_in(dir.path()), 0);
 }

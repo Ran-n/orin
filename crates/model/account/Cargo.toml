@@ -13,6 +13,7 @@ repository.workspace = true
 test-support = []
 
 [dependencies]
+orin-i18n.workspace = true
 color_quant.workspace = true
 directories.workspace = true
 image.workspace = true

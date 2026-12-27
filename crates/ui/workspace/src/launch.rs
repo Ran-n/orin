@@ -1,11 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:42.701798
-+ Revised: 	2026/12/27 02:22:18.458867
++ Revised: 	2026/12/27 04:09:31.911195
 */
 
 //! Starting the application: settings, the shortcuts (defaults with the user's changes), and
 //! the one window.
+
+mod failure;
+
+pub use failure::StartFailure;
 
 use super::{
     assets, keymap, providers, test_window,
@@ -17,6 +21,7 @@ use super::{
 use crate::{options::LaunchOptions, placement::Placement};
 use gpui::{App, AppContext, Application};
 use orin_agents::ModelCache;
+use orin_i18n::Language;
 use orin_process::{
     ended::{Waited, wait_for_end},
     launch::{Discovery, tool_path},
@@ -30,13 +35,8 @@ use std::{
 const TITLE: &str = "Orin";
 /// How long the Orin this one replaces is waited for: a quit takes at most 5 seconds.
 const REPLACED_LIMIT: Duration = Duration::from_secs(6);
-const NO_CONFIG_FOLDER: &str =
-    "Orin could not locate your configuration folder. Use --settings FILE.";
-const SETTINGS_UNREADABLE: &str = "Reading the settings file failed. It is kept as it is; changes will not be saved until it can be read.";
-const NO_WINDOW: &str =
-    "Orin could not open its window. Check your graphics driver and display session.";
 
-pub fn run(options: LaunchOptions) -> Result<(), String> {
+pub fn run(options: LaunchOptions) -> Result<(), StartFailure> {
     let startup = prepare(options)?;
     let failure = Arc::new(Mutex::new(None));
     run_application(startup, failure.clone());
@@ -48,11 +48,15 @@ pub fn run(options: LaunchOptions) -> Result<(), String> {
 }
 
 /// Everything resolved before GPUI starts: settings, the tools and the agents found on them.
-fn prepare(options: LaunchOptions) -> Result<Startup, String> {
+fn prepare(options: LaunchOptions) -> Result<Startup, StartFailure> {
     // From the first moment: the window then stops and saves as soon as it is there.
     #[cfg(unix)]
     if let Err(error) = orin_process::quit_signal::watch() {
         tracing::error!(target: "orin::exit", %error, "Signals to quit are not watched");
+    }
+    // Until the settings say otherwise. A test's run stays in English, whatever its computer speaks.
+    if !options.test_driver {
+        orin_i18n::set_current(Language::of_system());
     }
     if let Some(replaced) = options.after {
         wait_for_replaced(replaced);
@@ -60,6 +64,9 @@ fn prepare(options: LaunchOptions) -> Result<Startup, String> {
     let store = settings_store(&options)?;
     let loaded = load_settings(&store);
     let settings = loaded.settings;
+    if let Some(chosen) = settings.language {
+        orin_i18n::set_current(chosen);
+    }
     let models = load_model_cache(&store);
     update_tidy::tidy_after_updates();
     sweep_image_leftovers();
@@ -126,26 +133,26 @@ fn sweep_image_leftovers() {
 }
 
 /// Runs the GPUI application; a window that cannot open records its message in `failure`.
-fn run_application(startup: Startup, failure: Arc<Mutex<Option<String>>>) {
+fn run_application(startup: Startup, failure: Arc<Mutex<Option<StartFailure>>>) {
     Application::new()
         .with_assets(assets::Assets)
         .run(move |cx: &mut App| {
             keymap::apply(&startup.settings.keymap, cx);
-            if let Err(message) = open_window(startup, cx) {
+            if let Err(failed) = open_window(startup, cx) {
                 tracing::info!(target: "orin::exit", reason = "startup failure", "Orin is quitting");
-                *failure.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(message);
+                *failure.lock().unwrap_or_else(|poison| poison.into_inner()) = Some(failed);
                 cx.quit();
             }
         });
 }
 
 /// The settings file named on the command line, or the one in the configuration folder.
-fn settings_store(options: &LaunchOptions) -> Result<SettingsStore, String> {
+fn settings_store(options: &LaunchOptions) -> Result<SettingsStore, StartFailure> {
     match options.settings.clone() {
         Some(path) => Ok(SettingsStore::new(path)),
         None => SettingsStore::default_path()
             .map(SettingsStore::new)
-            .map_err(|_| NO_CONFIG_FOLDER.to_owned()),
+            .map_err(|_| StartFailure::NoConfigFolder),
     }
 }
 
@@ -178,13 +185,13 @@ fn load_settings(store: &SettingsStore) -> LoadedSettings {
         }
         // The panic hook has logged why.
         Err(_) => LoadedSettings {
-            unread: Some(SETTINGS_UNREADABLE.into()),
+            unread: Some(crate::texts::settings_file::start_panicked().into()),
             ..Default::default()
         },
     }
 }
 
-fn open_window(startup: Startup, cx: &mut App) -> Result<(), String> {
+fn open_window(startup: Startup, cx: &mut App) -> Result<(), StartFailure> {
     let runner = Runner::from(startup.options.test_driver);
     let placement = Placement::of(&startup.settings);
     let options = window_options(
@@ -201,7 +208,7 @@ fn open_window(startup: Startup, cx: &mut App) -> Result<(), String> {
     });
     if let Err(error) = opened {
         tracing::error!(target: "orin::desktop", %error, "Window creation failed");
-        return Err(NO_WINDOW.into());
+        return Err(StartFailure::NoWindow);
     }
     if takes_focus(runner) {
         cx.activate(true);

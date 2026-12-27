@@ -1,13 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 11:12:56.867517
-//+ Revised: 	2026/11/26 15:30:44.917546
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 11:12:56.867517
++ Revised: 	2026/12/27 03:40:24.048203
+*/
 
 //! Links followed from the Markdown preview.
 
 use super::*;
-use crate::markdown_view::{LINK_OUTSIDE_PROJECT, LINK_UNOPENABLE};
+use crate::markdown_view::{link_outside_project, link_unopenable};
 use orin_markdown::link_target;
 
 /// Follow `destination`, a link in `docs/guide.md`, and return the banner's message.
@@ -28,11 +28,11 @@ fn regression_a_link_orin_cant_open_says_why(cx: &mut TestAppContext) {
     // It did nothing at all, while the same link in an agent's reply said why.
     let (code, _, shared) = code_view(cx);
     let said = follow(&code, &shared, "../../secret.txt", cx);
-    assert_eq!(said.as_deref(), Some(LINK_OUTSIDE_PROJECT));
+    assert_eq!(said.as_deref(), Some(link_outside_project()));
     let said = follow(&code, &shared, "100%-done.md", cx);
-    assert_eq!(said.as_deref(), Some(LINK_UNOPENABLE));
+    assert_eq!(said.as_deref(), Some(link_unopenable()));
     let said = follow(&code, &shared, "ftp://host/file", cx);
-    assert_eq!(said.as_deref(), Some(LINK_UNOPENABLE));
+    assert_eq!(said.as_deref(), Some(link_unopenable()));
 }
 
 #[gpui::test]

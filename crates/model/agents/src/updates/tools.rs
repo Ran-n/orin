@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.454987
-+ Revised: 	2026/12/02 16:35:25.269789
++ Revised: 	2026/12/27 03:43:38.602842
 */
 
 //! Tool calls as the agent reports them: what ran, on which files, and with what output. Long
@@ -11,9 +11,9 @@ use super::{Malformed, content_text};
 use crate::{
     AgentSnapshot, ToolCall, ToolDiff,
     limits::{
-        CUT_MARK, MAX_OUTPUT_BYTES, MAX_PATH_BYTES, id_fits, is_oversized, label, shorten,
-        shorten_value,
+        MAX_OUTPUT_BYTES, MAX_PATH_BYTES, id_fits, is_oversized, label, shorten, shorten_value,
     },
+    texts::conversation as texts,
     tool_status::{COMPLETED, PENDING},
 };
 use anyhow::Result;
@@ -139,16 +139,10 @@ fn named_path(entry: &Value) -> Option<PathBuf> {
 }
 
 fn set_content(tool: &mut ToolCall, contents: &[Value]) {
-    let (content, diffs) = kept_content(contents);
-    tool.content = content;
-    tool.diffs = diffs;
-    let last = tool.content.last();
-    let text_cut = last.is_some_and(|text| text.ends_with(CUT_MARK));
-    let diff_cut = tool
-        .diffs
-        .iter()
-        .any(|diff| diff.old_text.ends_with(CUT_MARK) || diff.new_text.ends_with(CUT_MARK));
-    if text_cut || diff_cut {
+    let kept = kept_content(contents);
+    tool.content = kept.texts;
+    tool.diffs = kept.diffs;
+    if kept.text_cut || tool.diffs.iter().any(ToolDiff::is_shortened) {
         note_shortened(tool);
     }
     tool.content_has_text = contents.iter().any(is_text);
@@ -156,11 +150,19 @@ fn set_content(tool: &mut ToolCall, contents: &[Value]) {
     remember_diffs(&mut tool.diff_paths, contents);
 }
 
-/// The contents as text, in order, and the diffs apart from them, until they reach what one call
-/// keeps between them.
-fn kept_content(contents: &[Value]) -> (Vec<String>, Vec<ToolDiff>) {
-    let mut kept = Vec::new();
-    let mut diffs = Vec::new();
+/// What one call keeps of its contents.
+#[derive(Default)]
+struct Kept {
+    /// The contents as text, in order.
+    texts: Vec<String>,
+    /// The last text was too long and was cut.
+    text_cut: bool,
+    diffs: Vec<ToolDiff>,
+}
+
+/// The contents, the diffs apart from the rest, until they reach what one call keeps between them.
+fn kept_content(contents: &[Value]) -> Kept {
+    let mut kept = Kept::default();
     let mut left = MAX_OUTPUT_BYTES;
     for content in contents {
         if content["type"] == "diff" {
@@ -168,21 +170,22 @@ fn kept_content(contents: &[Value]) -> (Vec<String>, Vec<ToolDiff>) {
                 continue;
             };
             left = left.saturating_sub(diff.len());
-            diffs.push(diff);
+            kept.diffs.push(diff);
             if left == 0 {
                 break;
             }
             continue;
         }
         let text = tool_content(content);
-        kept.push(shorten(&text, left));
+        kept.texts.push(shorten(&text, left));
         // Past the limit even by one byte, the entry just kept ends with the mark.
         if text.len() > left {
+            kept.text_cut = true;
             break;
         }
         left -= text.len();
     }
-    (kept, diffs)
+    kept
 }
 
 /// Whether `content` is text to read, rather than a diff, a terminal's id, or a placeholder.
@@ -241,11 +244,10 @@ fn tool_content(content: &Value) -> String {
             content["oldText"].as_str().unwrap_or_default(),
             content["newText"].as_str().unwrap_or_default()
         ),
-        Some("terminal") => format!(
-            "[Agent terminal: {}]",
-            content["terminalId"].as_str().unwrap_or("unknown")
-        ),
-        _ => "[Unsupported tool content]".into(),
+        Some("terminal") => content["terminalId"]
+            .as_str()
+            .map_or_else(|| texts::terminal_unknown().to_owned(), texts::terminal),
+        _ => texts::unsupported_tool().into(),
     }
 }
 
@@ -256,12 +258,14 @@ fn kept_diff(content: &Value, left: usize) -> Option<ToolDiff> {
     let path = named_path(content)?;
     let path = path.to_str()?.to_owned();
     let left = left.checked_sub(path.len())?;
-    let old_text = shorten(text("oldText"), left / 2);
-    let new_text = shorten(text("newText"), left.saturating_sub(old_text.len()));
+    let (old, new) = (text("oldText"), text("newText"));
+    let old_text = shorten(old, left / 2);
+    let left_for_new = left.saturating_sub(old_text.len());
     Some(ToolDiff {
         path,
+        new_text: shorten(new, left_for_new),
+        shortened: old.len() > left / 2 || new.len() > left_for_new,
         old_text,
-        new_text,
     })
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:38.067068
-+ Revised: 	2026/12/10 00:35:22.231905
++ Revised: 	2026/12/27 03:43:36.963985
 */
 
 //! Finding each agent's adapter, or `npx` to fetch it, on a search path.
@@ -78,7 +78,7 @@ fn unit_without_node_the_agent_is_unavailable_and_says_why() {
     let status = Provider::Codex.probe_in(Some(&path_of(directory.path())));
     assert!(!status.available);
     assert_eq!(status.executable, None);
-    let error = status.error.unwrap();
+    let error = status.error.unwrap().to_string();
     assert!(
         error.contains("codex-acp") && error.contains("Node.js"),
         "{error}"

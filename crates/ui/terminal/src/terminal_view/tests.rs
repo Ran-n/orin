@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:19:28.021810
-//+ Revised: 	2026/11/26 10:09:45.060527
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:19:28.021810
++ Revised: 	2026/12/27 03:40:27.774735
+*/
 
 //! What a terminal view tells the person, and the input it keeps for a busy shell.
 
@@ -68,9 +68,9 @@ fn regression_a_failed_session_says_so(cx: &mut TestAppContext) {
     view.update(cx, |view, _| {
         assert_eq!(view.notice(), None);
         view.snapshot.error = Some("os error 6".into());
-        assert_eq!(view.notice().as_deref(), Some(SESSION_FAILED));
-        view.error = Some(INPUT_FULL.into());
-        assert_eq!(view.notice().as_deref(), Some(INPUT_FULL));
+        assert_eq!(view.notice().as_deref(), Some(texts::session_failed()));
+        view.error = Some(texts::input_full().into());
+        assert_eq!(view.notice().as_deref(), Some(texts::input_full()));
     });
     stop(&view, cx);
 }
@@ -80,7 +80,7 @@ fn component_input_too_large_to_keep_is_refused_with_the_reason(cx: &mut TestApp
     let (view, cx) = view(cx);
     view.update(cx, |view, cx| {
         view.send(&vec![b' '; MAX_PENDING_INPUT + 1], cx);
-        assert_eq!(view.notice().as_deref(), Some(INPUT_TOO_LARGE));
+        assert_eq!(view.notice().as_deref(), Some(texts::input_too_large()));
         assert!(!view.catching_up());
     });
     stop(&view, cx);
@@ -113,7 +113,7 @@ fn regression_a_failed_resize_stays_said_after_the_next_key(cx: &mut TestAppCont
     view.update(cx, |view, cx| {
         view.say_of_resize(Some(resize::RESIZE_FAILED), cx);
         view.send(b" ", cx);
-        assert_eq!(view.notice().as_deref(), Some(resize::RESIZE_FAILED));
+        assert_eq!(view.notice().as_deref(), Some(resize::RESIZE_FAILED.text()));
     });
     stop(&view, cx);
 }

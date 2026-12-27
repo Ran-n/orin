@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 03:04:29.430874
-+ Revised: 	2026/12/10 00:35:22.110643
++ Revised: 	2026/12/27 03:43:35.987341
 */
 
 //! Images sent with a message: which files are images an agent can read, the limits on them, how
@@ -15,6 +15,7 @@ mod file_tests;
 #[cfg(test)]
 mod tests;
 
+use crate::texts::requests as texts;
 use serde::{Deserialize, Serialize};
 use std::{
     fmt, io,
@@ -61,7 +62,8 @@ impl fmt::Debug for ImageAttachment {
     }
 }
 
-/// Why an image can't be attached; the words are what the message box shows.
+/// Why an image can't be attached, in English for the log; the message box shows
+/// [`AttachError::sentence`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AttachError {
     #[error("Only PNG, JPEG, GIF and WebP images can be attached.")]
@@ -76,6 +78,20 @@ pub enum AttachError {
     NotTaken(String),
     #[error("Couldn't read {0}: {1}")]
     Unreadable(String, String),
+}
+
+impl AttachError {
+    /// Why, in the language in use.
+    pub fn sentence(&self) -> String {
+        match self {
+            Self::NotAnImage => texts::not_an_image().to_owned(),
+            Self::TooBig => texts::image_too_big().to_owned(),
+            Self::TooMany => texts::too_many_images().to_owned(),
+            Self::TooMuchInAll => texts::images_too_big_together().to_owned(),
+            Self::NotTaken(engine) => texts::images_not_taken(engine),
+            Self::Unreadable(file, reason) => texts::image_unreadable(file, reason),
+        }
+    }
 }
 
 /// The image type of `bytes` by their signature, as ACP names it; `None` for anything else.

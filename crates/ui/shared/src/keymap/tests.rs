@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 01:04:22.195678
-+ Revised: 	2026/12/02 16:35:31.019469
++ Revised: 	2026/12/27 03:40:25.057279
 */
 
 //! The keys in force from defaults and the user's changes, clashes, and how keys are shown.
@@ -91,7 +91,7 @@ fn mentioning_the_file_is_alt_k_an_agents_key_that_takes_no_editing_key() {
     let entry = shortcut("mention_in_agent").expect("the action");
     assert_eq!((entry.others, entry.mac), (&["alt-k"][..], &["alt-k"][..]));
     assert_eq!(entry.group, Group::Agents);
-    assert_eq!(entry.name, "Mention the file in the agent's message");
+    assert_eq!(entry.name(), "Mention the file in the agent's message");
     assert!(!is_editing_key("alt-k"));
     let resolved = resolve(&Keymap::default());
     assert!(clashes(&resolved, "mention_in_agent", "alt-k").is_empty());
@@ -105,7 +105,7 @@ fn reopening_a_closed_session_is_ctrl_shift_t_an_agents_key_that_takes_no_editin
         (&["ctrl-shift-t"][..], &["cmd-shift-t"][..])
     );
     assert_eq!(entry.group, Group::Agents);
-    assert_eq!(entry.name, "Reopen the closed session");
+    assert_eq!(entry.name(), "Reopen the closed session");
     assert!(!is_editing_key("ctrl-shift-t") && !is_editing_key("cmd-shift-t"));
     let resolved = resolve(&Keymap::default());
     let key = first_default("reopen_closed_session");
@@ -226,4 +226,27 @@ fn regression_an_editing_key_written_into_the_settings_file_is_not_bound() {
     // Settings › Keyboard refused it, but one typed into the file took Ctrl+C from every editor.
     let resolved = resolve(&changed("new_agent", &["ctrl-c", "ctrl-m"]));
     assert_eq!(resolved["new_agent"], ["ctrl-m"]);
+}
+
+#[test]
+fn unit_only_what_an_action_does_follows_the_language() {
+    use orin_i18n::{Language, within};
+    let entry = shortcut("new_agent").expect("the action");
+    assert_eq!(entry.name(), "Start an agent");
+    within(Language::Galician, || {
+        assert_eq!(entry.name(), "Iniciar un axente");
+        assert_eq!(Group::Window.title(), "Xanela");
+        assert!(
+            shortcut("new_agent").is_some(),
+            "stored under the same name"
+        );
+    });
+}
+
+#[test]
+fn unit_each_action_is_named_by_its_own_text() {
+    let mut names: Vec<_> = SHORTCUTS.iter().map(Shortcut::name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), SHORTCUTS.len());
 }

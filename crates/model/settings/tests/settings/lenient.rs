@@ -1,12 +1,13 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 16:53:43.854224
-//+ Revised: 	2026/11/26 15:30:43.530964
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 16:53:43.854224
++ Revised: 	2026/12/27 03:20:05.678944
+*/
 
 //! A choice from a newer Orin falls back on its own; damage is still refused.
 
 use super::*;
+use orin_i18n::Language;
 use serde_json::{Value, json};
 
 fn loaded(settings: Value) -> Result<WorkspaceSettings, SettingsError> {
@@ -23,6 +24,7 @@ fn newer_choices() -> Value {
         "viewer_mode": "blame",
         "appearance": {"theme": "solarized", "text_size": 15.0},
         "page": "onboarding",
+        "language": "tlh",
         "layout": {
             "supervisor": {"terminal_dock": "floating", "review_tab": "history"},
             "mission": {"terminal_dock": "floating", "grid_review": {"review_tab": "history"}},
@@ -45,6 +47,7 @@ fn regression_unknown_choices_fall_back_and_keep_everything_else() {
     assert_eq!(settings.appearance.theme, Theme::default());
     assert_eq!(settings.appearance.text_size, 15.0);
     assert_eq!(settings.page, None);
+    assert_eq!(settings.language, None);
     let layout = &settings.layout;
     assert_eq!(layout.supervisor.terminal_dock, TerminalDock::default());
     assert_eq!(layout.supervisor.pane.review_tab, ReviewTab::default());
@@ -66,6 +69,15 @@ fn regression_an_unknown_agent_falls_back_and_its_options_are_kept() {
     let options = store.load().unwrap().agent_options;
     assert_eq!(options["opencode"]["model"], "new");
     assert_eq!(options["claude"]["model"], "opus");
+}
+
+#[test]
+fn the_language_chosen_is_kept_and_none_is_left_out() {
+    let untouched = serde_json::to_value(WorkspaceSettings::default()).unwrap();
+    assert!(untouched.get("language").is_none(), "the system's is used");
+    let chosen = loaded(json!({"schema_version": 3, "language": "gl"})).unwrap();
+    assert_eq!(chosen.language, Some(Language::Galician));
+    assert_eq!(serde_json::to_value(&chosen).unwrap()["language"], "gl");
 }
 
 #[test]

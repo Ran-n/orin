@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 00:33:48.634785
-+ Revised: 	2026/12/02 16:35:32.253243
++ Revised: 	2026/12/27 04:09:33.904768
 */
 
 //! Orin's window: the shell that builds every component, places them in the chosen layout, and
@@ -21,11 +21,12 @@ mod regions;
 mod session_end;
 mod shutdown;
 pub mod test_window;
+mod texts;
 mod welcome;
 mod window_opening;
 mod workspace;
 
-pub use launch::run;
+pub use launch::{StartFailure, run};
 pub use options::LaunchOptions;
 
 // The components and the shared base, named from the crate root as the shell named them from
@@ -38,7 +39,7 @@ pub(crate) use orin_ui_settings::settings_page;
 pub(crate) use orin_ui_shared::actions::*;
 pub(crate) use orin_ui_shared::{
     assets, avatar, controls, events, file_icons, folders, keymap, project_errors, project_model,
-    shared, shell_data, theme, widgets,
+    sentence, shared, shell_data, theme, widgets,
 };
 pub(crate) use orin_ui_terminal::terminal_panel;
 pub(crate) use orin_ui_update::{update_actions, update_tidy};

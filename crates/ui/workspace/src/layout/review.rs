@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:18.724515
-//+ Revised: 	2026/11/26 10:09:45.281620
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:18.724515
++ Revised: 	2026/12/27 04:09:32.500274
+*/
 
 //! The review region: the listings, Changes and Files, as tabs, the open tab's actions, and the
 //! button that gives the review the conversation's width while no documents beside it take it.
@@ -20,6 +20,7 @@ use crate::{
     keymap,
     regions::RegionParts,
     shared::SharedAccess,
+    texts::regions as texts,
     theme,
     workspace::Workspace,
 };
@@ -30,7 +31,6 @@ use toggles::{ReviewWidth, wide_emphasis, wide_tooltip};
 /// Below this review width the header is compact: Changes and Files show only their icons (their
 /// tooltips name them), so the header's buttons keep their room.
 const COMPACT_HEADER_BELOW: f32 = 340.0;
-const CHOOSE_A_FOLDER: &str = "Choose the folder your agents will work in.";
 
 /// How much room the review's header has: compact below `COMPACT_HEADER_BELOW`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +81,7 @@ impl Workspace {
         ControlSpec::new("refresh-project", &self.controls, cx)
             .enabled(model.project.is_some() && !self.closing(cx) && !model.loading)
             .emphasis(Emphasis::Ghost)
-            .tooltip(keymap::with_keys("Refresh", "refresh_project", cx))
+            .tooltip(keymap::with_keys(texts::refresh(), "refresh_project", cx))
             .icon(Icon::Refresh, |view, _, cx| view.refresh_project(cx))
     }
 
@@ -117,10 +117,10 @@ impl Workspace {
             .child(primary_action(
                 open,
                 Icon::OpenFolder,
-                "Open project",
+                texts::open_project(),
                 |view, window, cx| view.pick_project(window, cx),
             ))
-            .child(empty_hint(CHOOSE_A_FOLDER))
+            .child(empty_hint(texts::choose_a_folder()))
             .into_any_element()
     }
 }

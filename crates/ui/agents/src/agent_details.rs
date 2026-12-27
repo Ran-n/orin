@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/14 01:02:21.096378
-//+ Revised: 	2026/11/29 03:04:32.823348
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/14 01:02:21.096378
++ Revised: 	2026/12/27 04:03:53.847937
+*/
 
 //! How one tool call or plan step is shown, and what an approval request says it would touch.
 
@@ -13,7 +13,7 @@ pub mod tool_text;
 #[cfg(test)]
 mod tool_text_tests;
 
-use super::{assets::Icon, controls::icon, theme};
+use super::{assets::Icon, controls::icon, texts::tools as texts, theme};
 use command::command_text;
 use gpui::{AnyElement, Div, div, prelude::*, rgb};
 use orin_agents::{PlanEntry, STOPPED, ToolCall};
@@ -33,12 +33,12 @@ fn status_mark(status: &str) -> (Icon, u32) {
 /// What a tool call's status means, for its tooltip.
 pub fn tool_label(status: &str) -> &'static str {
     match status {
-        "completed" => "Done",
-        "failed" => "Failed",
-        "in_progress" => "Running",
-        "pending" => "Waiting",
-        STOPPED => "Stopped before it finished",
-        _ => "Activity",
+        "completed" => texts::done(),
+        "failed" => texts::failed(),
+        "in_progress" => texts::running(),
+        "pending" => texts::waiting(),
+        STOPPED => texts::stopped(),
+        _ => texts::activity(),
     }
 }
 
@@ -158,7 +158,7 @@ fn limit_detail_lines(mut lines: Vec<String>) -> Vec<String> {
         }
     }
     if hidden > 0 {
-        lines.push(format!("… and {hidden} more"));
+        lines.push(texts::more_details(hidden));
     }
     lines
 }

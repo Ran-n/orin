@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:47.863388
-//+ Revised: 	2026/11/29 18:09:38.344601
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:47.863388
++ Revised: 	2026/12/27 03:49:34.526411
+*/
 
 //! How the interface looks: its theme, fonts, and text size.
 
+use crate::texts::choices as texts;
 use serde::{Deserialize, Serialize};
 
 /// The interface colour themes. Gruvbox Dark Hard is the default.
@@ -40,10 +41,10 @@ impl Theme {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::GruvboxDark => "Gruvbox Dark Hard",
-            Self::GruvboxLight => "Gruvbox Light",
-            Self::Dark => "Orin Dark",
-            Self::Light => "Orin Light",
+            Self::GruvboxDark => texts::theme_gruvbox_dark(),
+            Self::GruvboxLight => texts::theme_gruvbox_light(),
+            Self::Dark => texts::theme_dark(),
+            Self::Light => texts::theme_light(),
         }
     }
 

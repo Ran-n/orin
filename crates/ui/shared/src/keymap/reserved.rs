@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:15:49.573812
-//+ Revised: 	2026/11/23 17:15:49.573812
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:15:49.573812
++ Revised: 	2026/12/27 03:40:25.014820
+*/
 
 //! The keys that edit text in every editor, field and prompt, which no action may take: bound to
 //! one, the key would stop working wherever text is typed.
@@ -69,7 +69,7 @@ mod tests {
     fn unit_no_default_shortcut_takes_an_editing_key() {
         for entry in SHORTCUTS {
             for key in entry.defaults() {
-                assert!(!is_editing_key(&key), "{} is {key}", entry.name);
+                assert!(!is_editing_key(&key), "{} is {key}", entry.name());
             }
         }
     }

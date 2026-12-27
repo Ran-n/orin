@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 04:12:08.255009
++ Revised: 	2026/12/27 04:12:08.255009
+*/
+
 //! Mentioning the open file in the agent's message: the chip follows the editor's document and
 //! selection, Alt+K in a document puts `@a.rs#5-10 ` in the message box and moves the keyboard
 //! there, and a Files row's right-click menu mentions the file; with no agent, neither does
@@ -10,10 +16,10 @@ use super::{
 };
 use crate::{
     keymap,
-    layout::agent_mention::START_AN_AGENT_FIRST,
     menus::{Menu, MenuPress},
     shared::SharedAccess,
     shell_data::OpenDocument,
+    texts::menus::start_an_agent_first,
     workspace::Workspace,
 };
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
@@ -110,7 +116,7 @@ fn component_alt_k_with_no_agent_only_says_to_start_one(cx: &mut TestAppContext)
     let (view, cx, _files) = document_open(cx);
     cx.simulate_keystrokes("alt-k");
     view.read_with(cx, |workspace, cx| {
-        assert_eq!(workspace.error(cx), Some(START_AN_AGENT_FIRST));
+        assert_eq!(workspace.error(cx), Some(start_an_agent_first()));
         assert!(workspace.agent_list.read(cx).agents.is_empty());
     });
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 16:28:21.646580
-//+ Revised: 	2026/11/26 20:06:55.647699
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 16:28:21.646580
++ Revised: 	2026/12/27 03:40:24.103799
+*/
 
 //! Reads the workspace was too busy to start, with no workers or a full queue, and how they are
 //! asked again once the folder's changes settle.
@@ -24,7 +24,7 @@ fn regression_a_refused_read_says_so_instead_of_loading_for_ever(cx: &mut TestAp
     // No workers take the read.
     opened.code.update(cx, |code, cx| {
         code.select_file("other.rs".into(), cx);
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert!(code.content.contains("busy"), "{}", code.content);
         assert_eq!(
             code.showing.shown, None,
@@ -45,7 +45,7 @@ fn regression_a_refused_diff_does_not_keep_the_one_before(cx: &mut TestAppContex
         code.set_viewer_mode(ViewerMode::Unstaged, cx);
         code.diff_loaded(Ok("+unstaged".into()), cx);
         code.set_viewer_mode(ViewerMode::Staged, cx);
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert!(!code.content.contains("unstaged"), "{}", code.content);
     });
 }
@@ -73,7 +73,7 @@ fn regression_a_refused_diff_keeps_the_unsaved_file_open_for_the_next_check(
         let editor = code.editor.clone().expect("the open file's editor");
         editor.update(cx, |editor, cx| editor.replace(0..6, "edited", cx));
         code.set_viewer_mode(ViewerMode::Unstaged, cx);
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert_eq!(code.show_document_if_changed(cx), Follow::Followed);
     });
 }
@@ -132,7 +132,7 @@ fn regression_a_refused_read_is_asked_again_once_changes_settle(cx: &mut TestApp
         .update(cx, |shared, _| shared.workers = Some(workers));
     opened.code.update(cx, |code, cx| {
         code.select_file("other.rs".into(), cx);
-        assert_eq!(code.answer, Answer::Failed);
+        assert!(matches!(code.answer, Answer::Failed(_)));
         assert!(code.project.read(cx).settling(), "asked again");
     });
     drop(release);

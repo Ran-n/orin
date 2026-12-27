@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/12 09:16:12.638044
-+ Revised: 	2026/12/02 16:35:25.327786
++ Revised: 	2026/12/27 03:43:38.644150
 */
 
 //! Agent sign-in status read from each agent's own CLI, using stand-in CLIs in a temporary folder.
@@ -138,7 +138,10 @@ fn regression_a_codex_that_fails_for_another_reason_is_not_called_signed_out() {
         let SignIn::Unknown(reason) = codex_status(&output) else {
             panic!("{output:?} says nothing about the sign-in");
         };
-        assert!(reason.contains("codex login status"), "{reason}");
+        assert!(
+            reason.to_string().contains("codex login status"),
+            "{reason}"
+        );
     }
 }
 

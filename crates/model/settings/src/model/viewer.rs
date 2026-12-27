@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:48.321660
-//+ Revised: 	2026/11/16 12:25:48.321660
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:48.321660
++ Revised: 	2026/12/27 03:49:34.668184
+*/
 
 //! What the Code column shows.
 
+use crate::texts::choices as texts;
 use serde::{Deserialize, Serialize};
 
 /// What the Code column shows for the selected file.
@@ -26,9 +27,9 @@ impl ViewerMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::File => "File",
-            Self::Unstaged => "Unstaged",
-            Self::Staged => "Staged",
+            Self::File => texts::viewer_file(),
+            Self::Unstaged => texts::viewer_unstaged(),
+            Self::Staged => texts::viewer_staged(),
         }
     }
 

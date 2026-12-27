@@ -1,13 +1,14 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 04:04:10.784691
++ Revised: 	2026/12/27 04:04:10.784691
+*/
+
 //! The open file and its selected lines as a conversation sends them: the chip follows the open
 //! document, its × leaves it out of one message, Settings › Agents can turn either off, a selection
 //! too long to send goes as its line numbers, and Alt+K's mention lands at the caret.
 
-use super::{
-    AgentView,
-    component_tests::snapshot,
-    context::{SendChoices, TOO_LONG},
-    queue::Draft,
-};
+use super::{AgentView, component_tests::snapshot, context::SendChoices, queue::Draft};
 use crate::{
     agent_layout::context_chip::CONTEXT_CHIP, shell_data::OpenDocument, test_session::session,
 };
@@ -175,7 +176,10 @@ fn component_a_selection_over_64_kib_sends_only_its_line_numbers(cx: &mut TestAp
         .unwrap();
     assert!(context.too_long());
     assert!(chip_drawn(&view, cx));
-    assert!(TOO_LONG.starts_with("The selection is too long to send"));
+    assert!(
+        crate::texts::message_box::selection_too_long()
+            .starts_with("The selection is too long to send")
+    );
     view.update(cx, |view, _| view.snapshot.prompt_embedded = true);
     let sent = prompt(&view, cx);
     assert!(

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:46.168604
-//+ Revised: 	2026/11/25 19:51:09.435632
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:46.168604
++ Revised: 	2026/12/27 04:09:40.279652
+*/
 
 //! What the window says about updates: progress, the status line, and why an install failed. The
 //! result of a check words itself (`UpdateStatus::message`).
@@ -11,7 +11,10 @@ use super::{
     Downloading, UpdateBar,
     clock::{NO_CLOCK, clock, now},
 };
-use crate::shared::SharedAccess;
+use crate::{
+    shared::SharedAccess,
+    texts::{banner, messages as texts},
+};
 use gpui::App;
 use orin_update::{check::UpdateStatus, release::UpdateError, target::release_target};
 
@@ -22,22 +25,11 @@ const BYTES_PER_MIB: f64 = 1_048_576.0;
 pub(super) fn install_failure(error: &UpdateError, downloading: &Downloading) -> String {
     let Downloading { version, page, .. } = downloading;
     match error {
-        UpdateError::Checksum => format!(
-            "The download of Orin {version} didn't match its checksum, so it wasn't installed."
-        ),
-        UpdateError::Signature => format!(
-            "The download of Orin {version} isn't signed with Orin's release key, so it wasn't installed."
-        ),
-        UpdateError::Replace { .. } => {
-            format!("{error}. Download it from the release page instead: {page}")
-        }
-        UpdateError::ReplacedMeanwhile => {
-            "This copy of Orin was already updated or moved since it started. Close it and start Orin again."
-                .into()
-        }
-        other => format!(
-            "Orin {version} couldn't be downloaded: {other}. Try again, or download it from {page}"
-        ),
+        UpdateError::Checksum => texts::checksum(version),
+        UpdateError::Signature => texts::signature(version),
+        UpdateError::Replace { .. } => texts::not_replaced(error.sentence(), page),
+        UpdateError::ReplacedMeanwhile => texts::replaced_meanwhile().into(),
+        other => texts::not_downloaded(version, other.sentence(), page),
     }
 }
 
@@ -47,12 +39,12 @@ impl UpdateBar {
         let Downloading { version, read, .. } = downloading;
         match downloading.total {
             Some(total) if total > 0 => {
-                format!("Downloading Orin {version}… {} %", read * PERCENT / total)
+                banner::downloading_percent(version, read * PERCENT / total)
             }
-            _ => format!(
-                "Downloading Orin {version}… {:.1} MiB",
-                *read as f64 / BYTES_PER_MIB
-            ),
+            _ => {
+                let size = *read as f64 / BYTES_PER_MIB;
+                banner::downloading_size(version, format!("{size:.1}"))
+            }
         }
     }
 
@@ -62,7 +54,7 @@ impl UpdateBar {
             return UpdateStatus::SourceBuild.message("");
         }
         if self.state.checking {
-            return "Checking…".into();
+            return texts::checking().into();
         }
         match (&self.state.status, self.state.checked_at) {
             (Some(status), Some(at)) => status.message(&clock(at, now())),
@@ -73,11 +65,8 @@ impl UpdateBar {
 
     fn never_checked_text(&self, cx: &App) -> String {
         match self.settings(cx).updates.last_check {
-            Some(at) => format!(
-                "Not checked since Orin started (last check at {}).",
-                clock(at, now())
-            ),
-            None => "Not checked yet.".into(),
+            Some(at) => texts::not_checked_since_start(clock(at, now())),
+            None => texts::never_checked().into(),
         }
     }
 }

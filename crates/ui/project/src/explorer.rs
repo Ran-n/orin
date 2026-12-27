@@ -1,13 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/11 17:28:14.881191
-//+ Revised: 	2026/11/26 06:01:29.072709
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/11 17:28:14.881191
++ Revised: 	2026/12/27 04:17:07.404052
+*/
 
 //! The Files view: lazy folder navigation over the [`ProjectModel`] it observes. Choosing a
 //! folder opens or closes it in the model; choosing a file asks the window to open it
 //! ([`ExplorerEvent::Open`]), which picks the editor group.
 
+mod absent;
 mod keyboard;
 #[cfg(all(test, feature = "test-support"))]
 mod menu_tests;
@@ -21,8 +22,10 @@ use super::{
     controls::Controls,
     project_model::{FolderState, ProjectModel},
     shared::{Shared, SharedAccess},
+    texts::files as texts,
     theme,
 };
+use absent::Absent;
 use gpui::{App, Context, Entity, EventEmitter, FocusHandle, Window, prelude::*};
 use orin_project::Entry;
 use place::Restoring;
@@ -31,13 +34,6 @@ use tree_list::{TreeList, TreeRow};
 
 const MAX_ENTRIES: usize = 1000;
 const MAX_DEPTH: usize = 24;
-const TOO_DEEP: &str =
-    "Folders this deep aren't shown here. Open a parent folder as the project to see them.";
-const MORE_ENTRIES: &str = "Showing the first 1,000 entries in this folder.";
-const EMPTY_FOLDER: &str = "This folder is empty.";
-const LOADING: &str = "Loading…";
-/// Its read couldn't start (which the error banner says).
-const NOT_READ: &str = "Not read yet.";
 
 /// What the Files view asks of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,18 +124,18 @@ impl Explorer {
         let model = self.project.read(cx);
         let entries = match model.folder_state(parent) {
             FolderState::Read => model.entries.get(parent).map_or(&[][..], Vec::as_slice),
-            FolderState::Reading => return rows.push(TreeRow::EntryNote(LOADING, depth)),
+            FolderState::Reading => return rows.push(TreeRow::EntryNote(Absent::Loading, depth)),
             FolderState::Failed(reason) => return rows.push(TreeRow::Note(reason)),
-            FolderState::Unread => return rows.push(TreeRow::EntryNote(NOT_READ, depth)),
+            FolderState::Unread => return rows.push(TreeRow::EntryNote(Absent::NotRead, depth)),
         };
         if entries.is_empty() {
-            return rows.push(TreeRow::EntryNote(EMPTY_FOLDER, depth));
+            return rows.push(TreeRow::EntryNote(Absent::NoEntries, depth));
         }
         for entry in entries.iter().take(MAX_ENTRIES) {
             self.add_entry(entry, depth, (&mut *rows, cx));
         }
         if entries.len() > MAX_ENTRIES {
-            rows.push(TreeRow::Note(MORE_ENTRIES));
+            rows.push(TreeRow::Note(texts::more_entries()));
         }
     }
 
@@ -158,7 +154,7 @@ impl Explorer {
             self.add_folder(&entry.relative_path, depth + 1, (rows, cx));
         } else {
             // An open folder that shows nothing would look empty; say why instead.
-            rows.push(TreeRow::Note(TOO_DEEP));
+            rows.push(TreeRow::Note(texts::too_deep()));
         }
     }
 

@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/18 13:03:45.609404
-//+ Revised: 	2026/11/29 23:28:02.001479
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/18 13:03:45.609404
++ Revised: 	2026/12/27 03:56:45.139085
+*/
 
 //! The HTTP client the update checks and downloads share, built on `orin-http`, and how its
 //! failures read.
 
-use crate::release::UpdateError;
-use orin_http::{Budget, agent, failure, proxy};
+use crate::error::{NetworkFault, UpdateError};
+use orin_http::{Budget, agent, proxy};
 pub use orin_http::{Https, Timeouts};
 use std::io::{self, Read};
 
@@ -31,7 +31,7 @@ impl Http {
 
     /// GET `url` as text of at most `limit` bytes.
     pub fn text(&self, url: &str, accept: &str, limit: u64) -> Result<String, UpdateError> {
-        proxy::check().map_err(UpdateError::Network)?;
+        proxy::check().map_err(refused_proxy)?;
         let mut response = self
             .check
             .get(url)
@@ -49,7 +49,7 @@ impl Http {
 
     /// GET `url` for streaming: its declared length and a reader with no overall time limit.
     pub fn stream(&self, url: &str) -> Result<(Option<u64>, impl Read + use<>), UpdateError> {
-        proxy::check().map_err(UpdateError::Network)?;
+        proxy::check().map_err(refused_proxy)?;
         let response = self
             .download
             .get(url)
@@ -70,12 +70,17 @@ fn expect_ok(status: u16) -> Result<(), UpdateError> {
     }
 }
 
-/// Why reading a download failed, in `orin-http`'s words.
+/// A proxy that can't be used, in `orin-http`'s words, which name the variable that sets it.
+fn refused_proxy(refused: proxy::Unusable) -> UpdateError {
+    UpdateError::Network(refused.into())
+}
+
+/// Why reading a download failed.
 pub(crate) fn read_failure(error: io::Error) -> UpdateError {
-    UpdateError::Network(orin_http::read_failure(error))
+    UpdateError::Network(NetworkFault::of_reading(error))
 }
 
 /// A short reason without URLs or headers, so nothing private reaches logs or the screen.
 fn network(error: ureq::Error) -> UpdateError {
-    UpdateError::Network(failure(error))
+    UpdateError::Network(error.into())
 }

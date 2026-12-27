@@ -1,57 +1,50 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:39.506261
-+ Revised: 	2026/12/25 02:27:38.311518
++ Revised: 	2026/12/27 04:11:53.406352
 */
 
 //! How an agent's status is worded and coloured, and the parts of its conversation opened.
 
 use super::AgentView;
-use crate::theme;
+use crate::{
+    texts::{conversation, message_box, sessions},
+    theme,
+};
 use gpui::Context;
 use orin_agents::AgentStatus;
+use orin_settings::SendKey;
 
-/// What the empty message box reads while the agent can take an instruction.
-pub const PROMPT_PLACEHOLDER: &str = "Give this agent an intention…";
-/// What it reads until the agent can take one: Enter queues the message, which goes out once the
-/// agent is ready.
-pub const DRAFT_PLACEHOLDER: &str =
-    "Write your next message. Enter queues it until the agent is ready.";
-/// The same, when Ctrl+Enter (Cmd+Enter on macOS) sends.
-const DRAFT_PLACEHOLDER_CTRL: &str = if cfg!(target_os = "macos") {
-    "Write your next message. Cmd+Enter queues it until the agent is ready."
-} else {
-    "Write your next message. Ctrl+Enter queues it until the agent is ready."
-};
-const SIGN_IN_PLACEHOLDER: &str = "Sign in to send this agent a message.";
-const ENDED_PLACEHOLDER: &str = "This session has ended. Start a new agent to go on.";
+/// What the empty message box reads until the agent can take an instruction: `key` queues the
+/// message, which goes out once the agent is ready.
+pub(super) fn draft_placeholder(key: SendKey) -> &'static str {
+    match key {
+        SendKey::Enter => message_box::draft_enter(),
+        SendKey::CtrlEnter if cfg!(target_os = "macos") => message_box::draft_cmd_enter(),
+        SendKey::CtrlEnter => message_box::draft_ctrl_enter(),
+    }
+}
 
-/// The message box's placeholder for an agent in `status`.
-pub fn placeholder(status: AgentStatus) -> &'static str {
+/// The message box's placeholder for an agent in `status`, where `key` sends.
+pub fn placeholder(status: AgentStatus, key: SendKey) -> &'static str {
     match status {
-        AgentStatus::Ready => PROMPT_PLACEHOLDER,
+        AgentStatus::Ready => message_box::intention(),
         AgentStatus::Starting
         | AgentStatus::Working
         | AgentStatus::WaitingPermission
-        | AgentStatus::Cancelling => DRAFT_PLACEHOLDER,
-        AgentStatus::AuthRequired => SIGN_IN_PLACEHOLDER,
-        AgentStatus::Failed | AgentStatus::Stopped => ENDED_PLACEHOLDER,
+        | AgentStatus::Cancelling => draft_placeholder(key),
+        AgentStatus::AuthRequired => message_box::sign_in_to_send(),
+        AgentStatus::Failed | AgentStatus::Stopped => conversation::ended(),
     }
 }
 
 impl AgentView {
-    /// Keep the message box's placeholder in step with the agent's state; while the conversation
-    /// moves to another engine, what is written waits as it does while the agent works.
+    /// Keep the message box's placeholder in step with the agent's state and the language; while the
+    /// conversation moves to another engine, what is written waits as it does while the agent works.
     pub(super) fn sync_placeholder(&mut self, cx: &mut Context<Self>) {
         let placeholder = match self.switching_to() {
-            Some(_) => DRAFT_PLACEHOLDER,
-            None => placeholder(self.snapshot.status),
-        };
-        let placeholder = match self.chat.send_key {
-            orin_settings::SendKey::CtrlEnter if placeholder == DRAFT_PLACEHOLDER => {
-                DRAFT_PLACEHOLDER_CTRL
-            }
-            _ => placeholder,
+            Some(_) => draft_placeholder(self.chat.send_key),
+            None => placeholder(self.snapshot.status, self.chat.send_key),
         };
         self.composer.update(cx, |editor, cx| {
             if editor.placeholder != placeholder {
@@ -79,14 +72,14 @@ impl AgentView {
 
 pub fn status_label(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Starting => "Connecting…",
-        AgentStatus::Ready => "Ready",
-        AgentStatus::Working => "Working…",
-        AgentStatus::WaitingPermission => "Needs your approval",
-        AgentStatus::Cancelling => "Cancelling…",
-        AgentStatus::AuthRequired => "Sign in required",
-        AgentStatus::Failed => "Stopped after an error",
-        AgentStatus::Stopped => "Stopped",
+        AgentStatus::Starting => sessions::connecting(),
+        AgentStatus::Ready => sessions::ready(),
+        AgentStatus::Working => sessions::working(),
+        AgentStatus::WaitingPermission => sessions::needs_approval(),
+        AgentStatus::Cancelling => sessions::cancelling(),
+        AgentStatus::AuthRequired => sessions::sign_in_required(),
+        AgentStatus::Failed => sessions::stopped_after_error(),
+        AgentStatus::Stopped => sessions::stopped(),
     }
 }
 

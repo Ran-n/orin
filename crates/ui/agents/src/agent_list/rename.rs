@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:20.594539
-+ Revised: 	2026/12/02 16:35:20.594539
++ Revised: 	2026/12/27 04:03:59.907278
 */
 
 //! Naming a session by hand: its title turns into a one-line field in place, where Enter keeps
@@ -64,7 +64,7 @@ impl AgentList {
         let controls = self.controls.clone();
         let field = cx.new(|cx| {
             let mut field = TextEditor::prompt(&format!("agent-rename-{index}"), controls, cx);
-            field.placeholder = "Session name";
+            field.placeholder = crate::texts::sessions::session_name();
             let end = current.len();
             field.replace(0..0, &current, cx);
             field.anchor = 0;

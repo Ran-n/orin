@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 16:35:21.474854
-+ Revised: 	2026/12/23 17:26:01.611506
++ Revised: 	2026/12/27 04:09:40.374171
 */
 
 //! Saving the open documents before a message goes to an agent (Settings › Agents › Save open
@@ -15,6 +15,7 @@
 
 use super::Workspace;
 use crate::shared::SharedAccess;
+use crate::texts::saving as texts;
 use gpui::{Context, EntityId};
 use orin_project::{FileContent, ProjectError};
 
@@ -93,19 +94,14 @@ impl Workspace {
                 .document_file(group)
                 .cloned()
                 .unwrap_or_default();
-            return Before::Refused(format!(
-                "{} changed on disk: save or reload it, then send",
-                path.display()
-            ));
+            return Before::Refused(texts::changed_on_disk(path.display()));
         }
         code.update(cx, |code, cx| code.save_editor(cx));
         if editor.read(cx).saving {
             Before::Saving
         } else {
             // The save couldn't start (no worker): it is no reason to hold the message for ever.
-            Before::Refused(
-                "The open file couldn't be saved now. Try again in a moment.".to_owned(),
-            )
+            Before::Refused(texts::not_now().to_owned())
         }
     }
 
@@ -122,9 +118,7 @@ impl Workspace {
         }
         self.send_saves.groups.retain(|waiting| *waiting != group);
         let outcome = match result {
-            Err(error) => Err(format!(
-                "The file wasn't saved, so the message waits: {error}"
-            )),
+            Err(error) => Err(texts::message_waits(error.sentence())),
             Ok(_) if self.send_saves.groups.is_empty() => Ok(()),
             Ok(_) => return,
         };

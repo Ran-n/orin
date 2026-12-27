@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.627474
-+ Revised: 	2026/12/23 17:25:53.722752
++ Revised: 	2026/12/27 03:40:27.570414
 */
 
 //! The terminal: one shell in the project's folder, started on request or as the project opens,
@@ -22,7 +22,7 @@ use super::{
     events::EventSender,
     shared::{Shared, SharedAccess},
     terminal_view::TerminalView,
-    theme,
+    texts, theme,
     widgets::empty_state,
 };
 use gpui::{Context, Entity, EventEmitter, Window, div, prelude::*, rgb};
@@ -31,11 +31,6 @@ use std::{
     ffi::OsString,
     sync::{Arc, Mutex},
 };
-
-const START_A_SHELL: &str =
-    "Start a shell to run tests, inspect your environment, or build the project.";
-const OPEN_A_PROJECT: &str = "Open a project to start a shell in its folder.";
-const STARTING: &str = "Starting the shell…";
 
 /// What the panel says while no shell runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,9 +42,9 @@ enum Waiting {
 
 fn waiting_message(state: Waiting) -> &'static str {
     match state {
-        Waiting::NoFolder => OPEN_A_PROJECT,
-        Waiting::Idle => START_A_SHELL,
-        Waiting::Starting => STARTING,
+        Waiting::NoFolder => texts::open_a_project(),
+        Waiting::Idle => texts::start_a_shell(),
+        Waiting::Starting => texts::starting(),
     }
 }
 

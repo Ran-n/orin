@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:42.992847
-+ Revised: 	2026/12/23 17:25:55.900184
++ Revised: 	2026/12/27 04:09:32.854611
 */
 
 //! The status bar along the bottom of the window.
@@ -13,6 +13,8 @@ use crate::{
     keymap,
     layout::{RowPadding, press_row},
     project_model::GitAnswer,
+    texts::regions::{hide_terminal, show_terminal},
+    texts::status_bar as texts,
     theme,
     workspace::Workspace,
 };
@@ -24,8 +26,6 @@ const BRANCH_ID: &str = "status-branch";
 const LANGUAGE_ID: &str = "status-language";
 const RETRY_SAVING_ID: &str = "retry-saving";
 const TERMINAL_ID: &str = "status-terminal";
-const PLAIN_TEXT: &str = "Plain Text";
-const DETACHED: &str = "detached";
 
 /// The bar's row: the state, the git and file items, and the version, along the bottom.
 fn bar_row() -> Div {
@@ -45,8 +45,8 @@ fn bar_row() -> Div {
 /// What the terminal item says: what pressing it does now.
 fn terminal_tooltip(terminal: TerminalState, cx: &App) -> String {
     match terminal {
-        TerminalState::Open => keymap::with_keys("Hide the terminal", "toggle_terminal", cx),
-        TerminalState::Closed => keymap::with_keys("Show the terminal", "toggle_terminal", cx),
+        TerminalState::Open => keymap::with_keys(hide_terminal(), "toggle_terminal", cx),
+        TerminalState::Closed => keymap::with_keys(show_terminal(), "toggle_terminal", cx),
     }
 }
 
@@ -80,22 +80,18 @@ impl Workspace {
     fn git_failed_item(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
         // A read no worker took is asked again, and the Source Control panel says so.
         let failed = self.project_model.read(cx).git_answer == GitAnswer::Failed;
-        failed.then(|| {
-            div()
-                .id("status-git-failed")
-                .child("Git status unavailable")
-        })
+        failed.then(|| div().id("status-git-failed").child(texts::git_failed()))
     }
 
     fn status(&self, cx: &App) -> &'static str {
         if self.closing(cx) {
-            "Stopping sessions and saving workspace…"
+            texts::closing()
         } else if self.project_model.read(cx).loading {
-            "Opening project…"
+            texts::opening_project()
         } else if !self.settings_file.writable() {
-            "Workspace settings are not being saved"
+            texts::not_saving()
         } else {
-            "Ready"
+            texts::ready()
         }
     }
 
@@ -111,7 +107,7 @@ impl Workspace {
             .rounded(theme::scaled(theme::RADIUS))
             .text_color(rgb(theme::colors().accent))
             .hover(|style| style.bg(rgb(theme::colors().hover)))
-            .child("Retry saving")
+            .child(texts::retry_saving())
             .child(measured(
                 RETRY_SAVING_ID,
                 Availability::Enabled,
@@ -123,23 +119,22 @@ impl Workspace {
     }
 
     fn session_count(&self, cx: &App) -> String {
-        match self.agent_list.read(cx).every_tab().count() {
-            1 => "1 agent".to_owned(),
-            count => format!("{count} agents"),
-        }
+        texts::agents(self.agent_list.read(cx).every_tab().count())
     }
 
     fn branch(&self, git: &GitStatus) -> Stateful<Div> {
-        let changed = git.files.len();
-        let plural = if changed == 1 { "" } else { "s" };
         theme::row()
             .id(BRANCH_ID)
             .relative()
             .gap_1()
             .child(measured(BRANCH_ID, Availability::Enabled, &self.controls))
             .child(icon(Icon::GitBranch, theme::colors().muted))
-            .child(git.branch.clone().unwrap_or_else(|| DETACHED.into()))
-            .tooltip(hint(format!("Git branch · {changed} changed file{plural}")))
+            .child(
+                git.branch
+                    .clone()
+                    .unwrap_or_else(|| texts::detached().into()),
+            )
+            .tooltip(hint(texts::branch(git.files.len())))
     }
 
     /// The open file's language mode; `None` when no file is open.
@@ -148,7 +143,7 @@ impl Workspace {
         let editor = code.open_file(cx).and(code.editor.as_ref())?;
         let highlighter = editor.read(cx).highlighter.as_ref();
         Some(highlighter.map_or_else(
-            || PLAIN_TEXT.to_owned(),
+            || texts::plain_text().to_owned(),
             |highlighter| highlighter.language().to_owned(),
         ))
     }
@@ -199,7 +194,7 @@ impl Workspace {
                 Icon::Terminal,
                 if open { colors.accent } else { colors.muted },
             ))
-            .child("Terminal")
+            .child(texts::terminal())
             .child(measured(TERMINAL_ID, availability, &self.controls))
             .tooltip(hint(terminal_tooltip(terminal, cx)))
     }

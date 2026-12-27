@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/17 13:47:20.434047
-//+ Revised: 	2026/11/24 07:47:57.595051
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/17 13:47:20.434047
++ Revised: 	2026/12/27 03:49:34.629217
+*/
 
 //! The regions a layout places, their width limits, and the choices that belong to one region.
 
+use crate::texts::choices as texts;
 use serde::{Deserialize, Serialize};
 
 /// A region of the window that can be placed, resized and reordered.
@@ -55,14 +56,14 @@ impl RegionId {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Agents => "Agents",
-            Self::Conversation => "Conversation",
-            Self::Review => "Review",
-            Self::Documents => "Documents",
-            Self::Terminal => "Terminal",
-            Self::Sidebar => "Sidebar",
-            Self::Editor => "Editor",
-            Self::Tiles => "All agents",
+            Self::Agents => texts::region_agents(),
+            Self::Conversation => texts::region_conversation(),
+            Self::Review => texts::region_review(),
+            Self::Documents => texts::region_documents(),
+            Self::Terminal => texts::region_terminal(),
+            Self::Sidebar => texts::region_sidebar(),
+            Self::Editor => texts::region_editor(),
+            Self::Tiles => texts::region_tiles(),
         }
     }
 

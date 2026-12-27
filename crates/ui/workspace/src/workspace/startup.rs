@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:46.808261
-+ Revised: 	2026/12/27 02:22:18.593835
++ Revised: 	2026/12/27 04:09:40.452635
 */
 
 //! Building the workspace for a new window and starting what runs beside it.
@@ -14,6 +14,7 @@ use crate::{
     driver::Driver,
     orin_account::OrinAccount,
     shared::SharedAccess,
+    texts::launch as texts,
     theme,
     update_actions::{FIRST_CHECK, UpdateBar, UpdateBarEvent},
 };
@@ -27,7 +28,6 @@ use orin_settings::Page;
 
 const WORKER_THREADS: usize = 2;
 const WORKER_QUEUE: usize = 32;
-const NO_WORKERS: &str = "Orin could not start its background workers. Close it and try again.";
 const NO_DRIVER: &str = "The UI test driver could not start.";
 
 impl Workspace {
@@ -140,7 +140,7 @@ impl Workspace {
             Ok(workers) => self.shared.as_mut(cx).workers = Some(workers),
             Err(error) => {
                 tracing::error!(%error, "IO workers failed");
-                self.fail(NO_WORKERS, cx);
+                self.fail(texts::no_workers(), cx);
             }
         }
     }

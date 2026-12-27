@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 23:28:00.478123
-+ Revised: 	2026/12/02 16:35:26.340178
++ Revised: 	2026/12/27 04:09:24.651065
 */
 
 //! The optional Orin account as a component of the window: [`OrinAccount`], the sign-in's state
@@ -15,6 +15,7 @@ pub(crate) use orin_ui_shared::{
 
 pub mod orin_account;
 pub mod section;
+mod texts;
 
 pub use orin_account::{AccountService, AccountThread, OrinAccount};
 pub use section::OrinAccountSection;

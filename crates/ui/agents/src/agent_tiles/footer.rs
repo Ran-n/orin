@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 12:00:00.000000
-+ Revised: 	2026/12/02 16:35:28.893255
++ Revised: 	2026/12/27 04:04:01.295334
 */
 
 //! A tile's footer: the approval it waits on, with what would run and its choices, the first line of its failure,
@@ -11,6 +11,7 @@ use super::{AgentTile, Asked, elapsed_label, look::text_line};
 use crate::{
     agent_panels::{ChoiceSet, choice_buttons},
     controls::hint,
+    texts::tiles as texts,
     theme,
 };
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, rgb};
@@ -48,10 +49,7 @@ impl AgentTile {
     /// Model · N files · turn time.
     fn summary_line(&self) -> AnyElement {
         let mut parts: Vec<String> = self.shown.model.iter().cloned().collect();
-        parts.push(match self.shown.files {
-            1 => "1 file".to_owned(),
-            files => format!("{files} files"),
-        });
+        parts.push(texts::files(self.shown.files));
         if let Some(started) = self.shown.turn_started {
             // A clock set back makes the start lie ahead: the turn then reads as just begun.
             parts.push(elapsed_label(started.elapsed().unwrap_or_default()));
@@ -92,7 +90,7 @@ fn first_detail(asked: &Asked) -> Option<Div> {
 
 /// "+2 more", never clipped, so one line never passes for all that would run.
 fn more_lines(more: usize) -> Option<Div> {
-    let note = format!("+{more} more");
+    let note = texts::more(more);
     (more > 0).then(|| {
         div()
             .debug_selector(|| note.clone())

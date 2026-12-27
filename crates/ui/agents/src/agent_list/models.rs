@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/01 01:20:05.259716
-+ Revised: 	2026/12/02 16:35:27.845977
++ Revised: 	2026/12/27 04:03:59.448712
 */
 
 //! The models of every engine, for Orin's model picker: kept in the model cache whenever a session
@@ -12,17 +12,13 @@
 
 use super::{
     AgentList,
-    carry::WAIT_FOR_AGENT,
     engines::{EngineState, Unavailable},
 };
-use crate::shared::SharedAccess;
+use crate::{shared::SharedAccess, texts::launch as texts};
 use gpui::{App, Context};
 use orin_agents::{ConfigOption, ModelCache, ProbeSessions, Provider};
 use std::{collections::BTreeMap, path::PathBuf};
 
-/// The status under a ready engine's name while its models are read, and when they couldn't be.
-pub const READING_MODELS: &str = "Reading models…";
-pub const MODELS_UNREAD: &str = "Couldn't read models";
 pub(super) const TARGET: &str = "orin::agents";
 
 /// Each engine's models as last read, the file they are kept in, and the probes that read them.
@@ -34,7 +30,7 @@ pub(super) struct ModelBook {
     pub(super) probes: ProbeSessions,
     /// The engines probed this run, and why a probe failed.
     pub(super) probed: Vec<Provider>,
-    pub(super) errors: BTreeMap<Provider, String>,
+    pub(super) errors: BTreeMap<Provider, anyhow::Error>,
     /// The launch's probes have begun; sign-ins found later start theirs.
     pub(super) warming: bool,
 }
@@ -83,7 +79,7 @@ impl AgentList {
         let other = if !snapshot.has_spoken() {
             ModelChoice::Restart
         } else if snapshot.is_busy() {
-            ModelChoice::Blocked(WAIT_FOR_AGENT.to_owned())
+            ModelChoice::Blocked(texts::wait_for_agent().to_owned())
         } else {
             ModelChoice::CarryOver
         };
@@ -126,12 +122,12 @@ impl AgentList {
         let name = provider.models_name();
         Some(match self.models.errors.get(&provider) {
             Some(error) => Unavailable {
-                status: MODELS_UNREAD,
-                reason: format!("Orin couldn't read {name}'s models: {error}"),
+                status: texts::models_unread(),
+                reason: texts::models_unread_of(name, orin_agents::sentence(error)),
             },
             None => Unavailable {
-                status: READING_MODELS,
-                reason: format!("Orin is reading {name}'s models"),
+                status: texts::reading_models(),
+                reason: texts::reading_models_of(name),
             },
         })
     }
@@ -164,7 +160,7 @@ impl AgentList {
                 }
             }
             Err(error) => {
-                self.models.errors.insert(provider, error.to_string());
+                self.models.errors.insert(provider, error);
             }
         }
         cx.notify();

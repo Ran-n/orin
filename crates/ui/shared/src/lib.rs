@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 17:55:47.419837
-+ Revised: 	2026/12/02 16:35:31.049100
++ Revised: 	2026/12/27 03:40:27.037173
 */
 
 //! The parts of Orin's interface every component shares: the theme, controls, icons and assets, the
@@ -28,7 +28,9 @@ pub mod mascot_frame;
 pub mod motion;
 pub mod project_errors;
 pub mod project_model;
+pub mod sentence;
 pub mod shared;
 pub mod shell_data;
+mod texts;
 pub mod theme;
 pub mod widgets;

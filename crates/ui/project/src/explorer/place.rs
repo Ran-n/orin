@@ -1,14 +1,14 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 11:25:46.902650
-//+ Revised: 	2026/11/24 11:25:46.902650
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 11:25:46.902650
++ Revised: 	2026/12/27 04:09:31.105691
+*/
 
 //! Where the tree is scrolled: remembered as it moves, and put back when the folder opens again.
 //!
 //! Doesn't own: keeping the place while the tree is read again (`tree_list.rs`).
 
-use super::{Explorer, LOADING, TreeRow};
+use super::{Absent, Explorer, TreeRow};
 use crate::shared::SharedAccess;
 use gpui::{App, Context, ListOffset, px};
 use orin_project::Entry;
@@ -25,7 +25,7 @@ pub(super) enum Restoring {
 /// Whether a folder in the tree is still being read.
 fn reading(rows: &[TreeRow<&Entry>]) -> bool {
     rows.iter()
-        .any(|row| matches!(row, TreeRow::EntryNote(note, _) if *note == LOADING))
+        .any(|row| matches!(row, TreeRow::EntryNote(Absent::Loading, _)))
 }
 
 impl Explorer {

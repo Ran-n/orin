@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 02:28:17.281972
-+ Revised: 	2026/12/10 00:35:22.322221
++ Revised: 	2026/12/27 03:43:37.212309
 */
 
 //! The adapter process: started under a process tree that can stop all of it, and waited on by
@@ -9,9 +9,6 @@
 
 use super::*;
 use std::process::Child;
-
-const UNWATCHED: &str =
-    "Orin lost track of the agent's adapter, so the session ended. Start a new session.";
 
 /// Start the adapter with piped streams, under a process tree that can stop all of it.
 pub(super) fn launch(command: &mut Command, cwd: &Path) -> Result<(Child, Arc<ProcessTree>)> {
@@ -23,7 +20,7 @@ pub(super) fn launch(command: &mut Command, cwd: &Path) -> Result<(Child, Arc<Pr
     orin_process::configure(command);
     let mut child = command
         .spawn()
-        .context("Cannot launch the ACP adapter. Check its installation.")?;
+        .context(Words::new(adapter::cannot_launch))?;
     match ProcessTree::attach_child(&child) {
         Ok(tree) => Ok((child, Arc::new(tree))),
         Err(error) => {
@@ -54,7 +51,7 @@ pub(super) fn watch_exit(
         Ok(status) => Event::Exited(status.code()),
         Err(error) => {
             tracing::error!(%error, "the adapter process could not be watched");
-            Event::TransportError(UNWATCHED.into())
+            Event::TransportError(adapter::unwatched().into())
         }
     };
     tree.leader_reaped();

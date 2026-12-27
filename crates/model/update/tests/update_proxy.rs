@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/25 13:52:48.514296
-//+ Revised: 	2026/11/25 19:51:00.650717
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/25 13:52:48.514296
++ Revised: 	2026/12/27 03:58:29.386295
+*/
 
 //! Update requests go where the proxy variables say, SOCKS proxies included, and never past them.
 //!
@@ -52,7 +52,8 @@ fn child_asks_the_updater() {
         idle: TIMEOUT,
     };
     let answer = Http::new(timeouts, Https::Optional).text(&url, "text/plain", 1024);
-    assert_eq!(answer.as_deref(), Ok("through the proxy"));
+    let answer = answer.map_err(|error| error.to_string());
+    assert_eq!(answer, Ok("through the proxy".to_owned()));
 }
 
 /// Ask for `url` in a child process whose only proxy variable is `ALL_PROXY=proxy`.

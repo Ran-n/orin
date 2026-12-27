@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/30 05:41:51.288816
-//+ Revised: 	2026/11/30 05:41:51.288816
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/30 05:41:51.288816
++ Revised: 	2026/12/27 03:49:34.168899
+*/
 
 //! The project's files and folders that can be mentioned with `@` in a message: Git's list of
 //! tracked and untracked files, leaving out what Git ignores unless asked not to, or, outside a
@@ -17,7 +17,7 @@ mod walk;
 pub use score::{MAX_RANKED, ranked};
 
 use super::{
-    Project, ProjectError,
+    GitFailure, Project, ProjectError,
     git::{GIT_TIMEOUT, NOT_A_REPOSITORY, failure, lossy},
 };
 use std::collections::BTreeSet;
@@ -64,7 +64,7 @@ impl Project {
         let output = orin_process::capture::output(&mut command, GIT_TIMEOUT, MAX_LIST_OUTPUT)
             .map_err(|error| {
                 tracing::warn!(target: "orin::project", %error, "git ls-files could not finish");
-                ProjectError::Git("Git could not list the project's files.".into())
+                ProjectError::Git(GitFailure::NotListed)
             })?;
         if output.status.success() {
             let listed = lossy(output.stdout);
@@ -78,7 +78,7 @@ impl Project {
             return Ok(None);
         }
         tracing::warn!(target: "orin::project", code = output.status.code(), "git ls-files failed");
-        Err(ProjectError::Git(message))
+        Err(ProjectError::Git(message.into()))
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 17:17:22.890552
-+ Revised: 	2026/12/02 16:35:25.632309
++ Revised: 	2026/12/27 03:49:33.918234
 */
 
 //! Turning off the content filters a repository's own config names.
@@ -53,7 +53,7 @@ impl Project {
             Some(NONE_FOUND) => Ok(Vec::new()),
             code => {
                 tracing::warn!(target: "orin::project", code, "git filters could not be listed");
-                Err(ProjectError::Git(failure(&output)))
+                Err(ProjectError::Git(failure(&output).into()))
             }
         }
     }
@@ -118,9 +118,9 @@ fn os_string(name: &[u8]) -> Result<OsString, ProjectError> {
 /// Windows arguments are text: a name that isn't can't be passed, so nothing is read at all.
 #[cfg(not(unix))]
 fn os_string(name: &[u8]) -> Result<OsString, ProjectError> {
-    std::str::from_utf8(name).map(OsString::from).map_err(|_| {
-        ProjectError::Git("A filter in the repository's config has an unreadable name.".into())
-    })
+    std::str::from_utf8(name)
+        .map(OsString::from)
+        .map_err(|_| ProjectError::Git(crate::GitFailure::UnreadableFilter))
 }
 
 #[cfg(test)]

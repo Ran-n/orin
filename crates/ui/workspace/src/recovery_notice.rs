@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/24 04:58:44.109403
-//+ Revised: 	2026/11/26 15:30:46.295004
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/24 04:58:44.109403
++ Revised: 	2026/12/27 04:09:35.575062
+*/
 
 //! The start-up notice that unsaved text from the last session was kept in recovery copies. The
 //! folder is checked on a worker at start; the window shows the notice while copies are new, and
@@ -15,14 +15,14 @@ use crate::{
     folders::show_in_file_manager,
     shared::SharedAccess,
     shutdown::recovery::{self, FOLDER},
+    texts::closing as closing_texts,
+    texts::saving as texts,
     theme,
     widgets::{banner, banner_text},
     workspace::Workspace,
 };
 use gpui::{AnyElement, Context, prelude::*};
 use std::path::PathBuf;
-
-const KEPT: &str = "Unsaved text from your last session was kept.";
 
 impl Workspace {
     /// The folder the recovery copies are kept in, beside the settings file.
@@ -40,7 +40,7 @@ impl Workspace {
         let check = move || {
             let checked = recovery::pending(&dir).map_err(|error| {
                 tracing::error!(target: "orin::desktop", %error, "Recovery copies could not be checked");
-                format!("Orin couldn't check for unsaved text kept at {}: {error}", dir.display())
+                texts::kept_unchecked(dir.display(), error)
             });
             let answer = match checked {
                 Ok(newest) => Event::RecoveryChecked(newest),
@@ -72,8 +72,7 @@ impl Workspace {
             }
             Err(error) => {
                 tracing::error!(target: "orin::desktop", %error, "Recovery notice not remembered");
-                let message =
-                    format!("Orin couldn't remember that you dismissed the notice: {error}");
+                let message = texts::dismissal_lost(error);
                 if sender.send(Event::Stopped(Err(message))).is_err() {
                     tracing::debug!("Workspace closed during the dismissal");
                 }
@@ -88,11 +87,11 @@ impl Workspace {
         let colors = theme::colors();
         let row = banner(colors.panel, colors.text)
             .child(icon(Icon::TextFile, colors.text))
-            .child(banner_text(KEPT.to_owned()))
+            .child(banner_text(texts::kept().to_owned()))
             .child(
                 ControlSpec::new("show-recovery-folder", &self.controls, cx)
                     .single_press()
-                    .text("Show folder", move |_, _, cx| {
+                    .text(texts::show_folder(), move |_, _, cx| {
                         show_in_file_manager(&newest, cx)
                     }),
             )
@@ -100,7 +99,9 @@ impl Workspace {
                 // It takes the place of an error's × above it.
                 ControlSpec::new("dismiss-recovery", &self.controls, cx)
                     .single_press()
-                    .text("Dismiss", |view, _, cx| view.dismiss_recovery(cx)),
+                    .text(closing_texts::dismiss(), |view, _, cx| {
+                        view.dismiss_recovery(cx)
+                    }),
             );
         Some(row.into_any_element())
     }

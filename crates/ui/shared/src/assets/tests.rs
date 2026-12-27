@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/16 12:25:40.151990
-//+ Revised: 	2026/11/30 03:59:41.215259
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/16 12:25:40.151990
++ Revised: 	2026/12/27 03:52:11.076198
+*/
 
 //! The embedded artwork: every icon and image Orin draws is there and reads as what it is. How
 //! they look on screen belongs to the rendered tests.
@@ -22,8 +22,21 @@ fn every_icon_is_served_as_svg_by_its_path() {
         let bytes = Assets.load(icon.path()).unwrap().expect("icon bytes");
         assert!(String::from_utf8_lossy(&bytes).contains("<svg"), "{icon:?}");
     }
-    assert_eq!(Assets.list("").unwrap().len(), Icon::ALL.len() + 2);
+    let pictures = branding::FILES.len() + flags::FILES.len();
+    assert_eq!(Assets.list("").unwrap().len(), Icon::ALL.len() + pictures);
     assert!(Assets.load("orin-mascot.png").unwrap().is_none());
+}
+
+#[test]
+fn every_flag_is_a_drawing_three_wide_by_two_high() {
+    for (path, _) in flags::FILES {
+        let bytes = Assets.load(path).unwrap().expect("flag bytes");
+        let svg = String::from_utf8_lossy(&bytes);
+        let (_, view) = svg.split_once("viewBox=\"").expect("a view box");
+        let numbers = view.split(['"', ' ']).take(4);
+        let numbers: Vec<f32> = numbers.map(|number| number.parse().unwrap()).collect();
+        assert_eq!(numbers[2] * 2., numbers[3] * 3., "{path}");
+    }
 }
 
 /// The logo's shapes: everything outside its `<style>` and comments.

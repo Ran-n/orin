@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/23 17:25:53.220408
++ Revised: 	2026/12/27 04:04:00.537190
 */
 
 //! The agents region: the open projects when there are several, then the shown one's sessions grouped by what they need from the developer (Needs
@@ -13,7 +13,12 @@ mod project_row;
 mod row;
 
 use super::{AgentList, order::group_rows, session_name};
-use crate::{controls::reveals_focus, theme, widgets::empty_hint};
+use crate::{
+    controls::reveals_focus,
+    texts::{launch, sessions},
+    theme,
+    widgets::empty_hint,
+};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Stateful, Window, prelude::*, rgb};
 use orin_agents::{AgentGroup, Provider};
 
@@ -35,31 +40,26 @@ impl Selection {
     }
 }
 
-const NO_AGENTS: &str = "No sessions yet. Start Orin with + New agent.";
-/// The heading of the chats, which belong to no project.
-const CHATS: &str = "Chats";
-
 /// Why a greyed-out agent can't start, and how to get it.
 pub fn not_installed(provider: Provider) -> String {
-    format!(
-        "{} isn't installed. {}",
-        provider.label(),
-        provider.install_hint()
-    )
+    launch::engine_missing(provider.label(), provider.install_hint())
 }
 
 /// A group's small-caps heading and how many sessions it holds.
 fn group_heading(group: AgentGroup, count: usize) -> Stateful<Div> {
-    heading(group.title(), count).text_color(rgb(heading_color(group)))
+    let id = match group {
+        AgentGroup::NeedsYou => "needs-you",
+        AgentGroup::Working => "working",
+        AgentGroup::Ready => "ready",
+    };
+    heading(id, (group.title(), count)).text_color(rgb(heading_color(group)))
 }
 
-/// A heading in small caps named `title`, with `count` beside it, muted.
-fn heading(title: &str, count: usize) -> Stateful<Div> {
+/// A heading in small caps reading `title`, with `count` beside it, muted; `id` names it in every
+/// language.
+fn heading(id: &str, (title, count): (&str, usize)) -> Stateful<Div> {
     theme::row()
-        .id(SharedString::from(format!(
-            "agent-group-{}",
-            title.to_lowercase().replace(' ', "-")
-        )))
+        .id(SharedString::from(format!("agent-group-{id}")))
         .pt_2()
         .pb_1()
         .px_3()
@@ -87,10 +87,13 @@ impl Render for AgentList {
         let projects = self.project_section(cx);
         if self.agents.is_empty() && projects.is_empty() {
             return theme::column()
-                .child(empty_hint(NO_AGENTS))
+                .child(empty_hint(sessions::no_sessions()))
                 .into_any_element();
         }
-        let none = self.agents.is_empty().then(|| empty_hint(NO_AGENTS));
+        let none = self
+            .agents
+            .is_empty()
+            .then(|| empty_hint(sessions::no_sessions()));
         let list = theme::column()
             .id("agent-sessions")
             .flex_1()
@@ -110,7 +113,7 @@ impl AgentList {
     pub(super) fn default_name(&self, index: usize) -> String {
         let projects = self.project_count();
         match index.checked_sub(projects) {
-            Some(chat) => format!("Chat {}", chat + 1),
+            Some(chat) => sessions::chat(chat + 1),
             None => session_name(index),
         }
     }
@@ -124,7 +127,7 @@ impl AgentList {
         if rows.is_empty() {
             return rows;
         }
-        let heading = heading(CHATS, rows.len()).into_any_element();
+        let heading = heading("chats", (sessions::chats(), rows.len())).into_any_element();
         std::iter::once(heading).chain(rows).collect()
     }
 

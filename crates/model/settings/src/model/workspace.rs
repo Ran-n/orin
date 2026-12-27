@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:48.387607
-+ Revised: 	2026/12/23 17:25:49.571048
++ Revised: 	2026/12/27 03:20:05.290662
 */
 
 //! Everything Orin remembers about the workspace between runs.
@@ -17,6 +17,7 @@ use super::{
     scrolled::ScrolledFile,
 };
 use crate::SettingsError;
+use orin_i18n::Language;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -58,6 +59,13 @@ pub struct WorkspaceSettings {
     /// Where the regions sit, how wide they are, and the terminal drawer (schema 3).
     pub layout: Layout,
     pub appearance: Appearance,
+    /// The language chosen; left out of the file, and the system's used, until one is. Kept on this
+    /// computer, whose system it may differ from.
+    #[serde(
+        deserialize_with = "super::lenient::known_or_none",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub language: Option<Language>,
     /// The page shown in place of the regions, or `None` when the regions are shown.
     #[serde(deserialize_with = "super::lenient::known_page")]
     pub page: Option<Page>,
@@ -124,6 +132,7 @@ impl Default for WorkspaceSettings {
             active_session: 0,
             layout: Layout::default(),
             appearance: Appearance::default(),
+            language: None,
             page: None,
             recent_projects: Vec::new(),
             open_projects: Vec::new(),
