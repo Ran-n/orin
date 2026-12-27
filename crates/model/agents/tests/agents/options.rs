@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/12 10:31:31.357082
-//+ Revised: 	2026/11/24 07:47:43.561062
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/12 10:31:31.357082
++ Revised: 	2026/12/27 04:06:12.972393
+*/
 
 //! Session options (model, effort, mode) offered over ACP, through a real adapter subprocess.
 
@@ -98,7 +98,10 @@ fn integration_agents_may_change_their_own_options_mid_turn() {
     let mut session = spawn("normal", directory.path());
     ready(&session);
     session.prompt("plan first").unwrap();
-    wait(&session, |state| current(state, "mode") == "plan");
+    // The mode changes before the turn ends, and a message is only taken after it.
+    wait(&session, |state| {
+        current(state, "mode") == "plan" && state.status == AgentStatus::Ready
+    });
     session.prompt("go deep").unwrap();
     let state = wait(&session, |state| current(state, "model") == "fixture-deep");
     assert_eq!(current(&state, "mode"), "plan");

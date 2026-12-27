@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/27 03:53:53.273716
++ Revised: 	2026/12/27 04:06:45.994755
 -->
 
 
@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fixed Settings › Agents and the message box naming Ctrl+Enter on macOS, where Cmd+Enter sends, and gaps inside the text of Save open files before sending
 - Fixed the coverage check before a push failing on programs left from an older commit: they are cleared first
 - Fixed two account tests failing before a push on a very busy computer: the tests' client now waits 180 s for its local stand-in service
+- Fixed the test of an agent changing its own mode failing now and then: it sent the next message before the turn had ended
 - Fixed the Windows installer showing a generic icon instead of Orin's acorn
 - Fixed quitting keeping 0.4 s for a restart even when none follows: the last settings save now gets that time, which a slow disk may need
 
