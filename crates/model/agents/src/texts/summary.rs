@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 03:43:34.673203
-+ Revised: 	2026/12/27 03:43:34.673203
++ Revised: 	2026/12/27 05:28:13.878165
 */
 
 //! A session at a glance: its group in the list, and the line on what it does or needs.
@@ -31,7 +31,7 @@ orin_i18n::texts! {
         "{step} · {count} file" | "{step} · {count} files",
         "{step} · {count} ficheiro" | "{step} · {count} ficheiros"
     }
-    waiting { "Waiting for your intention", "Agardando as túas instrucións" }
+    waiting { "Waiting for your intention", "Agardando instrucións" }
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 14:19:29.570574
-+ Revised: 	2026/12/27 04:04:00.712493
++ Revised: 	2026/12/27 05:28:13.848730
 */
 
 //! One session's row: its status dot (pulsing while it works), its task and agent, one line on
@@ -147,7 +147,7 @@ fn summary_line(snapshot: &AgentSnapshot) -> Div {
     } else {
         colors.muted
     };
-    theme::clipped(snapshot.summary())
+    theme::ellipsized(snapshot.summary())
         .text_size(theme::scaled(theme::SMALL_TEXT))
         .text_color(rgb(color))
 }
