@@ -10,6 +10,10 @@ on:
         description: Only record the rendered tests' images on Linux and macOS, to review and commit (docs/development.md, Tests)
         type: boolean
         default: false
+      real_input:
+        description: Only run the tests that take over the mouse and keyboard, on a Windows runner nobody is using
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -18,7 +22,7 @@ permissions:
 jobs:
   desktop:
     name: Desktop / ${{ matrix.os }}
-    if: ${{ !inputs.record }}
+    if: ${{ !inputs.record && !inputs.real_input }}
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +79,7 @@ jobs:
   # The PC runs them on Windows; a virtual display hides them on Linux, and a runner's own screen is nobody's on macOS.
   rendered:
     name: Rendered tests / ${{ matrix.os }}
+    if: ${{ !inputs.real_input }}
     strategy:
       fail-fast: false
       matrix:
@@ -109,9 +114,44 @@ jobs:
             crates/app/orin/tests/rendered/baselines/macos/
           if-no-files-found: ignore
 
+  # A hosted Windows runner has a signed-in desktop of its own, so nobody's mouse is taken.
+  real-input:
+    name: Real mouse and keyboard
+    if: ${{ inputs.real_input }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - name: Widen the screen
+        # It starts at 1024x768, narrower than the window the tests open.
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep -Seconds 3
+          Add-Type -AssemblyName System.Windows.Forms
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "Screen: $($screen.Width)x$($screen.Height)"
+          if ($screen.Width -lt 1600) { throw "The screen stayed at $($screen.Width)x$($screen.Height)" }
+      - name: Real-input tests
+        shell: bash
+        env:
+          ORIN_REAL_INPUT: '1'
+        run: cargo test --locked -p orin --all-features --test desktop desktop_real -- --ignored --test-threads=1
+      - name: Keep the images of a failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: real-input
+          path: crates/app/orin/tests/rendered/artifacts/
+          if-no-files-found: ignore
+
   scripts:
     name: Scripts and source files
-    if: ${{ github.ref_type != 'tag' && !inputs.record }}
+    if: ${{ github.ref_type != 'tag' && !inputs.record && !inputs.real_input }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -123,7 +163,7 @@ jobs:
 
   audit:
     name: Dependency advisories
-    if: ${{ github.ref_type != 'tag' && !inputs.record }}
+    if: ${{ github.ref_type != 'tag' && !inputs.record && !inputs.real_input }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

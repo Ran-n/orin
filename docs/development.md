@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.092613
-+ Revised: 	2026/12/27 04:49:01.657327
++ Revised: 	2026/12/27 05:52:14.699018
 -->
 
 
@@ -386,7 +386,8 @@ back the cursor, the clipboard and the foreground window. A shell started by an 
 for example) may sit in a job object that can't open the clipboard, so the clipboard tests fail there. Run them from
 your own desktop session instead, or through a one-off interactive scheduled task: `schtasks /Create /SC ONCE /IT`
 with a script that sets `ORIN_REAL_INPUT=1` and runs the command above, then `schtasks /Run`, and delete the task with
-`schtasks /Delete` afterwards.
+`schtasks /Delete` afterwards. When nobody can step away from the PC, run them on a hosted Windows runner:
+`gh workflow run ci.yml --ref <branch> -f real_input=true`.
 
 **Resource budgets** ([design decisions](design-decisions.md#implementation-status-of-open-areas), row 8) measure the release app's own process: CPU time and private bytes from Windows, with the
 window cloaked as in every driven run. Idle CPU is compared with the empty GPUI window (`crates/ui/workspace/examples/empty_window.rs`),

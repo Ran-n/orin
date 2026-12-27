@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/27 05:49:59.993878
++ Revised: 	2026/12/27 06:36:45.108921
 -->
 
 
@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Orin speaks Galician as well as English: it starts in the system's language, and Settings › Appearance › Language opens a list, each language with its flag and its own name, that changes every window at once; the choice stays on the computer and is never synced; the model, effort and mode options have Galician names too, and what an agent writes itself stays as it wrote it
 - Every text shown on screen is written in both languages side by side, so one without its translation doesn't compile, and the rendered tests draw the pages in Galician in a narrow window
 - The rendered UI tests run on Linux and macOS too, each against its own images (Ubuntu 24.04 and macOS 26, whose fonts they hold), for every pull request and release (the long diff they scroll has a tenth of the lines on Linux, whose virtual display turns the wheel one notch at a time); `gh workflow run ci.yml -f record=true` records the images again
+- The tests that need the real mouse and keyboard can run on a hosted Windows runner (`gh workflow run ci.yml -f real_input=true`), so a release doesn't have to wait for somebody to step away from the PC
 - The rendered tests wait for a slow computer: a control is clicked once it is drawn where it is, a picture is taken once Git has answered, and a program the system is slow to open or end is waited for, and it is always ten in the morning, so the times in the pictures match (those of a switched model were recorded again); on Linux, one that opens no window has what each of its threads waits for in the error
 - The rendered tests' window on macOS answers as one in use would, beside the screen where nobody sees it: it keeps drawing, over other tests' windows and at the scale of the main screen, and its fields learn that they lost the keyboard
 - The log names a background job that waited or ran for 2 s or more, and one still running as Orin quits, by the place in the code that asked for it
