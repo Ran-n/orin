@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/23 18:18:26.230468
-+ Revised: 	2026/12/23 17:26:01.437644
++ Revised: 	2026/12/27 05:07:08.984313
 */
 
 //! Laying this session over a settings file that was repaired while Orin ran.
@@ -47,11 +47,14 @@ fn lay_session_over(stored: &mut WorkspaceSettings, session: &WorkspaceSettings)
     stored.position = session.position;
     stored.position_scale = session.position_scale;
     stored.maximized = session.maximized;
+    // One is only set here when it was chosen since the start, after what the file holds.
+    stored.language = session.language.or(stored.language);
 }
 
 #[cfg(test)]
 mod tests {
     use super::session_over_stored;
+    use orin_i18n::Language;
     use orin_settings::WorkspaceSettings;
     use std::path::PathBuf;
 
@@ -73,6 +76,23 @@ mod tests {
         session.layout.mission.showing_agent = true;
         let merged = session_over_stored(WorkspaceSettings::default(), &session);
         assert!(merged.layout.mission.showing_agent);
+    }
+
+    #[test]
+    fn regression_a_language_chosen_before_the_repair_is_kept() {
+        let speaking = |language| WorkspaceSettings {
+            language,
+            ..WorkspaceSettings::default()
+        };
+        let (english, galician) = (Some(Language::English), Some(Language::Galician));
+        for (stored, session, kept) in [
+            (galician, None, galician),
+            (None, galician, galician),
+            (english, galician, galician),
+        ] {
+            let merged = session_over_stored(speaking(stored), &speaking(session));
+            assert_eq!(merged.language, kept);
+        }
     }
 
     #[test]

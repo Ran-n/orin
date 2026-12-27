@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 03:23:04.866410
-+ Revised: 	2026/12/27 04:09:19.930224
++ Revised: 	2026/12/27 05:07:06.318900
 */
 
 //! Settings › Appearance: the language, chosen from a list that shows each one as its flag and its
@@ -30,7 +30,7 @@ impl SettingsPage {
             return;
         }
         self.languages_open = false;
-        if self.settings(cx).language != Some(language) {
+        if self.settings(cx).language != Some(language) || orin_i18n::current() != language {
             self.shared.as_mut(cx).settings.language = Some(language);
             orin_i18n::set_current(language);
             tracing::info!(target: "orin::settings", language = language.code(), "Language changed");

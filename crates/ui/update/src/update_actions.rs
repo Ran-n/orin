@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/13 17:30:07.679171
-+ Revised: 	2026/12/27 02:22:18.218189
++ Revised: 	2026/12/27 05:07:06.809269
 */
 
 //! Update checks and installs, wired to the window: timers, worker threads, banner state.
@@ -104,7 +104,7 @@ pub enum AutomaticChecks {
     /// As the person set them in Settings › Updates.
     #[default]
     AsSet,
-    /// Never, whatever the setting: the test driver runs the window.
+    /// Never, whatever the setting: the test driver runs the window, or this is a build from source.
     Never,
 }
 
@@ -167,6 +167,11 @@ impl UpdateBar {
             controls,
             sender,
         }
+    }
+
+    /// This run met data a newer Orin wrote, so it offers any newer version.
+    pub fn needs_a_newer_orin(&self) -> bool {
+        self.state.newer_data.is_some()
     }
 
     /// The banner is on screen.

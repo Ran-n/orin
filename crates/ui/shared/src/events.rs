@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:26:59.738569
-+ Revised: 	2026/12/02 16:35:30.963333
++ Revised: 	2026/12/27 05:07:06.640402
 */
 
 //! Messages crossing from bounded IO workers to the GPUI thread.
@@ -128,7 +128,7 @@ pub enum Event {
     /// The newest recovery copy the user hasn't been told about, if there is one.
     RecoveryChecked(Option<PathBuf>),
     Stopped(Result<(), String>),
-    Saved(Result<(), String>),
+    Saved(Result<(), SettingsRefused>),
     /// An Orin account request finished: the generation it was started with, and what came of it.
     OrinAccount {
         generation: u64,
@@ -147,7 +147,16 @@ pub enum Event {
     },
     /// The settings file read again by Retry saving, after it couldn't be read at start.
     /// Boxed: the settings are far larger than the other events.
-    SettingsReread(Box<Result<orin_settings::WorkspaceSettings, String>>),
+    SettingsReread(Box<Result<orin_settings::WorkspaceSettings, SettingsRefused>>),
+}
+
+/// Why the settings file couldn't be read or written.
+#[derive(Debug)]
+pub struct SettingsRefused {
+    /// For the person, in the language in use.
+    pub said: String,
+    /// A newer Orin wrote the file, so only an update can read it.
+    pub from_newer: bool,
 }
 
 /// The sending end of the window's event queue. Each send also wakes the window, which sleeps

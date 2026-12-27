@@ -1,13 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/17 12:23:29.858577
-+ Revised: 	2026/12/27 04:09:37.736657
++ Revised: 	2026/12/27 05:07:07.123006
 */
 
 //! The update bar as a component: what its events do to its own state, the shared state, and
 //! what it asks of the window around it.
 
-use super::{AutomaticChecks, CheckKind, CheckedUpdate, UpdateBar, UpdateBarEvent, UpdateThread};
+use super::{
+    AutomaticChecks, CheckKind, CheckedUpdate, FIRST_CHECK, UpdateBar, UpdateBarEvent, UpdateThread,
+};
 use crate::shared::Shared;
 use gpui::{AppContext, Entity, TestAppContext};
 use orin_settings::WorkspaceSettings;
@@ -17,7 +19,7 @@ use orin_update::{
     release::{Asset, Release, UpdateError},
 };
 use semver::Version;
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
 
 fn asset(name: &str) -> Asset {
     Asset {
@@ -69,16 +71,22 @@ fn bar(
     Entity<Shared>,
     Rc<RefCell<Vec<UpdateBarEvent>>>,
 ) {
+    bar_checking(AutomaticChecks::Never, cx)
+}
+
+/// As [`bar`], with automatic checks. Without a release target one asks nobody, and says so.
+fn bar_checking(
+    automatic_checks: AutomaticChecks,
+    cx: &mut TestAppContext,
+) -> (
+    Entity<UpdateBar>,
+    Entity<Shared>,
+    Rc<RefCell<Vec<UpdateBarEvent>>>,
+) {
     let shared = cx.new(|_| Shared::new(WorkspaceSettings::default(), None));
     let (sender, _receiver) = crate::events::channel();
-    let bar = cx.new(|_| {
-        UpdateBar::new(
-            AutomaticChecks::Never,
-            shared.clone(),
-            Default::default(),
-            sender,
-        )
-    });
+    let bar =
+        cx.new(|_| UpdateBar::new(automatic_checks, shared.clone(), Default::default(), sender));
     let events = Rc::new(RefCell::new(Vec::new()));
     let output = events.clone();
     cx.update(|cx| {
@@ -378,4 +386,37 @@ fn component_a_check_that_fails_over_newer_data_is_quiet_and_soon_made_again(
     shared.read_with(cx, |shared, _| {
         assert!(shared.error.is_none(), "the data's own message stays");
     });
+}
+
+/// Whether a check ran once `seconds` more had passed.
+fn checked_after(bar: &Entity<UpdateBar>, seconds: u64, cx: &mut TestAppContext) -> bool {
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_secs(seconds));
+    cx.run_until_parked();
+    bar.read_with(cx, |bar, _| bar.state.status.is_some())
+}
+
+#[gpui::test]
+fn component_every_start_checks_after_two_seconds_whenever_the_last_check_was(
+    cx: &mut TestAppContext,
+) {
+    let (bar, shared, _) = bar_checking(AutomaticChecks::AsSet, cx);
+    shared.update(cx, |shared, _| {
+        shared.settings.updates.last_check = Some(super::now());
+    });
+    bar.update(cx, |bar, cx| bar.schedule_update_check(FIRST_CHECK, cx));
+    assert!(!checked_after(&bar, 1, cx));
+    assert!(checked_after(&bar, 1, cx));
+}
+
+#[gpui::test]
+fn component_a_newer_orins_data_is_checked_for_with_automatic_checks_off(cx: &mut TestAppContext) {
+    let (bar, shared, _) = bar_checking(AutomaticChecks::AsSet, cx);
+    shared.update(cx, |shared, _| {
+        shared.settings.updates.check_automatically = false;
+    });
+    bar.update(cx, |bar, cx| bar.schedule_update_check(FIRST_CHECK, cx));
+    assert!(!checked_after(&bar, 3, cx), "turned off");
+    bar.update(cx, UpdateBar::newer_data_met);
+    assert!(checked_after(&bar, 0, cx));
 }

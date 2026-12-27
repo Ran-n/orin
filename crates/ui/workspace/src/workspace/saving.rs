@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:46.737455
-+ Revised: 	2026/12/27 04:09:39.494632
++ Revised: 	2026/12/27 05:07:08.742941
 */
 
 //! Remembering the workspace: saving settings when they change, and recovering when that fails.
@@ -13,12 +13,13 @@ mod writer;
 
 use super::Workspace;
 use crate::agent_list::AccountsSection;
-use crate::events::{Event, EventSender};
+use crate::events::{Event, EventSender, SettingsRefused};
 use crate::placement::{self, Placement, Shown};
 use crate::project_model::Saving;
 use crate::sentence::Sentence;
 use crate::shared::{Refusal, SharedAccess};
 use crate::texts::saving as texts;
+use crate::update_actions::UpdateBar;
 use gpui::{Context, Window};
 use merge::session_over_stored;
 pub use notices::unread_at_start;
@@ -27,7 +28,7 @@ use orin_settings::{SettingsStore, WorkspaceSettings};
 pub use retry::SaveRetry;
 use std::time::{Duration, Instant};
 pub use writer::SettingsWriter;
-use writer::send_save;
+use writer::{panicked, send_save};
 
 /// Changes are saved once they have been quiet this long, so a drag is one write.
 pub(super) const SAVE_DELAY: Duration = Duration::from_millis(350);
@@ -69,10 +70,13 @@ impl SettingsFile {
 }
 
 /// Read the settings file again; a failure says what to repair.
-fn reread(store: &SettingsStore) -> Result<WorkspaceSettings, String> {
+fn reread(store: &SettingsStore) -> Result<WorkspaceSettings, SettingsRefused> {
     store.load().map_err(|error| {
         tracing::warn!(target: "orin::settings", %error, "Settings file still unreadable");
-        notices::still_unread(&error, store.path())
+        SettingsRefused {
+            said: notices::still_unread(&error, store.path()),
+            from_newer: error.from_newer(),
+        }
     })
 }
 
@@ -95,7 +99,7 @@ impl Workspace {
 
     pub fn settings_reread(
         &mut self,
-        result: Result<WorkspaceSettings, String>,
+        result: Result<WorkspaceSettings, SettingsRefused>,
         cx: &mut Context<Self>,
     ) {
         // The final save has its copy of the settings: one read now would show and be lost.
@@ -104,8 +108,8 @@ impl Workspace {
         }
         let stored = match result {
             Ok(stored) => stored,
-            Err(message) => {
-                self.fail(message, cx);
+            Err(refused) => {
+                self.settings_refused(refused, cx);
                 cx.notify();
                 return;
             }
@@ -114,11 +118,24 @@ impl Workspace {
         let merged = session_over_stored(stored, self.settings(cx));
         // The repaired file's shortcuts are bound now, not at the next start.
         crate::keymap::apply(&merged.keymap, cx);
+        // And its language is spoken in every window.
+        if let Some(language) = merged.language {
+            orin_i18n::set_current(language);
+            cx.refresh_windows();
+        }
         self.shared.as_mut(cx).settings = merged;
         // As are its tool folders searched.
         self.accounts.update(cx, AccountsSection::refresh_tools);
         self.settings_file = SettingsFile::Saving;
         self.changed(cx);
+    }
+
+    /// Show why the settings file couldn't be read or written. One a newer Orin wrote needs that Orin.
+    pub(crate) fn settings_refused(&mut self, refused: SettingsRefused, cx: &mut Context<Self>) {
+        self.fail(refused.said, cx);
+        if refused.from_newer {
+            self.update_bar.update(cx, UpdateBar::newer_data_met);
+        }
     }
 
     /// Remember the window's size and place as the user changes them.
@@ -206,7 +223,7 @@ impl Workspace {
 /// Reads the settings file on a worker and hands the result back to the window.
 fn send_reread(store: &SettingsStore, sender: &EventSender) {
     let result = outcome("settings read", || reread(store))
-        .unwrap_or_else(|_| Err(texts::read_panicked().into()));
+        .unwrap_or_else(|_| Err(panicked(texts::read_panicked())));
     if sender
         .send(Event::SettingsReread(Box::new(result)))
         .is_err()

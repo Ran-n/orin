@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/18 10:05:00.000000
-+ Revised: 	2026/12/02 16:35:33.706613
++ Revised: 	2026/12/27 05:07:08.422275
 */
 
 //! The window's own components: the update bar, the terminal and the settings page that hosts
@@ -18,11 +18,13 @@ use crate::{
     workspace::Workspace,
 };
 use gpui::{AppContext, Context, Entity};
+use orin_update::target::release_target;
 use std::ffi::OsString;
 
 pub(super) fn update_bar(base: &Base, cx: &mut Context<Workspace>) -> Entity<UpdateBar> {
     cx.new(|_| {
-        let automatic_checks = if base.test_driver {
+        // A build from source has no release to check for.
+        let automatic_checks = if base.test_driver || release_target().is_none() {
             AutomaticChecks::Never
         } else {
             AutomaticChecks::AsSet

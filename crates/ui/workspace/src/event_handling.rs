@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 17:28:14.881191
-+ Revised: 	2026/12/09 22:47:55.880884
++ Revised: 	2026/12/27 05:07:07.895984
 */
 
 //! Apply completed operations on the GPUI thread, rejecting stale results.
@@ -10,7 +10,7 @@ mod delivery;
 mod project;
 
 use super::{
-    events::Event,
+    events::{Event, SettingsRefused},
     workspace::{SettingsFile, Workspace},
 };
 use crate::{
@@ -170,12 +170,12 @@ impl Workspace {
         }
     }
 
-    fn settings_saved(&mut self, result: Result<(), String>, cx: &mut Context<Self>) {
+    fn settings_saved(&mut self, result: Result<(), SettingsRefused>, cx: &mut Context<Self>) {
         self.settings_saves.state = Saving::Idle;
         match result {
             Ok(()) => self.settings_written(cx),
-            Err(message) => {
-                self.fail(message, cx);
+            Err(refused) => {
+                self.settings_refused(refused, cx);
                 self.settings_file = SettingsFile::SaveFailed;
             }
         }

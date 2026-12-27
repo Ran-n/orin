@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 05:41:51.288816
-+ Revised: 	2026/12/27 03:49:34.168899
++ Revised: 	2026/12/27 05:07:55.133055
 */
 
 //! The project's files and folders that can be mentioned with `@` in a message: Git's list of
@@ -61,7 +61,13 @@ impl Project {
             command.arg("--exclude-standard");
         }
         command.env("LC_ALL", "C").env("LANGUAGE", "C");
-        let output = orin_process::capture::output(&mut command, GIT_TIMEOUT, MAX_LIST_OUTPUT)
+        let mut list = || orin_process::capture::output(&mut command, GIT_TIMEOUT, MAX_LIST_OUTPUT);
+        // Asked once more, as the Git status is: on a busy computer Git may only have been slow.
+        let output = list()
+            .or_else(|error| {
+                tracing::debug!(target: "orin::project", %error, "git ls-files is asked once more");
+                list()
+            })
             .map_err(|error| {
                 tracing::warn!(target: "orin::project", %error, "git ls-files could not finish");
                 ProjectError::Git(GitFailure::NotListed)

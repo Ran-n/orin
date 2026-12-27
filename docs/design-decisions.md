@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:34.382590
-+ Revised: 	2026/12/27 04:18:10.386519
++ Revised: 	2026/12/27 05:07:09.444108
 -->
 
 
@@ -859,8 +859,10 @@ language.
 - A new text is written in both languages from the start. A third language is one more column, which the compiler asks
   for in every text.
 - A text kept in a field stays in the language it was made in, so state keeps what happened, not its sentence.
-  A few errors that come from a chain of causes are still kept as their sentence: the error banner, and why a conversation
-  stayed on its model, which the log then has in the language in use.
+  A few errors that come from a chain of causes are still kept as their sentence: the error banner, a failed session's
+  reason, and why a conversation stayed on its model, which the log then has in the language in use.
+- An Orin that meets a language only a later one has uses the system's, and its next save leaves that choice out, as with
+  any other choice it doesn't know.
 
 ## Implementation Status of Open Areas
 

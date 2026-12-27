@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/11 12:19:33.826510
-+ Revised: 	2026/12/27 04:55:14.858564
++ Revised: 	2026/12/27 05:08:05.326110
 -->
 
 
@@ -33,7 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Fixed the terminal's own test failing now and then: it read a file the shell had made but not yet written
-- Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more
+- Fixed Git staying "unavailable", or a changed file's diff or count showing an error, until the next change on disk after one Git command ran out of time: each is now read once more, and so is the list of files to mention with `@`
 - Fixed undoing or saving a file failing on Windows when another program opened it at the wrong moment: the replacement is now tried again
 - Fixed the session history, the agents' model list, the profile picture and the recovery copy of unsaved edits not being saved on Windows when another program had the file open at that moment: the replacement is tried again there too
 - Fixed a model, session or project name ending in "…" on Linux although it fitted, and a long theme name in Settings › Appearance cut through a letter

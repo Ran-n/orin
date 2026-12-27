@@ -1,15 +1,15 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/23 17:22:34.577955
-//+ Revised: 	2026/11/25 21:18:36.622742
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/23 17:22:34.577955
++ Revised: 	2026/12/27 05:07:08.613370
+*/
 
 //! What the window says and offers while something is held up: unsaved edits at closing or at the
 //! end of the session, and settings that aren't being saved.
 
 use super::{
     draw,
-    folder::{edit_file, folder, open_folder, start_workers},
+    folder::{answer_all, edit_file, folder, open_folder, start_workers},
     has, open,
     steps::split_groups,
 };
@@ -18,8 +18,12 @@ use crate::{
     workspace::{Held, SettingsFile, Workspace},
 };
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use orin_i18n::{Language, current, within};
 use orin_settings::WorkspaceSettings;
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 use tempfile::TempDir;
 
 /// A window with `a.rs` open and edited.
@@ -260,4 +264,54 @@ fn regression_settling_one_groups_conflict_keeps_the_others_warning(cx: &mut Tes
     observe_group(&view, 1, cx);
     cx.run_until_parked();
     assert_eq!(error(&view, cx), None, "neither is");
+}
+
+#[gpui::test]
+fn regression_a_repaired_files_language_is_spoken_at_once(cx: &mut TestAppContext) {
+    // The window went on in the other one, and choosing the file's own in the list did nothing.
+    within(Language::English, || {
+        let (view, cx, _store) = open(WorkspaceSettings::default(), cx);
+        let stored = WorkspaceSettings {
+            language: Some(Language::Galician),
+            ..WorkspaceSettings::default()
+        };
+        view.update(cx, |workspace, cx| {
+            workspace.settings_reread(Ok(stored), cx)
+        });
+        assert_eq!(current(), Language::Galician);
+    });
+}
+
+/// Settings a later Orin wrote, over those this one keeps in `store`.
+fn write_newer_settings(store: &TempDir) {
+    let newer = serde_json::json!({"schema_version": orin_settings::SCHEMA_VERSION + 1});
+    let file = store.path().join("settings.json");
+    std::fs::write(file, newer.to_string()).expect("the settings file");
+}
+
+#[gpui::test]
+fn regression_a_newer_orins_file_met_by_a_save_or_a_retry_is_checked_for(cx: &mut TestAppContext) {
+    // Only the start and the account's preferences did; the window named the file and no more.
+    for met_by in [SettingsFile::Saving, SettingsFile::Unread] {
+        let (view, cx, store) = open(WorkspaceSettings::default(), cx);
+        start_workers(&view, cx);
+        write_newer_settings(&store);
+        view.update(cx, |workspace, cx| {
+            workspace.settings_file = met_by;
+            if met_by == SettingsFile::Unread {
+                workspace.retry_saving(cx);
+            } else {
+                workspace.shared.as_mut(cx).dirty = Some(Instant::now() - Duration::from_secs(1));
+                workspace.save_if_ready(cx);
+            }
+        });
+        answer_all(&view, cx);
+        view.read_with(cx, |workspace, cx| {
+            assert!(workspace.error(cx).is_some(), "{met_by:?}");
+            assert!(
+                workspace.update_bar.read(cx).needs_a_newer_orin(),
+                "{met_by:?}"
+            );
+        });
+    }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/30 04:53:37.423235
-+ Revised: 	2026/12/27 04:09:36.332273
++ Revised: 	2026/12/27 05:07:08.170692
 */
 
 //! How each part a closing window hands over is stopped or saved: the workers and what they
@@ -137,8 +137,8 @@ pub(super) fn save_settings(
 ) {
     // Only the log hears of it, in English.
     let written = within(Language::English, || writer.write(generation, settings));
-    if let Err(message) = written {
-        tracing::error!(%message, "Final workspace save failed");
+    if let Err(refused) = written {
+        tracing::error!(message = refused.said, "Final workspace save failed");
     }
 }
 

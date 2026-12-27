@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/16 12:25:45.960230
-+ Revised: 	2026/12/27 04:09:38.961942
++ Revised: 	2026/12/27 05:09:01.335399
 */
 
 //! Checking for a newer release: on a timer, on request, and what the answer changes.
@@ -17,6 +17,7 @@ use orin_i18n::{Language, within};
 use orin_process::outcome;
 use orin_update::{
     check::{UpdateStatus, check},
+    error::NetworkFault,
     release::UpdateError,
     source::{Timeouts, sources},
     target::{current_version, release_target},
@@ -92,9 +93,9 @@ fn run_check(sender: &EventSender, kind: CheckKind, target: &str, skipped: Optio
 
 /// The check's answer, or a failure saying it stopped when the check panicked.
 fn answered(work: impl FnOnce() -> UpdateStatus) -> UpdateStatus {
-    outcome("update check", work).unwrap_or_else(|panicked| {
-        let stopped = UpdateError::Io(panicked.to_string());
-        UpdateStatus::Failed(vec![("update check", stopped)])
+    outcome("update check", work).unwrap_or_else(|_| {
+        let stopped = UpdateError::Network(NetworkFault::Stopped);
+        UpdateStatus::Failed(vec![("Orin", stopped)])
     })
 }
 
@@ -123,7 +124,6 @@ impl UpdateBar {
     fn automatic_checks(&self, cx: &App) -> bool {
         (self.settings(cx).updates.check_automatically || self.state.newer_data.is_some())
             && self.state.automatic_checks == AutomaticChecks::AsSet
-            && release_target().is_some()
     }
 
     /// Arm the next automatic check `delay` from now, replacing any earlier timer.
